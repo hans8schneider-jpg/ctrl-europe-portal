@@ -177,7 +177,21 @@ function loadIntoEditor(editor, html) {
   }
 }
 
+function commitOpenText(editor) {
+  try {
+    const editing = typeof editor.getEditing === 'function' ? editor.getEditing() : null
+    if (!editing?.get?.('editable') || typeof editing.components !== 'function') return
+    const view = editing.getView?.() || editing.view
+    const el = view?.getChildrenContainer?.() || view?.el
+    if (typeof el?.innerHTML !== 'string') return
+    editing.components().resetFromString(el.innerHTML)
+  } catch {
+    /* export použije model, jak je */
+  }
+}
+
 function inlinedHtml(editor) {
+  commitOpenText(editor)
   try {
     const result = editor.runCommand('gjs-get-inlined-html')
     if (typeof result === 'string' && result.trim()) return restorePlaceholder(result)
