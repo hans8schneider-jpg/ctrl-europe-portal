@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 import { isValidUsername, loginEmailForUsername, normalizeUsername } from '../lib/authLogin'
 
@@ -8,6 +8,18 @@ export function LoginPage() {
   const [passwordVisible, setPasswordVisible] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const query = new URLSearchParams(window.location.search)
+    const code = hash.get('error_code') || query.get('error_code') || ''
+    const description = hash.get('error_description') || query.get('error_description') || ''
+    if (code === 'otp_expired' || /expired/i.test(description)) {
+      setError('// Odkaz na změnu hesla vypršel. Požádej o nový.')
+    } else if (hash.get('error') || query.get('error')) {
+      setError('// Odkaz na změnu hesla neplatí. Požádej o nový.')
+    }
+  }, [])
 
   const handleLogin = async () => {
     const name = normalizeUsername(username)

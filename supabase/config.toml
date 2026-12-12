@@ -9,3 +9,6 @@ verify_jwt = true
 
 [functions.notify-password-changed]
 verify_jwt = true
+
+[functions.send-password-reset]
+verify_jwt = true

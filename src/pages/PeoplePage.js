@@ -376,12 +376,12 @@ export function PeoplePage() {
   }
 
   return (
-    <div className="grid grid-cols-[280px_minmax(0,1fr)] gap-4 h-[calc(100vh-140px)] max-[900px]:grid-cols-1 max-[900px]:h-[calc(100vh-150px)]">
+    <div className="grid grid-cols-[280px_minmax(0,1fr)] gap-4 h-[calc(100vh-140px)] max-[900px]:grid-cols-1 max-[900px]:grid-rows-[minmax(0,1fr)] max-[900px]:h-auto max-[900px]:min-h-0 max-[900px]:flex-1 max-[900px]:overflow-hidden">
       <aside className={cn(
-        'bg-ctrl-panel border border-ctrl-border flex flex-col min-h-0',
+        'bg-ctrl-panel border border-ctrl-border flex flex-col min-h-0 overflow-hidden',
         threadOpen && 'max-[900px]:hidden',
       )}>
-        <div className="p-3 border-b border-ctrl-border">
+        <div className="shrink-0 p-3 border-b border-ctrl-border">
           <div className="flex items-center gap-2 mb-2">
             <Sec className="!mb-0 flex-1 min-w-0">Chat</Sec>
             <button
@@ -417,7 +417,7 @@ export function PeoplePage() {
             <div className="mt-2 text-ctrl-danger text-[11px] font-mono">{groupError}</div>
           )}
         </div>
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain">
           {visibleGroupChats.length > 0 && (
             <div>
               <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
@@ -535,7 +535,7 @@ export function PeoplePage() {
           )}
         </div>
         {creatingGroup && (
-          <div className="p-3 border-t border-ctrl-border">
+          <div className="shrink-0 p-3 border-t border-ctrl-border">
             {groupError && <div className="text-ctrl-danger text-[11px] font-mono mb-2">{groupError}</div>}
             <button
               type="button"
@@ -555,7 +555,7 @@ export function PeoplePage() {
       </aside>
 
       <section className={cn(
-        'bg-ctrl-panel border border-ctrl-border flex flex-col min-h-0 min-w-0',
+        'bg-ctrl-panel border border-ctrl-border flex flex-col min-h-0 min-w-0 overflow-hidden',
         !threadOpen && 'max-[900px]:hidden',
       )}>
         {!threadOpen && (
@@ -637,7 +637,7 @@ export function PeoplePage() {
               )}
             </div>
 
-            <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-2.5">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 py-4 flex flex-col gap-2.5">
               {loadingThread && <div className="text-ctrl-text2 text-[13px]">Načítám zprávy...</div>}
               {!loadingThread && messages.length === 0 && (
                 <div className="m-auto text-center text-ctrl-text2 text-[13px] max-w-xs leading-relaxed">
@@ -720,7 +720,7 @@ export function PeoplePage() {
               <div ref={bottomRef} />
             </div>
 
-            <div className="px-4 py-3 border-t border-ctrl-border">
+            <div className="shrink-0 px-4 py-3 border-t border-ctrl-border">
               {error && <div className="text-ctrl-danger text-[11px] font-mono mb-2">{error}</div>}
               <div className="flex gap-2">
                 <input

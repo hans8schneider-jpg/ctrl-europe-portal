@@ -96,6 +96,12 @@ export const canObserveAll = (role) =>
 export const isAdmin = (role) => role === "admin";
 export const isDeveloper = (role) => role === "developer";
 
+/** Textová role, která spravuje účty: reset hesla a reporty členů. */
+export const PORTAL_USERS_ROLE = "Head of Technology and Digital";
+
+export const canManagePortalUsers = (profile) =>
+  profile?.role?.trim() === PORTAL_USERS_ROLE;
+
 export const canAccessAdminPanel = (profile) => {
   if (!profile) return false;
   const layer = getEffectiveLayer(profile);

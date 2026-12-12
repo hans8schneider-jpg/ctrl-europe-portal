@@ -38,8 +38,8 @@ export function BucketPage() {
   const onlineCount = bucketMembers.filter(m => isUserOnline(m.last_seen)).length
 
   return (
-    <div className="animate-fade-in">
-      <div className="mb-6">
+    <div className={cn('animate-fade-in', view === 'chat' && 'max-[900px]:flex max-[900px]:flex-1 max-[900px]:flex-col max-[900px]:min-h-0 max-[900px]:overflow-hidden')}>
+      <div className="mb-6 max-[900px]:shrink-0">
         <div className="flex items-start gap-3.5 min-w-0">
           <div className={cn('w-1 shrink-0 self-stretch min-h-9', bucketBarCls(bucket))} />
           <div className="flex-1 min-w-0">
@@ -81,7 +81,7 @@ export function BucketPage() {
       </div>
       {selectedMember && <MemberModal member={selectedMember} tasks={tasks} onClose={() => setSelectedMember(null)} />}
 
-      <div className="flex gap-0 mb-5 border-b border-ctrl-border">
+      <div className="flex gap-0 mb-5 border-b border-ctrl-border shrink-0">
         <div className={cn('py-2.5 px-3 min-[480px]:px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text', view === 'tasks' && 'text-ctrl-accent border-b-ctrl-accent')} onClick={() => setView('tasks')}>ÚKOLY</div>
         <div className={cn('py-2.5 px-3 min-[480px]:px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text', view === 'chat' && 'text-ctrl-accent border-b-ctrl-accent')} onClick={() => setView('chat')}>CHAT</div>
       </div>

@@ -479,7 +479,7 @@ export function Chat({ profile, activeBucket }) {
   return (
 
     <div
-      className="flex flex-col h-[calc(100vh-110px)] max-[900px]:h-[calc(100vh-130px)] animate-fade-in relative"
+      className="flex flex-col h-[calc(100vh-110px)] max-[900px]:h-auto max-[900px]:min-h-0 max-[900px]:flex-1 max-[900px]:overflow-hidden animate-fade-in relative"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
@@ -507,7 +507,7 @@ export function Chat({ profile, activeBucket }) {
 
       )}
 
-      <div className="flex-1 overflow-y-auto flex flex-col gap-3 pb-3">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain flex flex-col gap-3 pb-3">
 
         {messages.map((m, idx) => {
           void presenceTick
@@ -727,7 +727,7 @@ export function Chat({ profile, activeBucket }) {
       </div>
 
       {canWrite ? (
-        <div className="pt-3 border-t border-ctrl-border mt-1">
+        <div className="shrink-0 pt-3 border-t border-ctrl-border mt-1">
           {pendingFiles.length > 0 && (
             <div className="flex flex-wrap gap-2 mb-2">
               {pendingFiles.map((f, i) => (

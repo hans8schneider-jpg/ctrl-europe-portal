@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { supabase } from '../supabase'
 import { Sec } from '../components/ui/Sec'
 import { EventModal } from '../components/EventModal'
+import { NewsListModal } from '../components/NewsListModal'
 import { EventsCalendar } from '../components/EventsCalendar'
 import { TextWithLinks } from '../components/TextWithLinks'
 import { cn } from '../lib/utils'
@@ -11,6 +12,8 @@ import { canViewerSeeTask } from '../lib/tasks'
 import { getMyAssignedOpenTasks } from '../lib/tasks'
 import { newsDotCls } from '../constants/styles'
 import { useAppData } from '../context/AppDataContext'
+
+const NEWS_PREVIEW_COUNT = 3
 
 export function DashboardPage() {
   const { profile, tasks, news, setNews, events, setEvents, members, loadNotifications } = useAppData()
@@ -24,6 +27,7 @@ export function DashboardPage() {
   const [newEvent, setNewEvent] = useState({ title: '', description: '', date: '', time: '', type: 'event' })
   const [selectedEvent, setSelectedEvent] = useState(null)
   const [addingNews, setAddingNews] = useState(false)
+  const [newsListOpen, setNewsListOpen] = useState(false)
   const addingNewsRef = useRef(false)
   const canEditNews = canManageNews(profile.layer)
   const admin = isAdmin(profile.layer)
@@ -138,7 +142,7 @@ export function DashboardPage() {
             </div>
           )}
 
-          {news.slice(0, 5).map(n => (
+          {news.slice(0, NEWS_PREVIEW_COUNT).map(n => (
             <div key={n.id} className="py-4 px-5 flex gap-3 bg-ctrl-panel border border-ctrl-border mb-2.5 transition-all duration-200 animate-slide-in hover:border-ctrl-border2 max-[900px]:py-4 max-[900px]:px-4 max-[900px]:gap-3.5 max-[900px]:mb-3">
               <div className={cn('w-[7px] h-[7px] mt-[5px] shrink-0', newsDotCls(n.type))} />
               <div className="flex-1 min-w-0">
@@ -150,6 +154,15 @@ export function DashboardPage() {
             </div>
           ))}
           {news.length === 0 && <div className="text-ctrl-text2 text-xs py-2">Žádná oznámení.</div>}
+          {news.length > NEWS_PREVIEW_COUNT && (
+            <button
+              type="button"
+              onClick={() => setNewsListOpen(true)}
+              className="mt-1 font-mono text-[10px] tracking-[2px] uppercase text-ctrl-accent bg-transparent border-0 cursor-pointer p-0 hover:text-ctrl-text transition-colors duration-200"
+            >
+              {`Zobrazit více (${news.length})`}
+            </button>
+          )}
         </section>
 
         <section className="min-w-0">
@@ -195,6 +208,14 @@ export function DashboardPage() {
 
       {selectedEvent && (
         <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />
+      )}
+      {newsListOpen && (
+        <NewsListModal
+          news={news}
+          canEditNews={canEditNews}
+          onDelete={deleteNews}
+          onClose={() => setNewsListOpen(false)}
+        />
       )}
     </div>
   )

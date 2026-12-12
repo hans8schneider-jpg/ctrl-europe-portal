@@ -15,6 +15,7 @@ import {
   canAccessAdminPanel,
   canAddTasks,
   canManageNews,
+  canManagePortalUsers,
   canSeeAllBuckets,
   getEffectiveLayer,
   isAdmin,
@@ -26,6 +27,8 @@ import { StatusBadge } from "../components/StatusBadge";
 import { PasswordChange } from "../components/PasswordChange";
 import { EmailChange } from "../components/EmailChange";
 import { NotificationSettings } from "../components/NotificationSettings";
+import { ReportModal } from "../components/ReportModal";
+import { IconAdmin, IconReport, IconUsers } from "../components/icons/NavIcons";
 import { useAppData } from "../context/AppDataContext";
 
 const panelCls =
@@ -33,6 +36,36 @@ const panelCls =
 
 const profileIdInputCls =
   "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]";
+
+function IconNewsletter({ className = "w-[18px] h-[18px] shrink-0" }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 7 9-7" />
+    </svg>
+  );
+}
+
+function PortalRow({ icon, title, desc, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full flex items-center gap-3 py-3.5 text-left cursor-pointer transition-colors hover:bg-ctrl-bg2/25 -mx-2 px-2 border-b border-ctrl-border last:border-b-0"
+    >
+      <span className="w-10 h-10 flex items-center justify-center bg-ctrl-bg2 border border-ctrl-border shrink-0 text-ctrl-accent">
+        {icon}
+      </span>
+      <div className="flex-1 min-w-0">
+        <div className="text-[13px] font-semibold mb-0.5">{title}</div>
+        <div className="font-mono text-[10px] text-ctrl-text2 tracking-wide leading-snug">
+          {desc}
+        </div>
+      </div>
+      <span className="font-mono text-[12px] text-ctrl-text3 shrink-0">→</span>
+    </button>
+  );
+}
 
 function BucketRow({ bucket, layer, isPrimary, isOrgan }) {
   if (!bucket) return null;
@@ -70,7 +103,7 @@ function BucketRow({ bucket, layer, isPrimary, isOrgan }) {
 
 export function ProfilePage() {
   const navigate = useNavigate();
-  const { profile, setProfile, patchMember } = useAppData();
+  const { profile, setProfile, patchMember, admin, adminPanelAccess } = useAppData();
   const [status, setStatus] = useState(profile.status || "active");
   const [loggingOut, setLoggingOut] = useState(false);
   const [showProfileId, setShowProfileId] = useState(false);
@@ -82,6 +115,7 @@ export function ProfilePage() {
   const [profileIdPasswordVisible, setProfileIdPasswordVisible] =
     useState(false);
   const [emailChangeOpen, setEmailChangeOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
 
   useEffect(() => {
     setStatus(profile.status || "active");
@@ -107,6 +141,7 @@ export function ProfilePage() {
           !isAdmin(effectiveLayer) &&
           "Admin panel — reporty a členové",
         isAdmin(effectiveLayer) && "Správa všech buněk",
+        canManagePortalUsers(profile) && "Uživatelé — reset hesla a reporty",
         effectiveLayer === "pozorovatel" && "Čtení všech buněk",
       ].filter(Boolean),
     [profile, effectiveLayer],
@@ -195,6 +230,42 @@ export function ProfilePage() {
         <div className="text-[22px] font-extrabold mb-1">{profile.name}</div>
         <div className="font-mono text-[11px] text-ctrl-accent tracking-[2px] max-[900px]:text-[10px]">
           Tvůj účet v CTRL Europe Team
+        </div>
+      </div>
+
+      <div className={cn(panelCls, "p-5 mb-4 hidden max-[900px]:block")}>
+        <Sec>PORTÁL</Sec>
+        <div>
+          {adminPanelAccess && (
+            <PortalRow
+              icon={<IconAdmin />}
+              title="Admin"
+              desc="Reporty a správa portálu"
+              onClick={() => navigate("/admin")}
+            />
+          )}
+          {canManagePortalUsers(profile) && (
+            <PortalRow
+              icon={<IconUsers />}
+              title="Uživatelé"
+              desc="Reset hesla a účty členů"
+              onClick={() => navigate("/uzivatele")}
+            />
+          )}
+          {admin && (
+            <PortalRow
+              icon={<IconNewsletter />}
+              title="Newsletter"
+              desc="Odeslání newsletteru členům"
+              onClick={() => navigate("/newsletter")}
+            />
+          )}
+          <PortalRow
+            icon={<IconReport className="w-[18px] h-[18px] shrink-0 text-ctrl-warning" />}
+            title="Report"
+            desc="Chyba nebo nápad na portál"
+            onClick={() => setReportModalOpen(true)}
+          />
         </div>
       </div>
 
@@ -485,6 +556,10 @@ export function ProfilePage() {
           </div>
         </div>
       </div>
+
+      {reportModalOpen && (
+        <ReportModal profile={profile} onClose={() => setReportModalOpen(false)} />
+      )}
 
       {profileIdAuthOpen &&
         createPortal(

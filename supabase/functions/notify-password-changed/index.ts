@@ -2,17 +2,43 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3000",
+  "https://www.ctrl-portal.xyz",
+  "https://ctrl-portal.xyz",
   "https://ctrl-europe-portal.vercel.app",
 ]);
 
 const RECENT_CHANGE_MS = 15 * 60 * 1000;
 const DEFAULT_FROM = "CTRL Europe <noreply@ctrleurope.com>";
-const DEFAULT_PORTAL = "https://ctrl-europe-portal.vercel.app";
+const DEFAULT_PORTAL = "https://www.ctrl-portal.xyz";
 const LOGIN_DOMAIN = "users.ctrl.invalid";
+
+function isPrivateDevHost(hostname: string) {
+  const parts = hostname.split(".");
+  if (parts.length !== 4) return false;
+  const numbers = parts.map((part) => Number(part));
+  if (numbers.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+  const [first, second] = numbers;
+  if (first === 10) return true;
+  if (first === 192 && second === 168) return true;
+  return first === 172 && second >= 16 && second <= 31;
+}
+
+function isAllowedOrigin(origin: string | null) {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  try {
+    const url = new URL(origin);
+    if (url.username || url.password || url.protocol !== "http:" || url.port !== "3000") return false;
+    if (url.hostname === "localhost" || url.hostname === "127.0.0.1") return true;
+    return isPrivateDevHost(url.hostname);
+  } catch {
+    return false;
+  }
+}
 
 function corsHeaders(origin: string | null): Headers {
   const headers = new Headers({ "Content-Type": "application/json" });
-  if (origin && ALLOWED_ORIGINS.has(origin)) {
+  if (origin && isAllowedOrigin(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Headers", "authorization, x-client-info, apikey, content-type, x-region");
     headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -132,12 +158,12 @@ Deno.serve(async (req) => {
   const origin = req.headers.get("Origin");
 
   if (req.method === "OPTIONS") {
-    if (!origin || !ALLOWED_ORIGINS.has(origin)) return new Response("Forbidden", { status: 403 });
+    if (!isAllowedOrigin(origin)) return new Response("Forbidden", { status: 403 });
     return new Response("ok", { status: 200, headers: corsHeaders(origin) });
   }
 
   if (req.method !== "POST") return json(405, { message: "Method not allowed" }, origin);
-  if (origin && !ALLOWED_ORIGINS.has(origin)) return json(403, { message: "Forbidden" }, null);
+  if (origin && !isAllowedOrigin(origin)) return json(403, { message: "Forbidden" }, null);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
