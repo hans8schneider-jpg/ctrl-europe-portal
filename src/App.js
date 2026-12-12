@@ -17,7 +17,7 @@ import { PeoplePage } from './pages/PeoplePage'
 import { FirstLoginOnboarding } from './components/FirstLoginOnboarding'
 import { canAccessAdminPanel } from './lib/permissions'
 
-const MAINTENANCE_MODE = true
+const MAINTENANCE_MODE = false
 
 function LoadingScreen() {
   return (
