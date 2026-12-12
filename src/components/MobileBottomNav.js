@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '../lib/utils'
 import { getMyAssignedOpenTasks } from '../lib/tasks'
 import { useAppData } from '../context/AppDataContext'
-import { IconCells, IconDashboard, IconPeople, IconProfile, IconTasks } from './icons/NavIcons'
+import { IconCells, IconChat, IconDashboard, IconProfile, IconTasks } from './icons/NavIcons'
 
 export function MobileBottomNav({ activeBucketSlug }) {
   const navigate = useNavigate()
@@ -16,7 +16,7 @@ export function MobileBottomNav({ activeBucketSlug }) {
   const navItems = [
     { path: '/', label: 'Nástěnka', Icon: IconDashboard, end: true },
     { path: '/moje-ukoly', label: 'Úkoly', Icon: IconTasks, badge: myTasksCount },
-    { path: '/lide', label: 'Chat', Icon: IconPeople },
+    { path: '/chat', label: 'Chat', Icon: IconChat },
     { path: '/bunky', label: 'Buňky', Icon: IconCells },
     { path: '/profil', label: 'Profil', Icon: IconProfile },
   ]

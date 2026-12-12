@@ -23,11 +23,13 @@ const GROUP_LABEL = {
   ...Object.fromEntries(GROUPS.map((group) => [group.value, group.label])),
 }
 
-const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]'
+const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] max-[900px]:text-[16px] max-[900px]:py-3 font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]'
 
-const primaryBtnCls = 'border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed'
+const primaryBtnCls = 'border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] max-[900px]:min-h-11 max-[900px]:tracking-[1px] max-[900px]:text-[12px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed'
 
-const secondaryBtnCls = 'border border-ctrl-border py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed'
+const secondaryBtnCls = 'border border-ctrl-border py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] max-[900px]:min-h-11 max-[900px]:tracking-[1px] max-[900px]:text-[12px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed'
+
+const stackBtnCls = 'max-[900px]:w-full'
 
 async function callNewsletter(body) {
   const { data, error } = await supabase.functions.invoke('send-newsletter', { body })
@@ -383,14 +385,17 @@ export function NewsletterSendPage() {
 
   return (
     <div className="animate-fade-in">
-      <div className="flex items-center justify-between gap-3 mb-5">
-        <Sec className="!mb-0">Newsletter</Sec>
-        <button type="button" className={secondaryBtnCls} onClick={openTemplates}>
+      <div className="flex items-center justify-between gap-3 mb-5 max-[900px]:mb-3">
+        <Sec className="!mb-0 max-[900px]:hidden">Newsletter</Sec>
+        <button type="button" className={cn(secondaryBtnCls, 'shrink-0 max-[900px]:w-full')} onClick={openTemplates}>
           Šablony
         </button>
       </div>
 
-      <div className="bg-ctrl-panel border border-ctrl-border p-5 mb-4 max-[900px]:p-3.5">
+      <div className={cn(
+        'bg-ctrl-panel border border-ctrl-border p-5 mb-4 max-[900px]:p-3.5',
+        !templatesOpen && 'max-[900px]:mb-0 max-[900px]:border-b-0',
+      )}>
         <label className="block">
           <span className="block font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5">Šablona</span>
           <select className={inputCls} value={compose.templateId} onChange={(event) => changeTemplate(event.target.value)}>
@@ -404,10 +409,11 @@ export function NewsletterSendPage() {
       </div>
 
       {!templatesOpen && (
-        <div className="mb-4">
+        <div className="mb-4 max-[900px]:mb-3">
           <NewsletterTemplateEditor
             key={compose.key}
             ref={sendEditorRef}
+            joined
             compose
             name=""
             subject={compose.subject}
@@ -429,7 +435,7 @@ export function NewsletterSendPage() {
           </select>
         </label>
 
-        <button type="button" className={secondaryBtnCls} disabled={Boolean(busy)} onClick={countRecipients}>
+        <button type="button" className={cn(secondaryBtnCls, stackBtnCls)} disabled={Boolean(busy)} onClick={countRecipients}>
           Spočítat příjemce
         </button>
 
@@ -440,15 +446,18 @@ export function NewsletterSendPage() {
                 ? `Ve všech skupinách je ${count} přihlášených.`
                 : `V této skupině je ${count} přihlášených.`}
             </p>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex items-start gap-3 text-sm cursor-pointer max-[900px]:py-2">
               <input
                 type="checkbox"
+                className="mt-0.5 w-[18px] h-[18px] shrink-0"
                 checked={confirmSend}
                 onChange={(event) => setConfirmSend(event.target.checked)}
               />
-              {group === 'all'
-                ? 'Odesílám tento mail všem skupinám.'
-                : 'Odesílám tento mail celé skupině.'}
+              <span>
+                {group === 'all'
+                  ? 'Odesílám tento mail všem skupinám.'
+                  : 'Odesílám tento mail celé skupině.'}
+              </span>
             </label>
           </div>
         )}
@@ -456,7 +465,7 @@ export function NewsletterSendPage() {
         <div className="mt-4">
           <button
             type="button"
-            className={primaryBtnCls}
+            className={cn(primaryBtnCls, stackBtnCls)}
             disabled={count === null || !confirmSend || Boolean(busy)}
             onClick={sendGroup}
           >
@@ -472,12 +481,13 @@ export function NewsletterSendPage() {
               className={inputCls}
               value={testEmail}
               maxLength={254}
+              autoComplete="email"
               onChange={(event) => setTestEmail(event.target.value)}
             />
           </label>
           <button
             type="button"
-            className={secondaryBtnCls}
+            className={cn(secondaryBtnCls, stackBtnCls)}
             disabled={!testEmail.trim() || Boolean(busy)}
             onClick={sendTest}
           >
@@ -497,10 +507,35 @@ export function NewsletterSendPage() {
 
       <div className="mt-6">
         <Sec>Poslední odeslání</Sec>
-        <div className="bg-ctrl-panel border border-ctrl-border overflow-x-auto">
+        <div className="bg-ctrl-panel border border-ctrl-border">
           {history.length === 0 ? (
             <p className="p-4 text-sm text-ctrl-text2">Zatím se nic neodesílalo.</p>
           ) : (
+            <>
+            <ul className="hidden max-[900px]:block">
+              {history.map((row, index) => (
+                <li key={`${row.created_at}-${index}`} className="p-3.5 border-b border-ctrl-border last:border-b-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-bold break-words">{row.subject}</div>
+                      <div className="text-[13px] text-ctrl-text2 mt-1 break-words">
+                        {row.template_name || 'Bez šablony'} · {GROUP_LABEL[row.group_key] || row.group_key}
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-mono text-[10px] tracking-wide uppercase text-ctrl-text2">
+                      {row.mode === 'test' ? 'Zkouška' : 'Skupina'}
+                    </span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-ctrl-text2">
+                    <span>{formatDate(row.created_at)}</span>
+                    <span>příjemců {row.recipient_count}</span>
+                    <span>odesláno {row.sent_count}</span>
+                    <span>selhalo {row.failed_count}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="overflow-x-auto max-[900px]:hidden">
             <table className="w-full text-left text-[13px]">
               <thead>
                 <tr className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 border-b border-ctrl-border">
@@ -527,6 +562,8 @@ export function NewsletterSendPage() {
                 ))}
               </tbody>
             </table>
+            </div>
+            </>
           )}
         </div>
       </div>
@@ -542,7 +579,7 @@ export function NewsletterSendPage() {
           >
             <div className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 py-4 bg-ctrl-panel border-b border-ctrl-border max-[900px]:px-4">
               <Sec className="!mb-0">Šablony</Sec>
-              <button type="button" className={secondaryBtnCls} onClick={closeTemplates}>
+              <button type="button" className={cn(secondaryBtnCls, 'shrink-0')} onClick={closeTemplates}>
                 Zavřít
               </button>
             </div>
@@ -551,9 +588,9 @@ export function NewsletterSendPage() {
               {pending && (
                 <div className="mb-4 bg-ctrl-panel border border-ctrl-border p-4">
                   <p className="text-sm mb-3">Máš neuložené změny.</p>
-                  <div className="flex flex-wrap gap-2">
-                    <button type="button" className={primaryBtnCls} disabled={saving} onClick={saveAndContinue}>Uložit</button>
-                    <button type="button" className={secondaryBtnCls} disabled={saving} onClick={discardAndContinue}>Zahodit změny</button>
+                  <div className="flex flex-wrap gap-2 max-[900px]:flex-col">
+                    <button type="button" className={cn(primaryBtnCls, stackBtnCls)} disabled={saving} onClick={saveAndContinue}>Uložit</button>
+                    <button type="button" className={cn(secondaryBtnCls, stackBtnCls)} disabled={saving} onClick={discardAndContinue}>Zahodit změny</button>
                   </div>
                 </div>
               )}
@@ -564,9 +601,9 @@ export function NewsletterSendPage() {
                 </p>
               )}
 
-              <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center justify-between gap-3 mb-3 max-[900px]:flex-col max-[900px]:items-stretch">
                 <p className="text-sm text-ctrl-text2">Uložené šablony pro rychlé předvyplnění mailu.</p>
-                <button type="button" className={primaryBtnCls} onClick={openNew}>Nová šablona</button>
+                <button type="button" className={cn(primaryBtnCls, 'shrink-0', stackBtnCls)} onClick={openNew}>Nová šablona</button>
               </div>
 
               {listLoading ? (
@@ -580,7 +617,7 @@ export function NewsletterSendPage() {
                       key={item.id}
                       type="button"
                       className={cn(
-                        'w-full text-left px-4 py-3 border-b border-ctrl-border last:border-b-0 bg-transparent cursor-pointer hover:bg-[rgba(42,107,255,0.05)]',
+                        'w-full text-left px-4 py-3 max-[900px]:py-3.5 border-b border-ctrl-border last:border-b-0 bg-transparent cursor-pointer hover:bg-[rgba(42,107,255,0.05)]',
                         editorSession?.id === item.id && 'bg-[rgba(42,107,255,0.08)]',
                       )}
                       onClick={() => openTemplate(item)}

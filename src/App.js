@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { clearPasswordRecovery, isPasswordRecoveryPending, supabase } from './supabase'
 import { AppDataProvider, useAppData } from './context/AppDataContext'
 import { AppLayout } from './components/layout/AppLayout'
@@ -14,8 +14,7 @@ import { NewsletterSendPage } from './pages/NewsletterSendPage'
 import { EmailSetupPage } from './pages/EmailSetupPage'
 import { PeoplePage } from './pages/PeoplePage'
 import { FirstLoginOnboarding } from './components/FirstLoginOnboarding'
-import { canAccessAdminPanel, canManagePortalUsers } from './lib/permissions'
-import { UsersPage } from './pages/UsersPage'
+import { canAccessAdminPanel } from './lib/permissions'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 
 function LoadingScreen() {
@@ -32,13 +31,6 @@ function AdminRoute() {
   if (loading) return <LoadingScreen />
   if (!canAccessAdminPanel(profile)) return <Navigate to="/" replace />
   return <AdminPage />
-}
-
-function UsersRoute() {
-  const { profile, loading } = useAppData()
-  if (loading) return <LoadingScreen />
-  if (!canManagePortalUsers(profile)) return <Navigate to="/" replace />
-  return <UsersPage />
 }
 
 function NewsletterRoute() {
@@ -61,14 +53,16 @@ function AuthenticatedApp() {
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="bunky" element={<BucketsPage />} />
-        <Route path="lide" element={<PeoplePage />} />
-        <Route path="lide/skupina/:groupId" element={<PeoplePage />} />
-        <Route path="lide/:userId" element={<PeoplePage />} />
+        <Route path="chat" element={<PeoplePage />} />
+        <Route path="chat/skupina/:groupId" element={<PeoplePage />} />
+        <Route path="chat/:userId" element={<PeoplePage />} />
+        <Route path="lide" element={<Navigate to="/chat" replace />} />
+        <Route path="lide/*" element={<LegacyChatRedirect />} />
         <Route path="moje-ukoly" element={<MyTasksPage />} />
         <Route path="bunka/:slug" element={<BucketPage />} />
         <Route path="profil" element={<ProfilePage />} />
         <Route path="admin" element={<AdminRoute />} />
-        <Route path="uzivatele" element={<UsersRoute />} />
+        <Route path="uzivatele" element={<Navigate to="/admin" replace />} />
         <Route path="newsletter" element={<NewsletterRoute />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
@@ -107,6 +101,12 @@ export default function App() {
       />
     </BrowserRouter>
   )
+}
+
+function LegacyChatRedirect() {
+  const { pathname, search, hash } = useLocation()
+  const next = `/chat${pathname.slice('/lide'.length)}`
+  return <Navigate to={`${next}${search}${hash}`} replace />
 }
 
 function PortalGate({ session, authLoading, recovery, onRecoveryDone }) {

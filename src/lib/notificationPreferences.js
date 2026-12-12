@@ -20,8 +20,8 @@ export const NOTIFICATION_TYPE_OPTIONS = [
   {
     pushKey: 'notify_push_news',
     inappKey: 'notify_inapp_news',
-    label: 'Oznámení na dashboardu',
-    description: 'Nové oznámení na dashboardu.',
+    label: 'Nástěnka',
+    description: 'Nové oznámení na nástěnce.',
   },
   {
     pushKey: 'notify_push_events',
@@ -32,14 +32,14 @@ export const NOTIFICATION_TYPE_OPTIONS = [
   {
     pushKey: 'notify_push_mentions',
     inappKey: 'notify_inapp_mentions',
-    label: 'Zmínky v chatu (@)',
+    label: 'Zmínky v chatu',
     description: 'Když tě někdo zmíní nebo napíše @všichni.',
   },
   {
     pushKey: 'notify_push_chat',
     inappKey: null,
     label: 'Zprávy v chatu',
-    description: 'Každá nová zpráva v buňce. Pouze push — ve zvonečku se nezobrazí.',
+    description: 'Každá nová zpráva v buňce. Jen push.',
     pushOnly: true,
   },
 ]

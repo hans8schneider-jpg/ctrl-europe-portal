@@ -8,7 +8,7 @@ import { ChatPersonCard } from '../components/ChatPersonCard'
 import { cn, getInitials, isUserOnline } from '../lib/utils'
 import { formatMessageTimestamp } from '../lib/format'
 import { bucketDotCls } from '../constants/buckets'
-import { ensureDirectConversation, findDirectConversation } from '../lib/directChat'
+import { ensureDirectConversation, findDirectConversation, listDirectChatPartners } from '../lib/directChat'
 import { createGroupConversation, listMyGroupConversations } from '../lib/groupChat'
 
 const GROUP_ORDER = [
@@ -67,6 +67,77 @@ function authorName(members, authorId) {
   return members.find(member => String(member.id) === String(authorId))?.name || 'Člen'
 }
 
+function groupByTeam(list) {
+  const map = new Map()
+  for (const member of list) {
+    const key = teamNames(member)[0] || 'Bez týmu'
+    if (!map.has(key)) map.set(key, [])
+    map.get(key).push(member)
+  }
+  for (const team of map.values()) {
+    team.sort((a, b) => a.name.localeCompare(b.name, 'cs'))
+  }
+  const ordered = []
+  for (const name of GROUP_ORDER) {
+    if (map.has(name)) ordered.push([name, map.get(name)])
+  }
+  for (const [name, team] of map) {
+    if (!GROUP_ORDER.includes(name)) ordered.push([name, team])
+  }
+  return ordered
+}
+
+function sameId(left, right) {
+  return String(left).toLowerCase() === String(right).toLowerCase()
+}
+
+function PersonRow({ member, active, picked, creatingGroup, onClick }) {
+  const online = isUserOnline(member.last_seen)
+  return (
+    <button
+      type="button"
+      aria-current={active ? 'true' : undefined}
+      aria-pressed={creatingGroup ? picked : undefined}
+      className={cn(
+        'relative w-full text-left pl-3 pr-7 py-2.5 flex items-center gap-2.5 border-0 cursor-pointer bg-transparent transition-colors duration-150',
+        active || (creatingGroup && picked)
+          ? 'bg-[rgba(42,107,255,0.16)] shadow-[inset_2px_0_0_#2A6BFF]'
+          : 'hover:bg-[rgba(42,107,255,0.05)]',
+      )}
+      onClick={onClick}
+    >
+      {creatingGroup && (
+        <span className={cn(
+          'w-3.5 h-3.5 shrink-0 border',
+          picked ? 'bg-ctrl-accent border-ctrl-accent' : 'border-ctrl-border2 bg-transparent',
+        )} aria-hidden />
+      )}
+      <ChatUserAvatar
+        initials={getInitials(member.name)}
+        isOnline={online}
+        status={member.status || 'active'}
+      />
+      <span className="min-w-0">
+        <span className={cn(
+          'block text-[13px] font-semibold truncate',
+          (active || (creatingGroup && picked)) && 'text-ctrl-accent',
+        )}>
+          {member.name}
+        </span>
+        <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+          {member.role}
+        </span>
+      </span>
+      {active && !creatingGroup && (
+        <span
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-ctrl-accent shadow-[0_0_8px_2px_rgba(42,107,255,0.9)]"
+          aria-hidden
+        />
+      )}
+    </button>
+  )
+}
+
 function GroupMemberLinks({ chat, members, meId, onOpen }) {
   const people = (chat.member_ids || [])
     .map(id => members.find(member => String(member.id) === String(id)))
@@ -111,6 +182,9 @@ export function PeoplePage() {
   const [groupError, setGroupError] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [profilePerson, setProfilePerson] = useState(null)
+  const [partners, setPartners] = useState([])
+  const [partnersLoaded, setPartnersLoaded] = useState(false)
+  const [partnerError, setPartnerError] = useState(null)
   const bottomRef = useRef(null)
 
   const others = useMemo(
@@ -123,34 +197,61 @@ export function PeoplePage() {
   const groupMissing = Boolean(groupId && groupsLoaded && !activeGroup)
   const threadOpen = Boolean(selected || groupId)
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return others
-    return others.filter(m => {
-      const teams = teamNames(m).join(' ')
-      return `${m.name} ${m.role || ''} ${teams}`.toLowerCase().includes(q)
-    })
-  }, [others, query])
-
-  const groups = useMemo(() => {
+  const partnerIds = useMemo(
+    () => new Set(partners.map(partner => String(partner.otherId).toLowerCase())),
+    [partners],
+  )
+  const lastAtById = useMemo(() => {
     const map = new Map()
-    for (const member of filtered) {
-      const key = teamNames(member)[0] || 'Bez týmu'
-      if (!map.has(key)) map.set(key, [])
-      map.get(key).push(member)
-    }
-    for (const list of map.values()) {
-      list.sort((a, b) => a.name.localeCompare(b.name, 'cs'))
-    }
-    const ordered = []
-    for (const name of GROUP_ORDER) {
-      if (map.has(name)) ordered.push([name, map.get(name)])
-    }
-    for (const [name, list] of map) {
-      if (!GROUP_ORDER.includes(name)) ordered.push([name, list])
-    }
-    return ordered
-  }, [filtered])
+    for (const partner of partners) map.set(String(partner.otherId).toLowerCase(), partner.lastAt || '')
+    return map
+  }, [partners])
+
+  const sortByRecent = useCallback((list) => (
+    [...list].sort((a, b) => {
+      const left = lastAtById.get(String(a.id).toLowerCase()) || ''
+      const right = lastAtById.get(String(b.id).toLowerCase()) || ''
+      if (left !== right) return right.localeCompare(left)
+      return a.name.localeCompare(b.name, 'cs')
+    })
+  ), [lastAtById])
+
+  const searching = query.trim().length > 0
+
+  const matchesQuery = useCallback((member) => {
+    const q = query.trim().toLowerCase()
+    if (!q) return true
+    const teams = teamNames(member).join(' ')
+    return `${member.name} ${member.role || ''} ${teams}`.toLowerCase().includes(q)
+  }, [query])
+
+  const inboxPeople = useMemo(() => {
+    const rows = others.filter(member => (
+      partnerIds.has(String(member.id).toLowerCase())
+      || (selected && sameId(member.id, selected.id))
+    ))
+    return sortByRecent(rows)
+  }, [others, partnerIds, selected, sortByRecent])
+
+  const existingSearch = useMemo(
+    () => sortByRecent(others.filter(member => partnerIds.has(String(member.id).toLowerCase()) && matchesQuery(member))),
+    [matchesQuery, others, partnerIds, sortByRecent],
+  )
+
+  const newSearch = useMemo(
+    () => others
+      .filter(member => !partnerIds.has(String(member.id).toLowerCase()) && matchesQuery(member))
+      .sort((a, b) => a.name.localeCompare(b.name, 'cs')),
+    [matchesQuery, others, partnerIds],
+  )
+
+  const groupPickerPeople = useMemo(() => {
+    const picked = new Set(pickedIds.map(id => String(id).toLowerCase()))
+    const rows = others.filter(member => picked.has(String(member.id).toLowerCase()) || (searching && matchesQuery(member)))
+    const byId = new Map()
+    for (const member of rows) byId.set(String(member.id), member)
+    return groupByTeam([...byId.values()])
+  }, [matchesQuery, others, pickedIds, searching])
 
   const visibleGroupChats = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -228,6 +329,42 @@ export function PeoplePage() {
         if (!cancelled) setGroupsLoaded(true)
       })
     return () => { cancelled = true }
+  }, [profile.id])
+
+  useEffect(() => {
+    let cancelled = false
+    listDirectChatPartners(supabase, profile.id)
+      .then(rows => {
+        if (cancelled) return
+        setPartners(rows)
+        setPartnerError(null)
+      })
+      .catch(() => {
+        if (!cancelled) setPartnerError('Konverzace se nepodařilo načíst.')
+      })
+      .finally(() => {
+        if (!cancelled) setPartnersLoaded(true)
+      })
+    return () => { cancelled = true }
+  }, [profile.id])
+
+  useEffect(() => {
+    const channel = supabase
+      .channel(`direct-inbox-${profile.id}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'direct_messages' },
+        () => {
+          listDirectChatPartners(supabase, profile.id)
+            .then(rows => {
+              setPartners(rows)
+              setPartnerError(null)
+            })
+            .catch(() => {})
+        },
+      )
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
   }, [profile.id])
 
   useEffect(() => {
@@ -322,7 +459,7 @@ export function PeoplePage() {
       const created = await createGroupConversation(supabase, profile.id, name, pickedIds)
       setGroupChats(prev => [created, ...prev.filter(chat => chat.id !== created.id)])
       cancelGroup()
-      navigate(`/lide/skupina/${created.id}`)
+      navigate(`/chat/skupina/${created.id}`)
     } catch {
       setGroupError('Skupinu se nepodařilo založit.')
     } finally {
@@ -356,6 +493,10 @@ export function PeoplePage() {
         }]).select('*').single()
         if (insertError) throw insertError
         setMessages(prev => (prev.some(m => m.id === saved.id) ? prev : [...prev, saved]))
+        setPartners(prev => {
+          const rest = prev.filter(partner => !sameId(partner.otherId, selected.id))
+          return [{ otherId: selected.id, lastAt: saved.created_at }, ...rest]
+        })
       }
       setInput('')
     } catch (e) {
@@ -400,7 +541,7 @@ export function PeoplePage() {
           </div>
           <input
             className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent"
-            placeholder="Hledat jméno nebo funkci"
+            placeholder={creatingGroup ? 'Hledat jméno do skupiny' : 'Najít člověka a začít chat'}
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
@@ -413,8 +554,8 @@ export function PeoplePage() {
               onChange={e => setGroupName(e.target.value)}
             />
           )}
-          {groupError && !creatingGroup && (
-            <div className="mt-2 text-ctrl-danger text-[11px] font-mono">{groupError}</div>
+          {(groupError || partnerError) && !creatingGroup && (
+            <div className="mt-2 text-ctrl-danger text-[11px] font-mono">{groupError || partnerError}</div>
           )}
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain">
@@ -439,7 +580,8 @@ export function PeoplePage() {
                     )}
                     onClick={() => {
                       cancelGroup()
-                      navigate(`/lide/skupina/${chat.id}`)
+                      setQuery('')
+                      navigate(`/chat/skupina/${chat.id}`)
                     }}
                   >
                     <span className="w-[30px] h-[30px] shrink-0 flex items-center justify-center text-[11px] font-bold font-mono border border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.12)]">
@@ -467,70 +609,94 @@ export function PeoplePage() {
               })}
             </div>
           )}
-          {groups.map(([group, list]) => (
+          {creatingGroup && groupPickerPeople.map(([group, list]) => (
             <div key={group}>
               <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
                 <span className={cn('w-1.5 h-1.5', bucketDotCls(group))} />
                 {group}
               </div>
-              {list.map(member => {
-                const active = !groupId && String(member.id) === String(userId)
-                const picked = pickedIds.some(id => String(id) === String(member.id))
-                const online = isUserOnline(member.last_seen)
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    aria-current={active ? 'true' : undefined}
-                    aria-pressed={creatingGroup ? picked : undefined}
-                    className={cn(
-                      'relative w-full text-left pl-3 pr-7 py-2.5 flex items-center gap-2.5 border-0 cursor-pointer bg-transparent transition-colors duration-150',
-                      active || (creatingGroup && picked)
-                        ? 'bg-[rgba(42,107,255,0.16)] shadow-[inset_2px_0_0_#2A6BFF]'
-                        : 'hover:bg-[rgba(42,107,255,0.05)]',
-                    )}
-                    onClick={() => {
-                      if (creatingGroup) {
-                        togglePick(member.id)
-                        return
-                      }
-                      navigate(`/lide/${member.id}`)
-                    }}
-                  >
-                    {creatingGroup && (
-                      <span className={cn(
-                        'w-3.5 h-3.5 shrink-0 border',
-                        picked ? 'bg-ctrl-accent border-ctrl-accent' : 'border-ctrl-border2 bg-transparent',
-                      )} aria-hidden />
-                    )}
-                    <ChatUserAvatar
-                      initials={getInitials(member.name)}
-                      isOnline={online}
-                      status={member.status || 'active'}
-                    />
-                    <span className="min-w-0">
-                      <span className={cn(
-                        'block text-[13px] font-semibold truncate',
-                        (active || (creatingGroup && picked)) && 'text-ctrl-accent',
-                      )}>
-                        {member.name}
-                      </span>
-                      <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
-                        {member.role}
-                      </span>
-                    </span>
-                    {active && !creatingGroup && (
-                      <span
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-ctrl-accent shadow-[0_0_8px_2px_rgba(42,107,255,0.9)]"
-                        aria-hidden
-                      />
-                    )}
-                  </button>
-                )
-              })}
+              {list.map(member => (
+                <PersonRow
+                  key={member.id}
+                  member={member}
+                  creatingGroup
+                  picked={pickedIds.some(id => sameId(id, member.id))}
+                  onClick={() => togglePick(member.id)}
+                />
+              ))}
             </div>
           ))}
-          {groups.length === 0 && visibleGroupChats.length === 0 && (
+          {creatingGroup && groupPickerPeople.length === 0 && (
+            <div className="px-3 py-6 text-[12px] text-ctrl-text2 leading-relaxed">
+              {searching ? 'Nikdo takový tu není.' : 'Napiš jméno do hledání a vyber aspoň dva lidi.'}
+            </div>
+          )}
+          {!creatingGroup && !searching && inboxPeople.length > 0 && (
+            <div>
+              <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-ctrl-accent" />
+                Konverzace
+              </div>
+              {inboxPeople.map(member => (
+                <PersonRow
+                  key={member.id}
+                  member={member}
+                  active={!groupId && sameId(member.id, userId)}
+                  onClick={() => {
+                    setQuery('')
+                    navigate(`/chat/${member.id}`)
+                  }}
+                />
+              ))}
+            </div>
+          )}
+          {!creatingGroup && searching && existingSearch.length > 0 && (
+            <div>
+              <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-ctrl-accent" />
+                Konverzace
+              </div>
+              {existingSearch.map(member => (
+                <PersonRow
+                  key={member.id}
+                  member={member}
+                  active={!groupId && sameId(member.id, userId)}
+                  onClick={() => {
+                    setQuery('')
+                    navigate(`/chat/${member.id}`)
+                  }}
+                />
+              ))}
+            </div>
+          )}
+          {!creatingGroup && searching && newSearch.length > 0 && (
+            <div>
+              <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-ctrl-text3" />
+                Začít chat
+              </div>
+              {newSearch.map(member => (
+                <PersonRow
+                  key={member.id}
+                  member={member}
+                  active={!groupId && sameId(member.id, userId)}
+                  onClick={() => {
+                    setQuery('')
+                    navigate(`/chat/${member.id}`)
+                  }}
+                />
+              ))}
+            </div>
+          )}
+          {!creatingGroup && !searching && !partnersLoaded && (
+            <div className="px-3 py-6 text-[12px] text-ctrl-text2">Načítám konverzace...</div>
+          )}
+          {!creatingGroup && !searching && partnersLoaded && inboxPeople.length === 0 && visibleGroupChats.length === 0 && (
+            <div className="px-3 py-6 text-[12px] text-ctrl-text2 leading-relaxed">
+              Zatím tu nemáš žádný chat. Najdi člověka nahoře a napiš mu.
+            </div>
+          )}
+          {!creatingGroup && searching && existingSearch.length === 0 && newSearch.length === 0 && visibleGroupChats.length === 0 && (
             <div className="px-3 py-6 text-[12px] text-ctrl-text2">Nikdo takový tu není.</div>
           )}
         </div>
@@ -547,7 +713,7 @@ export function PeoplePage() {
             </button>
             <div className="mt-2 font-mono text-[9px] tracking-wide text-ctrl-text2">
               {pickedIds.length < 2
-                ? 'Vyber aspoň dva další lidi. Chat uvidí jen oni a ty.'
+                ? 'Hledej jména a vyber aspoň dva další lidi. Chat uvidí jen oni a ty.'
                 : `Ve skupině budeš ty a ${peopleCount(pickedIds.length)}.`}
             </div>
           </div>
@@ -563,7 +729,7 @@ export function PeoplePage() {
             <div>
               <div className="text-[15px] font-bold mb-1">Napiš komukoli</div>
               <div className="text-[12px] text-ctrl-text2 max-w-sm">
-                Zprávu vidí jen vy dva. Skupinu založíš tlačítkem Skupina a uvidí ji jen lidé, které vybereš. Jan Krejčí je admin portálu, cizí konverzace nevidí.
+                V seznamu jsou jen lidé, se kterými už máš aspoň jednu zprávu. Ostatní najdeš ve vyhledávání. Zprávu vidíte jen vy dva.
               </div>
             </div>
           </div>
@@ -579,7 +745,7 @@ export function PeoplePage() {
             <button
               type="button"
               className="border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono tracking-wide px-2 py-1 cursor-pointer"
-              onClick={() => navigate('/lide')}
+              onClick={() => navigate('/chat')}
             >
               Chat
             </button>
@@ -592,7 +758,7 @@ export function PeoplePage() {
               <button
                 type="button"
                 className="hidden max-[900px]:inline-flex border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono tracking-wide px-2 py-1 cursor-pointer"
-                onClick={() => navigate('/lide')}
+                onClick={() => navigate('/chat')}
               >
                 Chat
               </button>
@@ -759,7 +925,7 @@ export function PeoplePage() {
               : () => {
                   const person = profilePerson
                   setProfilePerson(null)
-                  navigate(`/lide/${person.id}`)
+                  navigate(`/chat/${person.id}`)
                 }
           }
         />

@@ -96,7 +96,7 @@ export const canObserveAll = (role) =>
 export const isAdmin = (role) => role === "admin";
 export const isDeveloper = (role) => role === "developer";
 
-/** Textová role, která spravuje účty: reset hesla a reporty členů. */
+/** Textová role s přístupem do celého adminu a resetem hesla členů. */
 export const PORTAL_USERS_ROLE = "Head of Technology and Digital";
 
 export const canManagePortalUsers = (profile) =>
@@ -106,7 +106,8 @@ export const canAccessAdminPanel = (profile) => {
   if (!profile) return false;
   const layer = getEffectiveLayer(profile);
   if (["admin", "developer"].includes(layer)) return true;
-  return typeof profile === "object" && canSeeAllBuckets(profile);
+  if (canManagePortalUsers(profile)) return true;
+  return canSeeAllBuckets(profile);
 };
 
 /** Oznámení na dashboardu (kalendář akcí jen admin) */
