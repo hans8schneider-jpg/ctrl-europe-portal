@@ -1,11 +1,16 @@
 const DEFAULT_TEAM_BUCKETS = [
-  'PR a komunikace', 'Sociální sítě', 'Podcast', 'Research',
-  'Grafika', 'Video', 'Mezinárodní', 'Eventy', 'TikTok',
+  'Finance', 'Národní koordinátoři', 'Kancelář prezidenta',
+  'PR a komunikace', 'Sociální sítě', 'Marketing', 'Technologie',
 ]
 
-const DEFAULT_SPECIAL_BUCKETS = ['Rada zástupců', 'Předsednictvo', 'Developeři']
+const DEFAULT_SPECIAL_BUCKETS = ['Předsednictvo']
 
 const DEFAULT_BUCKET_AV_CLS = {
+  'Finance': 'bg-[rgba(0,229,160,0.15)] border border-[rgba(0,229,160,0.31)] text-ctrl-success',
+  'Národní koordinátoři': 'bg-[rgba(0,201,255,0.15)] border border-[rgba(0,201,255,0.31)] text-[#00c9ff]',
+  'Kancelář prezidenta': 'bg-[rgba(255,184,0,0.15)] border border-[rgba(255,184,0,0.31)] text-[#ffb800]',
+  'Marketing': 'bg-[rgba(255,107,53,0.15)] border border-[rgba(255,107,53,0.31)] text-[#ff6b35]',
+  'Technologie': 'bg-[rgba(0,212,255,0.15)] border border-[rgba(0,212,255,0.31)] text-ctrl-info',
   'PR a komunikace': 'bg-[rgba(42,107,255,0.15)] border border-[rgba(42,107,255,0.31)] text-[#2A6BFF]',
   'Sociální sítě': 'bg-[rgba(255,184,0,0.15)] border border-[rgba(255,184,0,0.31)] text-[#ffb800]',
   'Podcast': 'bg-[rgba(180,79,255,0.15)] border border-[rgba(180,79,255,0.31)] text-[#b44fff]',
@@ -21,6 +26,11 @@ const DEFAULT_BUCKET_AV_CLS = {
 }
 
 const DEFAULT_BUCKET_DOT_CLS = {
+  'Finance': 'bg-[#00e5a0]',
+  'Národní koordinátoři': 'bg-[#00c9ff]',
+  'Kancelář prezidenta': 'bg-[#ffb800]',
+  'Marketing': 'bg-[#ff6b35]',
+  'Technologie': 'bg-[#00d4ff]',
   'PR a komunikace': 'bg-[#2A6BFF]',
   'Sociální sítě': 'bg-[#ffb800]',
   'Podcast': 'bg-[#b44fff]',
@@ -36,6 +46,11 @@ const DEFAULT_BUCKET_DOT_CLS = {
 }
 
 const DEFAULT_BUCKET_MEMBER_AV_CLS = {
+  'Finance': 'bg-[rgba(0,229,160,0.13)] border border-[rgba(0,229,160,0.27)] text-[#00e5a0]',
+  'Národní koordinátoři': 'bg-[rgba(0,201,255,0.13)] border border-[rgba(0,201,255,0.27)] text-[#00c9ff]',
+  'Kancelář prezidenta': 'bg-[rgba(255,184,0,0.13)] border border-[rgba(255,184,0,0.27)] text-[#ffb800]',
+  'Marketing': 'bg-[rgba(255,107,53,0.13)] border border-[rgba(255,107,53,0.27)] text-[#ff6b35]',
+  'Technologie': 'bg-[rgba(0,212,255,0.13)] border border-[rgba(0,212,255,0.27)] text-[#00d4ff]',
   'PR a komunikace': 'bg-[rgba(42,107,255,0.13)] border border-[rgba(42,107,255,0.27)] text-[#2A6BFF]',
   'Sociální sítě': 'bg-[rgba(255,184,0,0.13)] border border-[rgba(255,184,0,0.27)] text-[#ffb800]',
   'Podcast': 'bg-[rgba(180,79,255,0.13)] border border-[rgba(180,79,255,0.27)] text-[#b44fff]',
@@ -51,6 +66,11 @@ const DEFAULT_BUCKET_MEMBER_AV_CLS = {
 }
 
 const DEFAULT_BUCKET_LEADER_RING_CLS = {
+  'Finance': 'border-[#00e5a0] shadow-[0_0_0_1px_rgba(0,229,160,0.45)]',
+  'Národní koordinátoři': 'border-[#00c9ff] shadow-[0_0_0_1px_rgba(0,201,255,0.45)]',
+  'Kancelář prezidenta': 'border-[#ffb800] shadow-[0_0_0_1px_rgba(255,184,0,0.5)]',
+  'Marketing': 'border-[#ff6b35] shadow-[0_0_0_1px_rgba(255,107,53,0.55)]',
+  'Technologie': 'border-[#00d4ff] shadow-[0_0_0_1px_rgba(0,212,255,0.45)]',
   'PR a komunikace': 'border-[#2A6BFF] shadow-[0_0_0_1px_rgba(42,107,255,0.5)]',
   'Sociální sítě': 'border-[#ffb800] shadow-[0_0_0_1px_rgba(255,184,0,0.5)]',
   'Podcast': 'border-[#b44fff] shadow-[0_0_0_1px_rgba(180,79,255,0.5)]',
@@ -66,6 +86,11 @@ const DEFAULT_BUCKET_LEADER_RING_CLS = {
 }
 
 const DEFAULT_BUCKET_ORGAN_BADGE_CLS = {
+  'Finance': 'bg-[rgba(0,229,160,0.13)] text-[#00e5a0]',
+  'Národní koordinátoři': 'bg-[rgba(0,201,255,0.13)] text-[#00c9ff]',
+  'Kancelář prezidenta': 'bg-[rgba(255,184,0,0.13)] text-[#ffb800]',
+  'Marketing': 'bg-[rgba(255,107,53,0.13)] text-[#ff6b35]',
+  'Technologie': 'bg-[rgba(0,212,255,0.13)] text-[#00d4ff]',
   'PR a komunikace': 'bg-[rgba(42,107,255,0.13)] text-[#2A6BFF]',
   'Sociální sítě': 'bg-[rgba(255,184,0,0.13)] text-[#ffb800]',
   'Podcast': 'bg-[rgba(180,79,255,0.13)] text-[#b44fff]',
@@ -81,6 +106,11 @@ const DEFAULT_BUCKET_ORGAN_BADGE_CLS = {
 }
 
 const DEFAULT_BUCKET_STAT_TEXT_CLS = {
+  'Finance': 'text-[#00e5a0]',
+  'Národní koordinátoři': 'text-[#00c9ff]',
+  'Kancelář prezidenta': 'text-[#ffb800]',
+  'Marketing': 'text-[#ff6b35]',
+  'Technologie': 'text-[#00d4ff]',
   'PR a komunikace': 'text-[#2A6BFF]',
   'Sociální sítě': 'text-[#ffb800]',
   'Podcast': 'text-[#b44fff]',

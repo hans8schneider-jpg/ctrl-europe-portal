@@ -1,2 +1,11 @@
 [functions.send-push]
 verify_jwt = false
+
+[functions.send-newsletter]
+verify_jwt = true
+
+[functions.verify-account-email]
+verify_jwt = true
+
+[functions.notify-password-changed]
+verify_jwt = true

@@ -38,6 +38,17 @@ export function IconCells({ className }) {
   )
 }
 
+export function IconPeople({ className }) {
+  return (
+    <Icon className={className}>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19c0-2.8 2.4-5 5.5-5s5.5 2.2 5.5 5" />
+      <circle cx="17" cy="9" r="2.2" />
+      <path d="M16 14.2c2.4.4 4.2 2 4.5 4.3" />
+    </Icon>
+  )
+}
+
 export function IconProfile({ className }) {
   return (
     <Icon className={className}>
