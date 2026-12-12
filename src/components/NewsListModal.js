@@ -21,7 +21,8 @@ export function NewsListModal({ news, canEditNews, onDelete, onClose }) {
       if (event.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', onKey)
-    inputRef.current?.focus()
+    const phone = window.matchMedia('(max-width: 900px)').matches
+    if (!phone) inputRef.current?.focus()
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
 
