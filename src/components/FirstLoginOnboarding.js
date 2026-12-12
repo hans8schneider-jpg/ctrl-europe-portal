@@ -28,7 +28,7 @@ function buildSteps(profile) {
   const observer = layer === 'pozorovatel'
   const bucketLine = buckets.length
     ? buckets.join(', ')
-    : 'Buňku ti přiřadí vedení. Jakmile ji máš, objeví se v menu.'
+    : 'Buňku ti přiřadí vedení. Jakmile ji máš, najdeš ji v Buňkách.'
 
   return [
     {
@@ -66,7 +66,7 @@ function buildSteps(profile) {
       title: 'Buňka je tvůj tým.',
       body: observer
         ? 'Jako pozorovatel čteš obsah buněk. Úkoly v nich neoznačuješ a do chatu buňky nepíšeš.'
-        : 'V buňce jsou úkoly a chat právě toho týmu. Otevřené úkoly uvidíš jako číslo u názvu v menu.',
+        : 'V buňce jsou úkoly a chat právě toho týmu. Otevřené úkoly uvidíš jako číslo na kartě buňky.',
       items: [
         { title: 'Kde ji najdeš', text: bucketLine },
         { title: 'Uvnitř buňky', text: observer ? 'Prohlédneš si úkoly, členy a historii chatu.' : 'Přepínáš mezi chatem a úkoly. Hotový úkol označíš přímo v seznamu.' },
@@ -81,9 +81,9 @@ function buildSteps(profile) {
       title: 'Zprávy lidem, úkoly tobě.',
       body: 'Buňka je týmová místnost. Chat a Moje úkoly jsou o tobě.',
       items: [
-        { title: 'Chat', text: 'Napíšeš člověku napřímo, nebo založíš skupinu. Lidi najdeš podle jména a buňky.' },
+        { title: 'Chat', text: 'Napíšeš člověku napřímo, nebo založíš skupinu. Na počítači je Chat v menu vlevo, na telefonu dole v liště.' },
         { title: 'Moje úkoly', text: observer ? 'Vidíš úkoly v buňkách, které smíš číst. Dokončení necháš na tom, komu jsou přiřazené.' : 'Všechno, co je přiřazené tobě, je na jednom místě. Otevřeš úkol a označíš ho jako hotový.' },
-        { title: 'Report', text: 'Když něco nefunguje, report je v menu u tvého jména.' },
+        { title: 'Report', text: 'Když něco nefunguje, report je na Profilu. Na počítači ho otevřeš i z nabídky u svého jména.' },
       ],
     },
     {

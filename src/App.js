@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { supabase } from './supabase'
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { clearPasswordRecovery, isPasswordRecoveryPending, supabase } from './supabase'
 import { AppDataProvider, useAppData } from './context/AppDataContext'
 import { AppLayout } from './components/layout/AppLayout'
 import { LoginPage } from './pages/LoginPage'
@@ -14,7 +14,9 @@ import { NewsletterSendPage } from './pages/NewsletterSendPage'
 import { EmailSetupPage } from './pages/EmailSetupPage'
 import { PeoplePage } from './pages/PeoplePage'
 import { FirstLoginOnboarding } from './components/FirstLoginOnboarding'
-import { canAccessAdminPanel } from './lib/permissions'
+import { canAccessAdminPanel, canManagePortalUsers } from './lib/permissions'
+import { UsersPage } from './pages/UsersPage'
+import { ResetPasswordPage } from './pages/ResetPasswordPage'
 
 function LoadingScreen() {
   return (
@@ -30,6 +32,13 @@ function AdminRoute() {
   if (loading) return <LoadingScreen />
   if (!canAccessAdminPanel(profile)) return <Navigate to="/" replace />
   return <AdminPage />
+}
+
+function UsersRoute() {
+  const { profile, loading } = useAppData()
+  if (loading) return <LoadingScreen />
+  if (!canManagePortalUsers(profile)) return <Navigate to="/" replace />
+  return <UsersPage />
 }
 
 function NewsletterRoute() {
@@ -59,6 +68,7 @@ function AuthenticatedApp() {
         <Route path="bunka/:slug" element={<BucketPage />} />
         <Route path="profil" element={<ProfilePage />} />
         <Route path="admin" element={<AdminRoute />} />
+        <Route path="uzivatele" element={<UsersRoute />} />
         <Route path="newsletter" element={<NewsletterRoute />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
@@ -69,27 +79,54 @@ function AuthenticatedApp() {
 export default function App() {
   const [session, setSession] = useState(null)
   const [authLoading, setAuthLoading] = useState(true)
+  const [recovery, setRecovery] = useState(() => isPasswordRecoveryPending())
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session: s } }) => {
       setSession(s)
       setAuthLoading(false)
     })
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'PASSWORD_RECOVERY') setRecovery(true)
       setSession(s)
       setAuthLoading(false)
     })
     return () => subscription.unsubscribe()
   }, [])
 
-  if (authLoading) return <LoadingScreen />
-  if (!session) return <LoginPage />
-
   return (
     <BrowserRouter>
-      <AppDataProvider session={session}>
-        <AuthenticatedApp />
-      </AppDataProvider>
+      <PortalGate
+        session={session}
+        authLoading={authLoading}
+        recovery={recovery}
+        onRecoveryDone={() => {
+          clearPasswordRecovery()
+          setRecovery(false)
+        }}
+      />
     </BrowserRouter>
+  )
+}
+
+function PortalGate({ session, authLoading, recovery, onRecoveryDone }) {
+  const navigate = useNavigate()
+  const onReset = window.location.pathname === '/obnovit-heslo'
+  if (onReset || recovery) {
+    return (
+      <ResetPasswordPage
+        onDone={() => {
+          onRecoveryDone()
+          navigate('/', { replace: true })
+        }}
+      />
+    )
+  }
+  if (authLoading) return <LoadingScreen />
+  if (!session) return <LoginPage />
+  return (
+    <AppDataProvider session={session}>
+      <AuthenticatedApp />
+    </AppDataProvider>
   )
 }

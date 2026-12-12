@@ -64,7 +64,7 @@ export function ReportModal({ profile, onClose }) {
           </button>
           <Sec className="!mb-2">REPORT</Sec>
           <p className="text-[13px] text-ctrl-text2 leading-relaxed pr-8">
-            Nahlás chybu na webu nebo navrhni změnu. Report uvidí administrátoři portálu.
+            Nahlás chybu na webu nebo navrhni změnu. Report uvidí správa portálu.
           </p>
         </div>
 
@@ -73,7 +73,7 @@ export function ReportModal({ profile, onClose }) {
             <div className="font-mono text-4xl text-ctrl-success mb-3">✓</div>
             <div className="text-[15px] font-bold mb-2">Děkujeme za report</div>
             <p className="text-[13px] text-ctrl-text2 mb-6">
-              Tvůj {type === 'bug' ? 'nahlášený problém' : 'nápad'} byl uložen. Admini ho projdou.
+              Tvůj {type === 'bug' ? 'nahlášený problém' : 'nápad'} byl uložen. Správa portálu ho projde.
             </p>
             <button
               type="button"

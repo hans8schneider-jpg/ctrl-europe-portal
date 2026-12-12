@@ -4,7 +4,7 @@ import { supabase } from '../../supabase'
 import { cn, getInitials } from '../../lib/utils'
 import { bucketDotCls, bucketMemberAvCls } from '../../constants/buckets'
 import { bucketPath, bucketToSlug } from '../../lib/bucketSlug'
-import { getBrowsableBuckets, getSidebarBucketSections, isAdmin } from '../../lib/permissions'
+import { canManagePortalUsers, getBrowsableBuckets, getSidebarBucketSections } from '../../lib/permissions'
 import { ROLE_LABELS, roleBadgeCls } from '../../constants/roles'
 import { getStatusMeta } from '../../constants/status'
 import { useAppData } from '../../context/AppDataContext'
@@ -12,7 +12,7 @@ import { MobileBottomNav } from '../MobileBottomNav'
 import { MyTasksNav } from '../MyTasksNav'
 import { NotificationsDropdown } from '../NotificationsDropdown'
 import { ReportModal } from '../ReportModal'
-import { IconAdmin, IconArrowLeft, IconCells, IconDashboard, IconPeople, IconProfile, IconReport } from '../icons/NavIcons'
+import { IconAdmin, IconArrowLeft, IconCells, IconDashboard, IconPeople, IconProfile, IconReport, IconUsers } from '../icons/NavIcons'
 
 function IconNewsletter({ className = 'w-[18px] h-[18px] shrink-0' }) {
   return (
@@ -29,6 +29,7 @@ const NAV_MAIN = [
   { path: '/lide', label: 'Chat', Icon: IconPeople },
   { path: '/profil', label: 'Profil', Icon: IconProfile },
   { path: '/admin', label: 'Admin', Icon: IconAdmin, adminOnly: true },
+  { path: '/uzivatele', label: 'Uživatelé', Icon: IconUsers, usersOnly: true },
   { path: '/newsletter', label: 'Newsletter', Icon: IconNewsletter, newsletter: true },
 ]
 
@@ -39,6 +40,7 @@ const PAGE_TITLES = {
   '/moje-ukoly': 'Moje úkoly',
   '/profil': 'Profil',
   '/admin': 'Admin',
+  '/uzivatele': 'Uživatelé',
   '/newsletter': 'Newsletter',
 }
 
@@ -68,6 +70,24 @@ export function AppLayout() {
     }
     touchLastSeen()
   }, [location.pathname, profile, touchLastSeen])
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 900px)')
+    const apply = () => {
+      const lock = media.matches
+      document.documentElement.style.overflow = lock ? 'hidden' : ''
+      document.body.style.overflow = lock ? 'hidden' : ''
+      document.documentElement.style.overscrollBehavior = lock ? 'none' : ''
+    }
+    apply()
+    media.addEventListener('change', apply)
+    return () => {
+      media.removeEventListener('change', apply)
+      document.documentElement.style.overflow = ''
+      document.body.style.overflow = ''
+      document.documentElement.style.overscrollBehavior = ''
+    }
+  }, [])
 
   useEffect(() => {
     if (!profileMenuOpen) return
@@ -153,7 +173,7 @@ export function AppLayout() {
     )
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen max-[900px]:h-dvh max-[900px]:max-h-dvh max-[900px]:min-h-0 max-[900px]:flex-col max-[900px]:overflow-hidden max-[900px]:overscroll-none">
       <aside className="w-[230px] min-h-screen bg-ctrl-panel border-r border-ctrl-border flex flex-col fixed left-0 top-0 bottom-0 z-[200] max-[900px]:hidden">
         <div className="py-6 px-5 pb-4 border-b border-ctrl-border relative overflow-hidden">
           <div className="relative inline-block cursor-default">
@@ -167,6 +187,7 @@ export function AppLayout() {
           {NAV_MAIN.filter(n => {
             if (n.newsletter) return admin
             if (n.adminOnly) return adminPanelAccess
+            if (n.usersOnly) return canManagePortalUsers(profile)
             return true
           }).map(n => (
             <NavLink key={n.path} to={n.path} end={n.end} className={navLinkCls}>
@@ -269,8 +290,8 @@ export function AppLayout() {
         </div>
       </aside>
 
-      <div className="ml-[230px] flex-1 min-h-screen animate-fade-in max-[900px]:ml-0 max-[900px]:pb-[70px] max-[900px]:overflow-x-hidden">
-        <header className="h-[54px] bg-ctrl-panel border-b border-ctrl-border flex items-center px-7 gap-0 sticky top-0 z-[100] backdrop-blur-md max-[900px]:px-4 max-[900px]:h-[50px]">
+      <div className="ml-[230px] flex-1 min-h-screen animate-fade-in max-[900px]:ml-0 max-[900px]:min-h-0 max-[900px]:flex max-[900px]:flex-col max-[900px]:overflow-hidden">
+        <header className="h-[54px] bg-ctrl-panel border-b border-ctrl-border flex items-center px-7 gap-0 sticky top-0 z-[100] shrink-0 backdrop-blur-md max-[900px]:px-4 max-[900px]:h-[50px]">
           {activeBucket && (
             <>
               <button
@@ -302,7 +323,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="p-7 animate-fade-in max-[900px]:p-4">
+        <main className="p-7 animate-fade-in max-[900px]:flex max-[900px]:flex-col max-[900px]:flex-1 max-[900px]:min-h-0 max-[900px]:overflow-y-auto max-[900px]:overscroll-y-contain max-[900px]:p-4">
           <Outlet />
         </main>
       </div>
