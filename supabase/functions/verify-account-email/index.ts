@@ -2,6 +2,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3000",
+  "https://www.ctrl-portal.xyz",
+  "https://ctrl-portal.xyz",
   "https://ctrl-europe-portal.vercel.app",
 ]);
 
