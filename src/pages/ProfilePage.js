@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../supabase";
@@ -11,16 +11,7 @@ import {
   SPECIAL_BUCKETS,
 } from "../constants/buckets";
 import { ROLE_LABELS, roleBadgeCls } from "../constants/roles";
-import {
-  canAccessAdminPanel,
-  canAddTasks,
-  canManageNews,
-  canManagePortalUsers,
-  canSeeAllBuckets,
-  getEffectiveLayer,
-  isAdmin,
-  isDeveloper,
-} from "../lib/permissions";
+import { getEffectiveLayer } from "../lib/permissions";
 import { Sec } from "../components/ui/Sec";
 import { StatusPicker } from "../components/ui/StatusPicker";
 import { StatusBadge } from "../components/StatusBadge";
@@ -28,7 +19,7 @@ import { PasswordChange } from "../components/PasswordChange";
 import { EmailChange } from "../components/EmailChange";
 import { NotificationSettings } from "../components/NotificationSettings";
 import { ReportModal } from "../components/ReportModal";
-import { IconAdmin, IconReport, IconUsers } from "../components/icons/NavIcons";
+import { IconAdmin, IconReport } from "../components/icons/NavIcons";
 import { useAppData } from "../context/AppDataContext";
 
 const panelCls =
@@ -126,27 +117,6 @@ export function ProfilePage() {
 
   const effectiveLayer = getEffectiveLayer(profile);
 
-  const permissions = useMemo(
-    () =>
-      [
-        "Dashboard",
-        canManageNews(effectiveLayer) && "Správa oznámení",
-        effectiveLayer !== "pozorovatel" && "Chat v buňce",
-        effectiveLayer !== "pozorovatel" && "Označování úkolů",
-        canAddTasks(profile) && "Přidávání úkolů",
-        isDeveloper(effectiveLayer) && "Přidávání úkolů v buňce Developeři",
-        canSeeAllBuckets(profile) && "Viditelnost všech buněk",
-        isAdmin(effectiveLayer) && "Admin panel",
-        canAccessAdminPanel(profile) &&
-          !isAdmin(effectiveLayer) &&
-          "Admin panel — reporty a členové",
-        isAdmin(effectiveLayer) && "Správa všech buněk",
-        canManagePortalUsers(profile) && "Uživatelé — reset hesla a reporty",
-        effectiveLayer === "pozorovatel" && "Čtení všech buněk",
-      ].filter(Boolean),
-    [profile, effectiveLayer],
-  );
-
   const updateStatus = async (newStatus) => {
     const prev = status;
     setStatus(newStatus);
@@ -230,42 +200,6 @@ export function ProfilePage() {
         <div className="text-[22px] font-extrabold mb-1">{profile.name}</div>
         <div className="font-mono text-[11px] text-ctrl-accent tracking-[2px] max-[900px]:text-[10px]">
           Tvůj účet v CTRL Europe Team
-        </div>
-      </div>
-
-      <div className={cn(panelCls, "p-5 mb-4 hidden max-[900px]:block")}>
-        <Sec>PORTÁL</Sec>
-        <div>
-          {adminPanelAccess && (
-            <PortalRow
-              icon={<IconAdmin />}
-              title="Admin"
-              desc="Reporty a správa portálu"
-              onClick={() => navigate("/admin")}
-            />
-          )}
-          {canManagePortalUsers(profile) && (
-            <PortalRow
-              icon={<IconUsers />}
-              title="Uživatelé"
-              desc="Reset hesla a účty členů"
-              onClick={() => navigate("/uzivatele")}
-            />
-          )}
-          {admin && (
-            <PortalRow
-              icon={<IconNewsletter />}
-              title="Newsletter"
-              desc="Odeslání newsletteru členům"
-              onClick={() => navigate("/newsletter")}
-            />
-          )}
-          <PortalRow
-            icon={<IconReport className="w-[18px] h-[18px] shrink-0 text-ctrl-warning" />}
-            title="Report"
-            desc="Chyba nebo nápad na portál"
-            onClick={() => setReportModalOpen(true)}
-          />
         </div>
       </div>
 
@@ -385,68 +319,78 @@ export function ProfilePage() {
         </div>
 
         <div className="flex flex-col gap-4 min-w-0">
-          <div className={cn(panelCls, "p-5 border-b-2 border-b-ctrl-accent")}>
-            <Sec>PŘÍSTUPOVÁ PRÁVA</Sec>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2 max-[600px]:grid-cols-1">
-              {permissions.map((p) => (
-                <div
-                  key={p}
-                  className="flex items-start gap-2 py-1.5 px-2 -mx-2 rounded-sm hover:bg-ctrl-bg2/30 transition-colors"
-                >
-                  <span className="text-ctrl-success font-mono text-[11px] mt-0.5 shrink-0">
-                    ✓
-                  </span>
-                  <span className="text-[13px] text-ctrl-text2 leading-snug">
-                    {p}
-                  </span>
-                </div>
-              ))}
+          <div className={cn(panelCls, "p-5 hidden max-[900px]:block")}>
+            <Sec>PORTÁL</Sec>
+            <div>
+              {adminPanelAccess && (
+                <PortalRow
+                  icon={<IconAdmin />}
+                  title="Admin"
+                  desc="Členové, reporty a správa portálu"
+                  onClick={() => navigate("/admin")}
+                />
+              )}
+              {admin && (
+                <PortalRow
+                  icon={<IconNewsletter />}
+                  title="Newsletter"
+                  desc="Odeslání newsletteru členům"
+                  onClick={() => navigate("/newsletter")}
+                />
+              )}
+              <PortalRow
+                icon={<IconReport className="w-[18px] h-[18px] shrink-0 text-ctrl-warning" />}
+                title="Report"
+                desc="Chyba nebo nápad na portál"
+                onClick={() => setReportModalOpen(true)}
+              />
             </div>
-            {profile.profile_id && (
-              <div className="mt-4 pt-4 border-t border-ctrl-border">
-                <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
-                  Moje ID
-                </div>
-                <p className="text-xs text-ctrl-text2 mb-3 leading-relaxed">
-                  Tvé unikátní ID v portálu. Použij ho při akcích, kde tě systém
-                  potřebuje identifikovat.
-                </p>
-                {!showProfileId ? (
+          </div>
+
+          {profile.profile_id && (
+            <div className={cn(panelCls, "p-5")}>
+              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
+                Moje ID
+              </div>
+              <p className="text-xs text-ctrl-text2 mb-3 leading-relaxed">
+                Tvé unikátní ID v portálu. Použij ho při akcích, kde tě systém
+                potřebuje identifikovat.
+              </p>
+              {!showProfileId ? (
+                <button
+                  type="button"
+                  onClick={() => setProfileIdAuthOpen(true)}
+                  className="font-mono text-[9px] tracking-[2px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 bg-ctrl-bg2/50 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                >
+                  Zobrazit moje ID
+                </button>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[13px] text-ctrl-accent tracking-[3px] py-1.5 px-2.5 bg-ctrl-bg2 border border-ctrl-border">
+                    {profile.profile_id}
+                  </span>
                   <button
                     type="button"
-                    onClick={() => setProfileIdAuthOpen(true)}
-                    className="font-mono text-[9px] tracking-[2px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 bg-ctrl-bg2/50 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                    onClick={copyProfileId}
+                    className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                    title="Kopírovat ID"
                   >
-                    Zobrazit moje ID
+                    {profileIdCopied ? "Zkopírováno" : "Kopírovat"}
                   </button>
-                ) : (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[13px] text-ctrl-accent tracking-[3px] py-1.5 px-2.5 bg-ctrl-bg2 border border-ctrl-border">
-                      {profile.profile_id}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={copyProfileId}
-                      className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
-                      title="Kopírovat ID"
-                    >
-                      {profileIdCopied ? "Zkopírováno" : "Kopírovat"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowProfileId(false);
-                        setProfileIdCopied(false);
-                      }}
-                      className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-text2 hover:text-ctrl-text"
-                    >
-                      Skrýt
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowProfileId(false);
+                      setProfileIdCopied(false);
+                    }}
+                    className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-text2 hover:text-ctrl-text"
+                  >
+                    Skrýt
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           <EmailChange
             email={profile.contact_email}

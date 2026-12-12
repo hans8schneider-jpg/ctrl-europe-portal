@@ -95,10 +95,10 @@ export const WELCOME_TEMPLATE_HTML = `<!DOCTYPE html>
 
 const UNSUBSCRIBE_LINK = '<a href="{{unsubscribe_url}}">Odhlásit odběr</a>'
 
-const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]'
+const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] max-[900px]:text-[16px] max-[900px]:py-3 font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]'
 
 const tabCls = (active) =>
-  `py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer border-b-2 -mb-px transition-all duration-200 shrink-0 ${
+  `py-2.5 px-5 max-[900px]:min-h-11 max-[900px]:flex-1 max-[900px]:px-3 font-mono text-[10px] tracking-[2px] max-[900px]:tracking-[1px] uppercase cursor-pointer border-b-2 -mb-px transition-all duration-200 shrink-0 ${
     active ? 'text-ctrl-accent border-ctrl-accent' : 'text-ctrl-text2 border-transparent hover:text-ctrl-text'
   }`
 
@@ -547,7 +547,128 @@ const CANVAS_ICON_CSS = `
   .gjs-toolbar-item:hover { background: rgba(255,255,255,.14); }
   .gjs-toolbar-item:last-child { color: #ff5c7a; }
   .gjs-badge { display: none !important; }
+  @media (max-width: 900px) {
+    .gjs-toolbar-item { width: 44px; height: 42px; padding: 9px; }
+    .gjs-toolbar-item svg { width: 22px; height: 22px; }
+  }
 `
+
+const NARROW_EDITOR = '(max-width: 900px)'
+
+function editorShell(editor) {
+  const container = editor.getContainer?.()
+  if (!container) return null
+  return container.querySelector('.gjs-editor') || container
+}
+
+function panelEl(shell, id) {
+  return shell.querySelector(`.gjs-pn-${id}`)
+}
+
+function placePanel(el, parent) {
+  if (!el || !parent || el.parentElement === parent) return
+  parent.appendChild(el)
+}
+
+function attachMobileLayout(editor) {
+  const shell = editorShell(editor)
+  if (!shell) return () => {}
+
+  const media = window.matchMedia(NARROW_EDITOR)
+  let panelsHome = null
+  let stacked = null
+  let applying = false
+
+  const rememberHome = () => {
+    if (panelsHome) return
+    const probe = panelEl(shell, 'commands') || panelEl(shell, 'options') || panelEl(shell, 'views')
+    const parent = probe?.parentElement
+    if (parent && !parent.classList.contains('nl-editor-tools') && !parent.classList.contains('nl-editor-side')) {
+      panelsHome = parent
+      panelsHome.classList.add('nl-panels-home')
+    }
+  }
+
+  const ensure = () => {
+    if (applying) return
+    applying = true
+    try {
+      rememberHome()
+      const narrow = media.matches
+      const wasStacked = stacked
+      stacked = narrow
+
+      const cfg = editor.BlockManager?.getConfig?.()
+      if (cfg) cfg.appendOnClick = narrow
+
+      let tools = shell.querySelector(':scope > .nl-editor-tools')
+      let side = shell.querySelector(':scope > .nl-editor-side')
+
+      if (narrow) {
+        if (!tools) {
+          tools = document.createElement('div')
+          tools.className = 'nl-editor-tools'
+          shell.insertBefore(tools, shell.firstChild)
+        }
+        if (!side) {
+          side = document.createElement('div')
+          side.className = 'nl-editor-side'
+          shell.appendChild(side)
+        }
+        placePanel(panelEl(shell, 'devices-c'), tools)
+        placePanel(panelEl(shell, 'commands'), tools)
+        placePanel(panelEl(shell, 'options'), tools)
+        placePanel(panelEl(shell, 'views'), side)
+        placePanel(panelEl(shell, 'views-container'), side)
+        shell.classList.add('is-stacked')
+      } else if (panelsHome) {
+        ;['commands', 'options', 'devices-c', 'views', 'views-container'].forEach((id) => {
+          placePanel(panelEl(shell, id), panelsHome)
+        })
+        tools?.remove()
+        side?.remove()
+        shell.classList.remove('is-stacked')
+      }
+
+      const crossed = wasStacked !== null && wasStacked !== narrow
+      if (wasStacked === null ? narrow : crossed) {
+        try {
+          editor.refresh?.()
+        } catch {
+          /* přepočet plátna není důvod shodit editor */
+        }
+        if (narrow) {
+          placePanel(panelEl(shell, 'devices-c'), shell.querySelector(':scope > .nl-editor-tools'))
+          placePanel(panelEl(shell, 'commands'), shell.querySelector(':scope > .nl-editor-tools'))
+          placePanel(panelEl(shell, 'options'), shell.querySelector(':scope > .nl-editor-tools'))
+          placePanel(panelEl(shell, 'views'), shell.querySelector(':scope > .nl-editor-side'))
+          placePanel(panelEl(shell, 'views-container'), shell.querySelector(':scope > .nl-editor-side'))
+        }
+      }
+    } finally {
+      applying = false
+    }
+  }
+
+  const stopBlockDrag = (event) => {
+    if (!media.matches) return
+    const block = event.target?.closest?.('.gjs-block')
+    if (!block) return
+    event.stopPropagation()
+  }
+
+  ensure()
+  const observer = new MutationObserver(() => ensure())
+  if (panelsHome) observer.observe(panelsHome, { childList: true })
+  media.addEventListener('change', ensure)
+  shell.addEventListener('mousedown', stopBlockDrag, true)
+
+  return () => {
+    media.removeEventListener('change', ensure)
+    observer.disconnect()
+    shell.removeEventListener('mousedown', stopBlockDrag, true)
+  }
+}
 
 function polishEditorIcons(editor) {
   const icons = editor.getConfig?.().icons
@@ -630,6 +751,7 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
   canDelete,
   saving,
   compose = false,
+  joined = false,
   onDirtyChange,
   onSave,
   onDelete,
@@ -722,6 +844,9 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
         height: '720px',
         width: 'auto',
         storageManager: false,
+        blockManager: {
+          appendOnClick: window.matchMedia(NARROW_EDITOR).matches,
+        },
         noticeOnUnload: false,
         fromElement: false,
         plugins: [presetPlugin],
@@ -931,6 +1056,7 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
       attributes: { title: 'Odhlášení' },
     }])
     polishEditorIcons(editor)
+    const detachLayout = attachMobileLayout(editor)
 
     readyRef.current = false
     let ok = false
@@ -941,6 +1067,7 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
     }
 
     if (!ok) {
+      detachLayout()
       editor.destroy()
       editorRef.current = null
       host.innerHTML = ''
@@ -966,6 +1093,7 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
     return () => {
       window.clearTimeout(arm)
       readyRef.current = false
+      detachLayout()
       editor.destroy()
       editorRef.current = null
       host.innerHTML = ''
@@ -994,12 +1122,18 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
   }
 
   return (
-    <div className="bg-ctrl-panel border border-ctrl-border p-5 max-[900px]:p-3.5">
-      <p className="text-sm text-ctrl-text2 mb-4">
-        {compose
-          ? 'Tady skládáš mail, který odejde. Šablona ho jen předvyplní, poslat jde i bez ní.'
-          : 'Tady se ukládá vzhled. Při odeslání ho můžeš použít jako výchozí, není to povinné.'}
-        {mode === 'visual' && ' Klikni do textu a přepiš ho. Přidat vloží nový kus, Písmo a barvy změní označený text. Červený koš u prvku ho smaže.'}
+    <div className={`bg-ctrl-panel border border-ctrl-border p-5 max-[900px]:p-3.5${joined ? ' max-[900px]:border-t-0' : ''}`}>
+      <p className="text-sm text-ctrl-text2 mb-4 max-[900px]:text-[13px] max-[900px]:leading-5 max-[900px]:mb-3">
+        {compose ? 'Tady skládáš mail, který odejde.' : 'Tady se ukládá vzhled šablony.'}
+        <span className="max-[900px]:hidden">
+          {compose
+            ? ' Šablona ho jen předvyplní, poslat jde i bez ní.'
+            : ' Při odeslání ho můžeš použít jako výchozí, není to povinné.'}
+          {mode === 'visual' && ' Klikni do textu a přepiš ho. Přidat vloží nový kus, Písmo a barvy změní označený text. Červený koš u prvku ho smaže.'}
+        </span>
+        {mode === 'visual' && (
+          <span className="hidden max-[900px]:inline"> Klepni do textu a přepiš ho. Nový kus přidáš ťuknutím na blok dole.</span>
+        )}
       </p>
       <div className={`grid gap-3 mb-4 ${compose ? '' : 'max-[900px]:grid-cols-1 sm:grid-cols-2'}`}>
         {!compose && (
@@ -1034,7 +1168,7 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
         </label>
       </div>
 
-      <div className="flex gap-0 mb-4 border-b border-ctrl-border">
+      <div className="flex gap-0 mb-4 border-b border-ctrl-border max-[900px]:mb-3">
         <button type="button" className={tabCls(mode === 'visual')} onClick={switchToVisual}>Vzhled</button>
         <button type="button" className={tabCls(mode === 'html')} onClick={switchToHtml}>HTML</button>
       </div>
@@ -1044,12 +1178,12 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
       )}
 
       {mode === 'visual' ? (
-        <div ref={hostRef} className="newsletter-visual min-h-[720px] border border-ctrl-border bg-white" />
+        <div ref={hostRef} className="newsletter-visual min-h-[720px] max-[900px]:min-h-0 border border-ctrl-border bg-white" />
       ) : (
         <>
         <p className="mb-3 text-sm text-ctrl-text2">Zdroj mailu. Běžné úpravy jdou ve Vzhledu, sem jen když potřebuješ kód.</p>
         <textarea
-          className={`${inputCls} font-mono text-[12px] leading-5 min-h-[480px] whitespace-pre overflow-auto`}
+          className={`${inputCls} font-mono text-[12px] max-[900px]:text-[16px] leading-5 min-h-[480px] max-[900px]:min-h-[280px] whitespace-pre overflow-auto`}
           value={html}
           spellCheck={false}
           onChange={(event) => {
@@ -1067,10 +1201,10 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
       )}
 
       {!compose && (
-        <div className="flex flex-wrap gap-2 mt-4">
+        <div className="flex flex-wrap gap-2 mt-4 max-[900px]:flex-col">
           <button
             type="button"
-            className={primaryBtnCls}
+            className={`${primaryBtnCls} max-[900px]:w-full max-[900px]:min-h-11`}
             disabled={saving}
             onClick={() => onSave?.({
               name: nameRef.current,
@@ -1081,7 +1215,7 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
             Uložit
           </button>
           {canDelete && (
-            <button type="button" className={dangerBtnCls} disabled={saving} onClick={onDelete}>
+            <button type="button" className={`${dangerBtnCls} max-[900px]:w-full max-[900px]:min-h-11`} disabled={saving} onClick={onDelete}>
               Smazat
             </button>
           )}

@@ -12,3 +12,6 @@ verify_jwt = true
 
 [functions.send-password-reset]
 verify_jwt = true
+
+[functions.create-member]
+verify_jwt = true

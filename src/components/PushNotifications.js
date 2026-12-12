@@ -21,6 +21,7 @@ function PushDeviceCard({
   iosNeedsPwa,
   message,
   error,
+  compact,
   onSubscribe,
   onUnsubscribe,
 }) {
@@ -87,11 +88,13 @@ function PushDeviceCard({
               {subscribed ? 'Zapnuto' : 'Vypnuto'}
             </span>
           </div>
-          <p className="text-xs text-ctrl-text2 leading-relaxed">
-            {subscribed
-              ? 'Upozornění ti budou chodit i mimo portál. Platí jen pro tento prohlížeč a zařízení.'
-              : 'Povol upozornění v prohlížeči — pak si níže vyber, o čem chceš push dostávat.'}
-          </p>
+          {!compact && (
+            <p className="text-xs text-ctrl-text2 leading-relaxed">
+              {subscribed
+                ? 'Upozornění ti budou chodit i mimo portál. Platí jen pro tento prohlížeč a zařízení.'
+                : 'Povol upozornění v prohlížeči — pak si níže vyber, o čem chceš push dostávat.'}
+            </p>
+          )}
         </div>
 
         <div className="shrink-0 pt-0.5">
@@ -134,7 +137,7 @@ function PushDeviceCard({
   )
 }
 
-export function PushNotifications({ userId, embedded = false, onPushActiveChange }) {
+export function PushNotifications({ userId, embedded = false, compact = false, onPushActiveChange }) {
   const [permission, setPermission] = useState(() => getPushPermission())
   const [subscribed, setSubscribed] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -207,6 +210,7 @@ export function PushNotifications({ userId, embedded = false, onPushActiveChange
       iosNeedsPwa={iosNeedsPwa}
       message={message}
       error={error}
+      compact={compact}
       onSubscribe={handleSubscribe}
       onUnsubscribe={handleUnsubscribe}
     />

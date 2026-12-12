@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { supabase } from "../supabase";
 import { ALL_BUCKETS, SPECIAL_BUCKETS } from "../constants/buckets";
 import { ROLE_LABELS } from "../constants/roles";
+import { isValidUsername, normalizeUsername } from "../lib/authLogin";
+import { createMember } from "../lib/createMember";
 import { Sec } from "./ui/Sec";
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
 const GLOBAL_LAYERS = [
   { value: "", label: "Běžný člen (vrstva z buňky)" },
@@ -37,11 +37,18 @@ function newMembershipRow() {
 }
 
 const INITIAL_FORM = {
-  authUserId: "",
+  username: "",
+  password: "",
   name: "",
   role: "",
   globalLayer: "",
 };
+
+function generatePassword() {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => PASSWORD_ALPHABET[byte % PASSWORD_ALPHABET.length]).join("");
+}
 
 function layerOptionsForBucket(bucket) {
   if (SPECIAL_BUCKETS.includes(bucket)) return BUCKET_LAYERS;
@@ -51,21 +58,20 @@ function layerOptionsForBucket(bucket) {
 export function AddMemberForm() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [memberships, setMemberships] = useState([newMembershipRow()]);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
+  const [copied, setCopied] = useState(false);
 
   const isAdminLayer = form.globalLayer === "admin";
   const needsMembership = !isAdminLayer;
 
-  const clearFeedback = () => {
-    setError(null);
-    setSuccess(null);
-  };
+  const clearError = () => setError(null);
 
   const setField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
-    clearFeedback();
+    clearError();
   };
 
   const updateMembership = (key, patch) => {
@@ -80,17 +86,17 @@ export function AddMemberForm() {
         return next;
       }),
     );
-    clearFeedback();
+    clearError();
   };
 
   const removeMembership = (key) => {
     setMemberships((prev) => prev.filter((row) => row.key !== key));
-    clearFeedback();
+    clearError();
   };
 
   const addMembershipRow = () => {
     setMemberships((prev) => [...prev, newMembershipRow()]);
-    clearFeedback();
+    clearError();
   };
 
   const usedBuckets = memberships.map((m) => m.bucket).filter(Boolean);
@@ -98,14 +104,18 @@ export function AddMemberForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
-    setSuccess(null);
 
-    const authUserId = form.authUserId.trim();
+    const username = normalizeUsername(form.username);
+    const password = form.password;
     const name = form.name.trim();
     const role = form.role.trim();
 
-    if (!UUID_RE.test(authUserId)) {
-      setError("UUID musí být platný formát (např. z Authentication → Users).");
+    if (!isValidUsername(username)) {
+      setError("Přihlašovací jméno musí být ve tvaru jmeno.prijmeni.");
+      return;
+    }
+    if (password.length < 6 || password.length > 72 || /\s/.test(password)) {
+      setError("Heslo musí mít 6 až 72 znaků a nesmí obsahovat mezeru.");
       return;
     }
     if (!name) {
@@ -133,108 +143,115 @@ export function AddMemberForm() {
 
     setSubmitting(true);
 
-    const primaryBucket = filledMemberships[0]?.bucket ?? "all";
-    const profileRow = {
-      id: authUserId,
+    const result = await createMember({
+      username,
+      password,
       name,
       role,
-      bucket: isAdminLayer ? "all" : primaryBucket,
-      layer: form.globalLayer || null,
-    };
+      global_layer: form.globalLayer || null,
+      memberships: needsMembership
+        ? filledMemberships.map((m) => ({ bucket: m.bucket, layer: m.layer }))
+        : [],
+    });
 
-    const { error: profileError } = await supabase
-      .from("profiles")
-      .insert([profileRow]);
-
-    if (profileError) {
-      setSubmitting(false);
-      if (profileError.code === "23505") {
-        setError("Profil s tímto UUID už existuje.");
-        return;
-      }
-      if (profileError.code === "23503") {
-        setError(
-          "UUID neexistuje v Authentication — nejdřív vytvoř uživatele v Supabase dashboardu.",
-        );
-        return;
-      }
-      if (profileError.code === "42501" || profileError.message?.includes("policy")) {
-        setError("Vytvoření zablokovalo oprávnění v databázi.");
-        return;
-      }
-      setError(profileError.message || "Vytvoření profilu se nepovedlo.");
+    setSubmitting(false);
+    if (!result?.created) {
+      setError(result?.message || "Člena se nepodařilo přidat.");
       return;
     }
 
-    if (needsMembership) {
-      const membershipRows = filledMemberships.map((m, index) => ({
-        profile_id: authUserId,
-        bucket: m.bucket,
-        layer: m.layer,
-        is_primary: index === 0,
-      }));
-
-      const { error: membershipError } = await supabase
-        .from("profile_memberships")
-        .insert(membershipRows);
-
-      if (membershipError) {
-        await supabase.from("profiles").delete().eq("id", authUserId);
-        setSubmitting(false);
-        setError(
-          membershipError.message ||
-            "Profil vytvořen, ale členství se nepodařilo uložit — profil byl smazán.",
-        );
-        return;
-      }
-    }
-
-    setSubmitting(false);
-    setSuccess(`${name} byl/a úspěšně přidán/a do portálu.`);
+    setCopied(false);
+    setSuccess({
+      name,
+      username,
+      password,
+    });
+    setPasswordVisible(false);
     setForm(INITIAL_FORM);
     setMemberships([newMembershipRow()]);
+  };
+
+  const copyCredentials = async () => {
+    if (!success) return;
+    const text = `Přihlášení: ${success.username}\nHeslo: ${success.password}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   };
 
   const resetForm = () => {
     setForm(INITIAL_FORM);
     setMemberships([newMembershipRow()]);
+    setPasswordVisible(false);
     setError(null);
     setSuccess(null);
+    setCopied(false);
   };
 
   return (
     <div className="animate-fade-in">
-      <div className="bg-ctrl-panel border border-ctrl-warning p-4 mb-4 max-[900px]:p-3.5">
-        <Sec>KROK 1 — AUTHENTICATION</Sec>
-        <p className="text-xs text-ctrl-text2 leading-relaxed font-mono max-[900px]:text-[11px]">
-          Uživatele nejdřív vytvoř v{" "}
-          <span className="text-ctrl-warning">Supabase → Authentication → Users → Add User</span>
-          . Jako e-mail dej <span className="text-ctrl-warning">jmeno.prijmeni@users.ctrl.invalid</span>,
-          unikátní heslo a Auto Confirm User ✓. Část před zavináčem je přihlašovací jméno.
-          Vlastní e-mail si člověk ověří až po prvním přihlášení. Zkopíruj jeho UUID a vlož níže.
-        </p>
-      </div>
-
       <form
         onSubmit={handleSubmit}
         className="bg-ctrl-panel border border-ctrl-border p-5 max-[900px]:p-3.5"
       >
-        <Sec>KROK 2 — PROFIL A ČLENSTVÍ</Sec>
+        <Sec>NOVÝ ČLEN</Sec>
+        <p className="font-mono text-[10px] text-ctrl-text3 mb-4 leading-relaxed">
+          Účet, profil i členství se založí z tohohle formuláře. Člověk se přihlásí
+          jménem a heslem níže a po prvním přihlášení si heslo změní. Vlastní e-mail
+          si ověří sám.
+        </p>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <label className={labelCls} htmlFor="add-member-uuid">
-              UUID z Authentication *
+          <div>
+            <label className={labelCls} htmlFor="add-member-username">
+              Přihlašovací jméno *
             </label>
             <input
-              id="add-member-uuid"
+              id="add-member-username"
               className={inputCls}
-              value={form.authUserId}
-              onChange={(e) => setField("authUserId", e.target.value)}
-              placeholder="4cdd03f6-3ea6-437d-9351-b84b5349e221"
+              value={form.username}
+              onChange={(e) => setField("username", e.target.value)}
+              placeholder="jmeno.prijmeni"
               autoComplete="off"
               spellCheck={false}
             />
+          </div>
+
+          <div>
+            <label className={labelCls} htmlFor="add-member-password">
+              Počáteční heslo *
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="add-member-password"
+                className={inputCls}
+                type={passwordVisible ? "text" : "password"}
+                value={form.password}
+                onChange={(e) => setField("password", e.target.value)}
+                placeholder="alespoň 6 znaků"
+                autoComplete="new-password"
+              />
+              <button
+                type="button"
+                className="shrink-0 border border-ctrl-border px-3 font-mono text-[9px] tracking-[1px] uppercase text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                onClick={() => setPasswordVisible((visible) => !visible)}
+              >
+                {passwordVisible ? "Skrýt" : "Ukázat"}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="mt-2 font-mono text-[9px] tracking-[1.5px] uppercase py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+              onClick={() => {
+                setField("password", generatePassword());
+                setPasswordVisible(true);
+              }}
+            >
+              Náhodné heslo
+            </button>
           </div>
 
           <div>
@@ -378,9 +395,23 @@ export function AddMemberForm() {
           </p>
         )}
         {success && (
-          <p className="font-mono text-[11px] text-ctrl-success mt-4 tracking-wide">
-            {success}
-          </p>
+          <div className="mt-4 border border-ctrl-success/40 bg-ctrl-success/10 p-3">
+            <p className="font-mono text-[11px] text-ctrl-success tracking-wide">
+              {success.name} je v portálu. Pošli mu přihlášení — heslo si po prvním vstupu změní.
+            </p>
+            <p className="font-mono text-[12px] text-ctrl-text mt-2">
+              Přihlášení: {success.username}
+              <br />
+              Heslo: {success.password}
+            </p>
+            <button
+              type="button"
+              className="mt-2 font-mono text-[9px] tracking-[1.5px] uppercase py-1 px-2 text-ctrl-text2 border border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+              onClick={copyCredentials}
+            >
+              {copied ? "Zkopírováno" : "Zkopírovat přihlášení"}
+            </button>
+          </div>
         )}
 
         <div className="flex flex-wrap gap-2.5 mt-5">
@@ -402,7 +433,7 @@ export function AddMemberForm() {
         </div>
 
         <p className="font-mono text-[10px] text-ctrl-text3 mt-4 leading-relaxed">
-          Veřejné profile_id (6 znaků) se přiřadí automaticky.
+          Veřejné profile_id (6 znaků) se přiřadí automaticky. Účet je hned potvrzený a jde se jím přihlásit.
         </p>
       </form>
     </div>

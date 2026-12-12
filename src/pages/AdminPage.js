@@ -12,7 +12,17 @@ import { lastSeenCls } from "../constants/styles";
 import { Sec } from "../components/ui/Sec";
 import { AddMemberForm } from "../components/AddMemberForm";
 import { MemberModal } from "../components/MemberModal";
-import { isAdmin } from "../lib/permissions";
+import {
+  canManagePortalUsers,
+  canSeeAllBuckets,
+  getEffectiveLayer,
+  isAdmin,
+  isDeveloper,
+} from "../lib/permissions";
+import {
+  loadPasswordResetReadiness,
+  sendPasswordReset,
+} from "../lib/passwordReset";
 import {
   computeMemberWorkStats,
   computePresenceSummary,
@@ -154,6 +164,10 @@ function MemberStatsCard({ member: m, onSelect, pills, footer }) {
 export function AdminPage() {
   const { members, profile, tasks } = useAppData();
   const fullAdmin = isAdmin(profile.layer);
+  const showDeveloperBadge =
+    !fullAdmin &&
+    (isDeveloper(getEffectiveLayer(profile)) || canSeeAllBuckets(profile));
+  const canResetPasswords = canManagePortalUsers(profile);
   const [activeTab, setActiveTab] = useState("members");
   const [nameQuery, setNameQuery] = useState("");
   const [bucketFilter, setBucketFilter] = useState("");
@@ -161,6 +175,11 @@ export function AdminPage() {
   const [selectedMember, setSelectedMember] = useState(null);
   const [reports, setReports] = useState([]);
   const [reportsLoading, setReportsLoading] = useState(false);
+  const [readyIds, setReadyIds] = useState(null);
+  const [readinessError, setReadinessError] = useState(null);
+  const [confirmId, setConfirmId] = useState(null);
+  const [sendingId, setSendingId] = useState(null);
+  const [resetNotice, setResetNotice] = useState(null);
 
   useEffect(() => {
     if (activeTab !== "reports") return;
@@ -194,6 +213,34 @@ export function AdminPage() {
       supabase.removeChannel(channel);
     };
   }, [activeTab]);
+
+  useEffect(() => {
+    if (!canResetPasswords) return;
+    let cancelled = false;
+    loadPasswordResetReadiness().then(({ readyIds: ids, message }) => {
+      if (cancelled) return;
+      setReadyIds(ids);
+      setReadinessError(message);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canResetPasswords]);
+
+  const sendReset = async (member) => {
+    setSendingId(member.id);
+    setResetNotice(null);
+    const result = await sendPasswordReset(member.id);
+    setSendingId(null);
+    setConfirmId(null);
+    setResetNotice({
+      id: member.id,
+      ok: result.sent,
+      text: result.sent
+        ? `Odkaz na nové heslo odešel uživateli ${member.name}.`
+        : result.message,
+    });
+  };
 
   const bucketStats = ALL_BUCKETS.map((bucket) => {
     const bucketMembers = members.filter((m) =>
@@ -263,9 +310,11 @@ export function AdminPage() {
             ADMIN
           </span>
         ) : (
-          <span className="bg-ctrl-info text-white font-mono text-[9px] py-0.5 px-2 tracking-wide">
-            DEVELOPER
-          </span>
+          showDeveloperBadge && (
+            <span className="bg-ctrl-info text-white font-mono text-[9px] py-0.5 px-2 tracking-wide">
+              DEVELOPER
+            </span>
+          )
         )}
       </div>
 
@@ -360,6 +409,11 @@ export function AdminPage() {
               ? `${filteredMembers.length} z ${members.length} členů`
               : `${members.length} členů`}
           </div>
+          {canResetPasswords && readinessError && (
+            <p className="font-mono text-[11px] text-ctrl-danger mb-3">
+              {readinessError}
+            </p>
+          )}
           {filteredMembers.length === 0 && (
             <p className="text-[13px] text-ctrl-text2 py-6 text-center">
               {membersFiltersActive
@@ -367,61 +421,139 @@ export function AdminPage() {
                 : "Zatím žádní členové."}
             </p>
           )}
-          {filteredMembers.map((m) => (
-            <div
-              key={m.id}
-              role="button"
-              tabIndex={0}
-              className="py-3 px-4 flex items-center gap-3 bg-ctrl-panel border border-ctrl-border mb-2 transition-all duration-200 hover:border-ctrl-border2 cursor-pointer max-[900px]:flex-col max-[900px]:items-stretch max-[900px]:gap-2.5 max-[900px]:py-3.5 max-[900px]:px-3.5"
-              onClick={() => setSelectedMember(m)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setSelectedMember(m);
-                }
-              }}
-            >
-              <div className="flex items-center gap-3 min-w-0 flex-1 max-[900px]:w-full">
+          {filteredMembers.map((m) => {
+            const ready = readyIds?.has(String(m.id));
+            const confirming = confirmId === m.id;
+            return (
+              <div
+                key={m.id}
+                className="bg-ctrl-panel border border-ctrl-border mb-2 transition-all duration-200 hover:border-ctrl-border2"
+              >
                 <div
-                  className={cn(
-                    "w-[34px] h-[34px] flex items-center justify-center text-xs font-bold font-mono shrink-0",
-                    bucketMemberAvCls(m.bucket),
-                  )}
+                  role="button"
+                  tabIndex={0}
+                  className="py-3 px-4 flex items-center gap-3 cursor-pointer max-[900px]:flex-col max-[900px]:items-stretch max-[900px]:gap-2.5 max-[900px]:py-3.5 max-[900px]:px-3.5"
+                  onClick={() => setSelectedMember(m)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setSelectedMember(m);
+                    }
+                  }}
                 >
-                  {getInitials(m.name)}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-[13px] font-bold leading-snug max-[900px]:text-sm">
-                    {m.name}
+                  <div className="flex items-center gap-3 min-w-0 flex-1 max-[900px]:w-full">
+                    <div
+                      className={cn(
+                        "w-[34px] h-[34px] flex items-center justify-center text-xs font-bold font-mono shrink-0",
+                        bucketMemberAvCls(m.bucket),
+                      )}
+                    >
+                      {getInitials(m.name)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[13px] font-bold leading-snug max-[900px]:text-sm">
+                        {m.name}
+                      </div>
+                      <div className="font-mono text-[10px] text-ctrl-text2 mt-0.5 leading-relaxed max-[900px]:text-[11px] max-[900px]:mt-1">
+                        {m.role} ·{" "}
+                        {(m.memberships ?? []).length > 0
+                          ? (m.memberships ?? [])
+                              .map((mm) => mm.bucket)
+                              .join(" + ")
+                          : m.bucket}
+                      </div>
+                    </div>
                   </div>
-                  <div className="font-mono text-[10px] text-ctrl-text2 mt-0.5 leading-relaxed max-[900px]:text-[11px] max-[900px]:mt-1">
-                    {m.role} ·{" "}
-                    {(m.memberships ?? []).length > 0
-                      ? (m.memberships ?? []).map((mm) => mm.bucket).join(" + ")
-                      : m.bucket}
+                  <div className="flex items-center gap-2 shrink-0 max-[900px]:w-full max-[900px]:justify-between max-[900px]:pt-2.5 max-[900px]:border-t max-[900px]:border-ctrl-border">
+                    <span
+                      className={cn(
+                        "font-mono text-[9px] py-0.5 px-[7px] tracking-wide uppercase max-[900px]:text-[10px] max-[900px]:px-2",
+                        roleBadgeCls(m.layer),
+                      )}
+                    >
+                      {ROLE_LABELS[m.layer] || m.layer}
+                    </span>
+                    <div
+                      className={cn(
+                        "font-mono text-[10px] min-w-[120px] text-right max-[900px]:min-w-0 max-[900px]:text-[11px]",
+                        lastSeenCls(getLastSeenKind(m.last_seen)),
+                      )}
+                    >
+                      {formatTime(m.last_seen)}
+                    </div>
                   </div>
                 </div>
+                {canResetPasswords && !readinessError && (
+                  <div className="px-4 pb-3 max-[900px]:px-3.5">
+                    <div className="pt-2.5 border-t border-ctrl-border">
+                      {readyIds === null ? (
+                        <span className="font-mono text-[10px] text-ctrl-text3">
+                          Kontroluji e-mail...
+                        </span>
+                      ) : ready ? (
+                        <button
+                          type="button"
+                          className="border-0 py-2 px-3 text-[10px] font-bold tracking-[1px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed max-[900px]:w-full"
+                          onClick={() => {
+                            setResetNotice(null);
+                            setConfirmId(confirming ? null : m.id);
+                          }}
+                          disabled={sendingId === m.id}
+                        >
+                          Poslat změnu hesla
+                        </button>
+                      ) : (
+                        <span className="font-mono text-[10px] text-ctrl-text3 uppercase tracking-wide">
+                          Bez ověřeného e-mailu
+                        </span>
+                      )}
+                      {confirming && (
+                        <div className="mt-3">
+                          <p className="text-[13px] text-ctrl-text2 leading-relaxed mb-3">
+                            {m.name} dostane e-mail s odkazem, kde si nastaví
+                            nové heslo. Heslo v mailu nebude.
+                          </p>
+                          <div className="flex gap-2 max-[900px]:flex-col">
+                            <button
+                              type="button"
+                              className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50"
+                              onClick={() => sendReset(m)}
+                              disabled={sendingId === m.id}
+                            >
+                              {sendingId === m.id
+                                ? "Odesílám..."
+                                : "Odeslat e-mail"}
+                            </button>
+                            <button
+                              type="button"
+                              className="border border-ctrl-border py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans bg-transparent text-ctrl-text2 hover:text-ctrl-text"
+                              onClick={() => setConfirmId(null)}
+                              disabled={sendingId === m.id}
+                            >
+                              Zrušit
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                      {resetNotice?.id === m.id && (
+                        <p
+                          className={cn(
+                            "font-mono text-[11px] mt-2.5",
+                            resetNotice.ok
+                              ? "text-ctrl-success"
+                              : "text-ctrl-danger",
+                          )}
+                        >
+                          {resetNotice.ok ? "✓ " : "// "}
+                          {resetNotice.text}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
-              <div className="flex items-center gap-2 shrink-0 max-[900px]:w-full max-[900px]:justify-between max-[900px]:pt-2.5 max-[900px]:border-t max-[900px]:border-ctrl-border">
-                <span
-                  className={cn(
-                    "font-mono text-[9px] py-0.5 px-[7px] tracking-wide uppercase max-[900px]:text-[10px] max-[900px]:px-2",
-                    roleBadgeCls(m.layer),
-                  )}
-                >
-                  {ROLE_LABELS[m.layer] || m.layer}
-                </span>
-                <div
-                  className={cn(
-                    "font-mono text-[10px] min-w-[120px] text-right max-[900px]:min-w-0 max-[900px]:text-[11px]",
-                    lastSeenCls(getLastSeenKind(m.last_seen)),
-                  )}
-                >
-                  {formatTime(m.last_seen)}
-                </div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

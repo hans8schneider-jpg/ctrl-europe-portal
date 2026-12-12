@@ -196,3 +196,136 @@
   height: 18px;
   min-width: 18px;
 }
+
+@media (max-width: 900px) {
+  .newsletter-visual.gjs-editor-cont:has(.gjs-editor.is-stacked) {
+    height: auto !important;
+  }
+
+  .newsletter-visual .gjs-editor:not(.is-stacked) {
+    visibility: hidden;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked {
+    visibility: visible;
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked > .nl-panels-home {
+    display: none !important;
+  }
+
+  .newsletter-visual .nl-editor-tools {
+    order: 0;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    flex: none;
+    background: #444;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked .gjs-pn-commands,
+  .newsletter-visual .gjs-editor.is-stacked .gjs-pn-options,
+  .newsletter-visual .gjs-editor.is-stacked .gjs-pn-devices-c {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    left: auto !important;
+    bottom: auto !important;
+    width: auto !important;
+    height: auto !important;
+    box-shadow: none !important;
+    display: flex !important;
+    flex: none;
+    padding: 4px 2px !important;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked .gjs-cv-canvas {
+    position: relative !important;
+    order: 1;
+    width: 100% !important;
+    height: min(50dvh, 480px) !important;
+    min-height: 260px;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
+    flex: none;
+  }
+
+  .newsletter-visual .nl-editor-side {
+    order: 2;
+    display: flex;
+    flex-direction: column;
+    height: min(36dvh, 300px);
+    min-height: 200px;
+    flex: none;
+    min-width: 0;
+    background: #444;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked .gjs-pn-views,
+  .newsletter-visual .gjs-editor.is-stacked .gjs-pn-views-container {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    left: auto !important;
+    bottom: auto !important;
+    width: 100% !important;
+    box-shadow: none !important;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked .gjs-pn-views {
+    height: auto !important;
+    flex: none;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked .gjs-pn-views .gjs-pn-buttons {
+    justify-content: flex-start;
+    gap: 4px;
+    overflow-x: auto;
+    padding: 2px 4px;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked .gjs-pn-views-container {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto !important;
+    padding: 0 !important;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked .gjs-pn-btn {
+    min-width: 44px;
+    min-height: 44px;
+    margin-right: 0;
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked .gjs-block {
+    width: calc(50% - 10px);
+    min-height: 68px;
+    cursor: pointer;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked .gjs-field input,
+  .newsletter-visual .gjs-editor.is-stacked .gjs-field select,
+  .newsletter-visual .gjs-editor.is-stacked .gjs-field textarea {
+    min-height: 40px;
+    font-size: 16px;
+  }
+
+  .newsletter-visual .gjs-editor.is-stacked .gjs-toolbar-item {
+    width: 44px;
+    height: 42px;
+  }
+}

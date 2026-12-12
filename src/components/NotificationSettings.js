@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase } from '../supabase'
 import { cn } from '../lib/utils'
 import { Sec } from './ui/Sec'
@@ -10,38 +11,56 @@ import {
 } from '../lib/notificationPreferences'
 import { useAppData } from '../context/AppDataContext'
 
-function NotificationHelpBox() {
-  return (
-    <div className="mb-4 border border-ctrl-border bg-ctrl-bg2/40 py-3.5 px-4">
-      <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-accent mb-2.5">
-        Co jsou push oznámení?
-      </div>
-      <p className="text-xs text-ctrl-text2 leading-relaxed mb-3">
-        Push jsou systémová upozornění od portálu — podobně jako zprávy z mobilních aplikací.
-        Přijdou i když nemáš portál otevřený, máš jinou záložku nebo je prohlížeč minimalizovaný.
-        Prohlížeč tě na ně upozorní v rohu obrazovky (nebo na lock screenu u telefonu).
-      </p>
-      <div className="grid gap-2 sm:grid-cols-2 text-xs text-ctrl-text2 leading-relaxed">
-        <div className="py-2 px-2.5 bg-ctrl-panel/60 border border-ctrl-border">
-          <span className="block font-mono text-[8px] tracking-[1.5px] uppercase text-ctrl-text mb-1">
-            Push
-          </span>
-          Upozornění mimo portál. Nejdřív klikni na{' '}
-          <span className="text-ctrl-text">Povolit upozornění</span> v sekci níže a potvrď to
-          v prohlížeči.
+function NotificationInfoDialog({ onClose }) {
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="notification-info-title"
+        className="bg-ctrl-panel border border-ctrl-border rounded-lg w-full max-w-[400px] shadow-[0_24px_80px_rgba(0,0,0,0.6)]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="relative px-5 pt-5 pb-4 border-b border-ctrl-border">
+          <button
+            type="button"
+            onClick={onClose}
+            className="absolute top-3.5 right-3.5 w-8 h-8 flex items-center justify-center rounded bg-transparent border border-ctrl-border text-ctrl-text2 text-lg leading-none cursor-pointer transition-colors hover:border-ctrl-text2 hover:text-ctrl-text"
+            aria-label="Zavřít"
+          >
+            ×
+          </button>
+          <div id="notification-info-title" className="font-mono text-[9px] tracking-[3px] uppercase text-ctrl-text2 pr-10">
+            Jak oznámení fungují
+          </div>
         </div>
-        <div className="py-2 px-2.5 bg-ctrl-panel/60 border border-ctrl-border">
-          <span className="block font-mono text-[8px] tracking-[1.5px] uppercase text-ctrl-text mb-1">
-            In-app
-          </span>
-          Zobrazení ve zvonečku v hlavičce portálu, když jsi na webu přihlášený. Funguje
-          nezávisle na push.
+        <div className="px-5 py-4 space-y-3 text-[13px] text-ctrl-text2 leading-relaxed">
+          <p>
+            <span className="text-ctrl-text font-medium">Zvonek</span>
+            {' '}je seznam v portálu nahoře. Uvidíš ho, když jsi přihlášený. Push k tomu nepotřebuješ.
+          </p>
+          <p>
+            <span className="text-ctrl-text font-medium">Push</span>
+            {' '}je upozornění na telefonu nebo počítači, i když portál zavřeš. Nejdřív ho povol na tomto zařízení.
+          </p>
+          <p>
+            U každé položky si zapneš zvlášť, co chceš. Zprávy v chatu jdou jen jako push.
+          </p>
         </div>
       </div>
-      <p className="text-[11px] text-ctrl-text3 mt-3 leading-relaxed font-mono tracking-wide">
-        Tip: Nejdřív povol push na zařízení, pak si zapni konkrétní typy oznámení.
-      </p>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -75,7 +94,6 @@ function ToggleSwitch({ checked, disabled, onChange, ariaLabel }) {
 
 function NotificationTypeRow({
   label,
-  description,
   pushOnly,
   pushChecked,
   inappChecked,
@@ -85,58 +103,35 @@ function NotificationTypeRow({
   onInappChange,
 }) {
   return (
-    <div className="py-3.5 border-b border-ctrl-border last:border-b-0">
-      <div className="flex flex-wrap items-start justify-between gap-3 gap-y-2">
-        <div className="flex-1 min-w-[180px]">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[13px] font-medium text-ctrl-text">{label}</span>
-            {pushOnly && (
-              <span className="font-mono text-[8px] tracking-[1.5px] uppercase py-0.5 px-1.5 border border-ctrl-accent/40 text-ctrl-accent bg-ctrl-accent/10">
-                Jen push
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-ctrl-text2 mt-1 leading-relaxed">{description}</p>
+    <div className="flex items-center gap-3 py-2.5 border-b border-ctrl-border last:border-b-0">
+      <div className="flex-1 min-w-0">
+        <span className="text-[13px] font-medium text-ctrl-text">{label}</span>
+        {pushOnly && (
+          <span className="ml-2 font-mono text-[9px] tracking-wide uppercase text-ctrl-text3">
+            jen push
+          </span>
+        )}
+      </div>
+      <div className="flex items-center gap-3 shrink-0">
+        <div className="w-12 flex justify-center">
+          <ToggleSwitch
+            checked={pushChecked}
+            disabled={pushDisabled}
+            onChange={onPushChange}
+            ariaLabel={`${label} — push`}
+          />
         </div>
-
-        <div className="flex items-center gap-5 shrink-0 pt-0.5">
-          <div className="flex flex-col items-center gap-1.5 w-[52px]">
-            <span
-              className={cn(
-                'font-mono text-[8px] tracking-[1.5px] uppercase',
-                pushDisabled ? 'text-ctrl-text3' : 'text-ctrl-text2',
-              )}
-            >
-              Push
-            </span>
+        <div className="w-12 flex justify-center">
+          {pushOnly ? (
+            <span className="font-mono text-[11px] text-ctrl-text3 leading-[22px]">—</span>
+          ) : (
             <ToggleSwitch
-              checked={pushChecked}
-              disabled={pushDisabled}
-              onChange={onPushChange}
-              ariaLabel={`${label} — push`}
+              checked={inappChecked}
+              disabled={inappDisabled}
+              onChange={onInappChange}
+              ariaLabel={`${label} — zvonek`}
             />
-          </div>
-
-          <div className="flex flex-col items-center gap-1.5 w-[52px]">
-            <span
-              className={cn(
-                'font-mono text-[8px] tracking-[1.5px] uppercase',
-                inappDisabled ? 'text-ctrl-text3' : 'text-ctrl-text2',
-              )}
-            >
-              In-app
-            </span>
-            {pushOnly ? (
-              <span className="font-mono text-[11px] text-ctrl-text3 leading-[22px]">—</span>
-            ) : (
-              <ToggleSwitch
-                checked={inappChecked}
-                disabled={inappDisabled}
-                onChange={onInappChange}
-                ariaLabel={`${label} — in-app`}
-              />
-            )}
-          </div>
+          )}
         </div>
       </div>
     </div>
@@ -156,6 +151,7 @@ export function NotificationSettings({ profile }) {
   const [savingKey, setSavingKey] = useState(null)
   const [error, setError] = useState('')
   const [pushActive, setPushActive] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
 
   useEffect(() => {
     setPrefs(
@@ -195,24 +191,31 @@ export function NotificationSettings({ profile }) {
 
   return (
     <div className="bg-ctrl-panel border border-ctrl-border p-5">
-      <Sec>OZNÁMENÍ</Sec>
-      <p className="text-xs text-ctrl-text2 mb-4 leading-relaxed">
-        Nastav si, o čem chceš být informovaný. U každého typu můžeš zapnout push (mimo portál)
-        nebo in-app (zvoneček v hlavičce).
-      </p>
-
-      <NotificationHelpBox />
+      <Sec>Oznámení</Sec>
 
       <PushNotifications
         userId={profile.id}
         embedded
+        compact
         onPushActiveChange={setPushActive}
       />
 
-      <div className="h-px bg-ctrl-border my-4" />
-
-      <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-3">
-        Typy oznámení
+      <div className="flex items-end justify-between gap-3 pb-1">
+        <button
+          type="button"
+          onClick={() => setInfoOpen(true)}
+          className="shrink-0 font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 bg-ctrl-bg2/50 cursor-pointer transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+        >
+          Jak to funguje
+        </button>
+        <div className="flex items-center gap-3 shrink-0">
+          <span className="w-12 text-center font-mono text-[8px] tracking-[1px] uppercase text-ctrl-text2">
+            Push
+          </span>
+          <span className="w-12 text-center font-mono text-[8px] tracking-[1px] uppercase text-ctrl-text2">
+            Zvonek
+          </span>
+        </div>
       </div>
 
       <div>
@@ -220,7 +223,6 @@ export function NotificationSettings({ profile }) {
           <NotificationTypeRow
             key={option.pushKey}
             label={option.label}
-            description={option.description}
             pushOnly={option.pushOnly}
             pushChecked={prefs[option.pushKey]}
             inappChecked={option.inappKey ? prefs[option.inappKey] : false}
@@ -237,6 +239,8 @@ export function NotificationSettings({ profile }) {
       {error && (
         <div className="text-ctrl-danger font-mono text-[11px] mt-3">// {error}</div>
       )}
+
+      {infoOpen && <NotificationInfoDialog onClose={() => setInfoOpen(false)} />}
     </div>
   )
 }

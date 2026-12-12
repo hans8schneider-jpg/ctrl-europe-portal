@@ -4,6 +4,21 @@ export function orderedPair(leftId, rightId) {
   return left < right ? [left, right] : [right, left]
 }
 
+export async function listDirectChatPartners(supabase, meId) {
+  const { data, error } = await supabase
+    .from('direct_conversations')
+    .select('user_a, user_b, direct_messages!inner(created_at)')
+    .or(`user_a.eq.${meId},user_b.eq.${meId}`)
+    .order('created_at', { referencedTable: 'direct_messages', ascending: false })
+    .limit(1, { referencedTable: 'direct_messages' })
+  if (error) throw error
+  const me = String(meId).toLowerCase()
+  return (data || []).map(row => ({
+    otherId: String(row.user_a).toLowerCase() === me ? row.user_b : row.user_a,
+    lastAt: row.direct_messages?.[0]?.created_at || null,
+  }))
+}
+
 export async function findDirectConversation(supabase, meId, otherId) {
   const [userA, userB] = orderedPair(meId, otherId)
   const { data, error } = await supabase

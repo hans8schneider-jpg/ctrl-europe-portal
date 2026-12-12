@@ -5,9 +5,11 @@ import { cn, getInitials } from "../../lib/utils";
 import { bucketDotCls, bucketMemberAvCls } from "../../constants/buckets";
 import { bucketPath, bucketToSlug } from "../../lib/bucketSlug";
 import {
-  canManagePortalUsers,
+  canSeeAllBuckets,
   getBrowsableBuckets,
+  getEffectiveLayer,
   getSidebarBucketSections,
+  isDeveloper,
 } from "../../lib/permissions";
 import { ROLE_LABELS, roleBadgeCls } from "../../constants/roles";
 import { getStatusMeta } from "../../constants/status";
@@ -21,10 +23,9 @@ import {
   IconArrowLeft,
   IconCells,
   IconDashboard,
-  IconPeople,
+  IconChat,
   IconProfile,
   IconReport,
-  IconUsers,
 } from "../icons/NavIcons";
 
 function IconNewsletter({ className = "w-[18px] h-[18px] shrink-0" }) {
@@ -49,10 +50,12 @@ function IconNewsletter({ className = "w-[18px] h-[18px] shrink-0" }) {
 const NAV_MAIN = [
   { path: "/", label: "Nástěnka", Icon: IconDashboard, end: true },
   { path: "/bunky", label: "Buňky", Icon: IconCells },
-  { path: "/lide", label: "Chat", Icon: IconPeople },
+  { path: "/chat", label: "Chat", Icon: IconChat },
   { path: "/profil", label: "Profil", Icon: IconProfile },
+];
+
+const NAV_ADMIN = [
   { path: "/admin", label: "Admin", Icon: IconAdmin, adminOnly: true },
-  { path: "/uzivatele", label: "Uživatelé", Icon: IconUsers, usersOnly: true },
   {
     path: "/newsletter",
     label: "Newsletter",
@@ -64,11 +67,10 @@ const NAV_MAIN = [
 const PAGE_TITLES = {
   "/": "Nástěnka",
   "/bunky": "Buňky",
-  "/lide": "Chat",
+  "/chat": "Chat",
   "/moje-ukoly": "Moje úkoly",
   "/profil": "Profil",
   "/admin": "Admin",
-  "/uzivatele": "Uživatelé",
   "/newsletter": "Newsletter",
 };
 
@@ -189,7 +191,7 @@ export function AppLayout() {
   const headerTitle =
     activeBucket ||
     PAGE_TITLES[location.pathname] ||
-    (location.pathname.startsWith("/lide") ? "Chat" : "");
+    (location.pathname.startsWith("/chat") ? "Chat" : "");
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
@@ -197,6 +199,12 @@ export function AppLayout() {
   };
 
   const myStatus = getStatusMeta(profile.status || "active");
+
+  const adminNav = NAV_ADMIN.filter((n) => {
+    if (n.newsletter) return admin;
+    if (n.adminOnly) return adminPanelAccess;
+    return true;
+  });
 
   const navLinkCls = ({ isActive }) =>
     cn(
@@ -232,12 +240,7 @@ export function AppLayout() {
           <div className="py-2.5 px-5 pb-1 font-mono text-[8px] tracking-[3px] text-ctrl-text3 uppercase">
             Navigace
           </div>
-          {NAV_MAIN.filter((n) => {
-            if (n.newsletter) return admin;
-            if (n.adminOnly) return adminPanelAccess;
-            if (n.usersOnly) return canManagePortalUsers(profile);
-            return true;
-          }).map((n) => (
+          {NAV_MAIN.map((n) => (
             <NavLink
               key={n.path}
               to={n.path}
@@ -248,6 +251,25 @@ export function AppLayout() {
               <span>{n.label}</span>
             </NavLink>
           ))}
+
+          {adminNav.length > 0 && (
+            <>
+              <div className="py-2.5 px-5 pb-1 font-mono text-[8px] tracking-[3px] text-ctrl-text3 uppercase">
+                Správa
+              </div>
+              {adminNav.map((n) => (
+                <NavLink
+                  key={n.path}
+                  to={n.path}
+                  end={n.end}
+                  className={navLinkCls}
+                >
+                  <n.Icon />
+                  <span>{n.label}</span>
+                </NavLink>
+              ))}
+            </>
+          )}
 
           <div className="py-2.5 px-5 pb-1 font-mono text-[8px] tracking-[3px] text-ctrl-text3 uppercase">
             Úkoly
@@ -407,7 +429,10 @@ export function AppLayout() {
                 ADMIN
               </span>
             )}
-            {!admin && adminPanelAccess && (
+            {!admin &&
+              adminPanelAccess &&
+              (isDeveloper(getEffectiveLayer(profile)) ||
+                canSeeAllBuckets(profile)) && (
               <span className="text-[9px] py-0.5 px-2 font-mono tracking-wide bg-ctrl-info text-white">
                 DEV
               </span>
