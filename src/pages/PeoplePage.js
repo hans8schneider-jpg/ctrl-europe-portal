@@ -1,0 +1,769 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { supabase } from '../supabase'
+import { useAppData } from '../context/AppDataContext'
+import { Sec } from '../components/ui/Sec'
+import { ChatUserAvatar } from '../components/ChatUserAvatar'
+import { ChatPersonCard } from '../components/ChatPersonCard'
+import { cn, getInitials, isUserOnline } from '../lib/utils'
+import { formatMessageTimestamp } from '../lib/format'
+import { bucketDotCls } from '../constants/buckets'
+import { ensureDirectConversation, findDirectConversation } from '../lib/directChat'
+import { createGroupConversation, listMyGroupConversations } from '../lib/groupChat'
+
+const GROUP_ORDER = [
+  'Finance',
+  'Předsednictvo',
+  'Národní koordinátoři',
+  'Kancelář prezidenta',
+  'PR a komunikace',
+  'Sociální sítě',
+  'Marketing',
+  'Technologie',
+]
+
+function linkify(text, mine) {
+  if (!text) return null
+  return text.split(/(https?:\/\/\S+)/g).map((part, index) => {
+    if (!/^https?:\/\//.test(part)) return part
+    return (
+      <a
+        key={index}
+        href={part}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={mine
+          ? 'text-white underline break-all'
+          : 'text-ctrl-accent underline hover:text-ctrl-accent2 break-all'}
+      >
+        {part}
+      </a>
+    )
+  })
+}
+
+function teamNames(member) {
+  const names = (member.memberships ?? []).map(m => m.bucket).filter(Boolean)
+  if (names.length) return names
+  return member.bucket && member.bucket !== 'all' ? [member.bucket] : []
+}
+
+function peopleCount(count) {
+  if (count === 1) return '1 člověk'
+  if (count >= 2 && count <= 4) return `${count} lidi`
+  return `${count} lidí`
+}
+
+function groupMemberLine(chat, members, meId) {
+  const names = (chat.member_ids || [])
+    .filter(id => String(id) !== String(meId))
+    .map(id => members.find(member => String(member.id) === String(id))?.name?.split(' ')[0])
+    .filter(Boolean)
+  const count = peopleCount(chat.member_ids?.length || 0)
+  return names.length ? `${count} · ${names.join(', ')}` : count
+}
+
+function authorName(members, authorId) {
+  return members.find(member => String(member.id) === String(authorId))?.name || 'Člen'
+}
+
+function GroupMemberLinks({ chat, members, meId, onOpen }) {
+  const people = (chat.member_ids || [])
+    .map(id => members.find(member => String(member.id) === String(id)))
+    .filter(member => member && String(member.id) !== String(meId))
+  return (
+    <>
+      {peopleCount(chat.member_ids?.length || 0)}
+      {people.length > 0 && ' · '}
+      {people.map((person, index) => (
+        <span key={person.id}>
+          {index > 0 && ', '}
+          <button
+            type="button"
+            className="border-0 bg-transparent p-0 cursor-pointer text-inherit hover:text-ctrl-accent"
+            onClick={() => onOpen(person)}
+          >
+            {person.name.split(' ')[0]}
+          </button>
+        </span>
+      ))}
+    </>
+  )
+}
+
+export function PeoplePage() {
+  const { userId, groupId } = useParams()
+  const navigate = useNavigate()
+  const { profile, members } = useAppData()
+  const [query, setQuery] = useState('')
+  const [conversationId, setConversationId] = useState(null)
+  const [messages, setMessages] = useState([])
+  const [loadingThread, setLoadingThread] = useState(false)
+  const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState(null)
+  const [groupChats, setGroupChats] = useState([])
+  const [groupsLoaded, setGroupsLoaded] = useState(false)
+  const [creatingGroup, setCreatingGroup] = useState(false)
+  const [groupName, setGroupName] = useState('')
+  const [pickedIds, setPickedIds] = useState([])
+  const [savingGroup, setSavingGroup] = useState(false)
+  const [groupError, setGroupError] = useState(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [profilePerson, setProfilePerson] = useState(null)
+  const bottomRef = useRef(null)
+
+  const others = useMemo(
+    () => members.filter(m => String(m.id) !== String(profile.id)),
+    [members, profile.id],
+  )
+
+  const selected = groupId ? null : (others.find(m => String(m.id) === String(userId)) ?? null)
+  const activeGroup = groupChats.find(chat => String(chat.id) === String(groupId)) ?? null
+  const groupMissing = Boolean(groupId && groupsLoaded && !activeGroup)
+  const threadOpen = Boolean(selected || groupId)
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return others
+    return others.filter(m => {
+      const teams = teamNames(m).join(' ')
+      return `${m.name} ${m.role || ''} ${teams}`.toLowerCase().includes(q)
+    })
+  }, [others, query])
+
+  const groups = useMemo(() => {
+    const map = new Map()
+    for (const member of filtered) {
+      const key = teamNames(member)[0] || 'Bez týmu'
+      if (!map.has(key)) map.set(key, [])
+      map.get(key).push(member)
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => a.name.localeCompare(b.name, 'cs'))
+    }
+    const ordered = []
+    for (const name of GROUP_ORDER) {
+      if (map.has(name)) ordered.push([name, map.get(name)])
+    }
+    for (const [name, list] of map) {
+      if (!GROUP_ORDER.includes(name)) ordered.push([name, list])
+    }
+    return ordered
+  }, [filtered])
+
+  const visibleGroupChats = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return groupChats
+    return groupChats.filter(chat => {
+      const names = (chat.member_ids || [])
+        .map(id => members.find(member => String(member.id) === String(id))?.name || '')
+        .join(' ')
+      return `${chat.name} ${names}`.toLowerCase().includes(q)
+    })
+  }, [groupChats, members, query])
+
+  const loadThread = useCallback(async (otherId) => {
+    setLoadingThread(true)
+    setError(null)
+    setMessages([])
+    setConversationId(null)
+    try {
+      const id = await findDirectConversation(supabase, profile.id, otherId)
+      setConversationId(id)
+      if (!id) return
+      const { data, error: loadError } = await supabase
+        .from('direct_messages')
+        .select('*')
+        .eq('conversation_id', id)
+        .order('created_at', { ascending: true })
+        .limit(200)
+      if (loadError) throw loadError
+      setMessages(data || [])
+    } catch (e) {
+      setError(e?.message || 'Zprávy se nepodařilo načíst.')
+    } finally {
+      setLoadingThread(false)
+    }
+  }, [profile.id])
+
+  const loadGroupThread = useCallback(async (id) => {
+    setLoadingThread(true)
+    setError(null)
+    setMessages([])
+    setConversationId(id)
+    try {
+      const { data, error: loadError } = await supabase
+        .from('group_messages')
+        .select('*')
+        .eq('conversation_id', id)
+        .order('created_at', { ascending: true })
+        .limit(200)
+      if (loadError) throw loadError
+      setMessages(data || [])
+    } catch (e) {
+      setError(e?.message || 'Zprávy se nepodařilo načíst.')
+    } finally {
+      setLoadingThread(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    listMyGroupConversations(supabase, profile.id)
+      .then(rows => {
+        if (cancelled) return
+        setGroupChats(prev => {
+          const byId = new Map(rows.map(row => [row.id, row]))
+          for (const chat of prev) {
+            if (!byId.has(chat.id)) byId.set(chat.id, chat)
+          }
+          return [...byId.values()].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+        })
+      })
+      .catch(() => {
+        if (!cancelled) setGroupError('Skupiny se nepodařilo načíst.')
+      })
+      .finally(() => {
+        if (!cancelled) setGroupsLoaded(true)
+      })
+    return () => { cancelled = true }
+  }, [profile.id])
+
+  useEffect(() => {
+    if (groupId) {
+      if (!groupsLoaded) return
+      if (groupMissing) {
+        setConversationId(null)
+        setMessages([])
+        setLoadingThread(false)
+        return
+      }
+      loadGroupThread(groupId)
+      return
+    }
+    if (!selected) {
+      setConversationId(null)
+      setMessages([])
+      setError(null)
+      return
+    }
+    loadThread(selected.id)
+  }, [groupId, groupsLoaded, groupMissing, selected, loadGroupThread, loadThread])
+
+  useEffect(() => {
+    const threadId = groupId || conversationId
+    if (!threadId) return undefined
+    if (groupId && groupMissing) return undefined
+    const table = groupId ? 'group_messages' : 'direct_messages'
+    const channel = supabase
+      .channel(`${table}-${threadId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table,
+          filter: `conversation_id=eq.${threadId}`,
+        },
+        payload => {
+          setMessages(prev => {
+            if (prev.some(m => m.id === payload.new.id)) return prev
+            return [...prev, payload.new]
+          })
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'DELETE',
+          schema: 'public',
+          table,
+          filter: `conversation_id=eq.${threadId}`,
+        },
+        payload => {
+          setMessages(prev => prev.filter(m => m.id !== payload.old.id))
+        },
+      )
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [conversationId, groupId, groupMissing])
+
+  useEffect(() => {
+    setConfirmDeleteId(null)
+  }, [selected?.id, groupId])
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, selected?.id, groupId])
+
+  const togglePick = (id) => {
+    const key = String(id)
+    setPickedIds(prev => (
+      prev.some(item => String(item) === key)
+        ? prev.filter(item => String(item) !== key)
+        : [...prev, id]
+    ))
+  }
+
+  const cancelGroup = () => {
+    setCreatingGroup(false)
+    setGroupName('')
+    setPickedIds([])
+    setGroupError(null)
+  }
+
+  const submitGroup = async () => {
+    const name = groupName.trim()
+    if (!name || pickedIds.length < 2 || savingGroup) return
+    setSavingGroup(true)
+    setGroupError(null)
+    try {
+      const created = await createGroupConversation(supabase, profile.id, name, pickedIds)
+      setGroupChats(prev => [created, ...prev.filter(chat => chat.id !== created.id)])
+      cancelGroup()
+      navigate(`/lide/skupina/${created.id}`)
+    } catch {
+      setGroupError('Skupinu se nepodařilo založit.')
+    } finally {
+      setSavingGroup(false)
+    }
+  }
+
+  const send = async () => {
+    if (sending) return
+    if (!groupId && !selected) return
+    const text = input.trim()
+    if (!text) return
+    setSending(true)
+    setError(null)
+    try {
+      if (groupId) {
+        const { data: saved, error: insertError } = await supabase.from('group_messages').insert([{
+          conversation_id: groupId,
+          author_id: profile.id,
+          text,
+        }]).select('*').single()
+        if (insertError) throw insertError
+        setMessages(prev => (prev.some(m => m.id === saved.id) ? prev : [...prev, saved]))
+      } else {
+        const id = conversationId || await ensureDirectConversation(supabase, profile.id, selected.id)
+        if (!conversationId) setConversationId(id)
+        const { data: saved, error: insertError } = await supabase.from('direct_messages').insert([{
+          conversation_id: id,
+          author_id: profile.id,
+          text,
+        }]).select('*').single()
+        if (insertError) throw insertError
+        setMessages(prev => (prev.some(m => m.id === saved.id) ? prev : [...prev, saved]))
+      }
+      setInput('')
+    } catch (e) {
+      setError(e?.message || 'Zprávu se nepodařilo odeslat.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const removeMessage = async (message) => {
+    setConfirmDeleteId(null)
+    const { error: deleteError } = await supabase
+      .from(groupId ? 'group_messages' : 'direct_messages')
+      .delete()
+      .eq('id', message.id)
+      .eq('author_id', profile.id)
+    if (deleteError) setError(deleteError.message || 'Zprávu se nepodařilo smazat.')
+  }
+
+  return (
+    <div className="grid grid-cols-[280px_minmax(0,1fr)] gap-4 h-[calc(100vh-140px)] max-[900px]:grid-cols-1 max-[900px]:h-[calc(100vh-150px)]">
+      <aside className={cn(
+        'bg-ctrl-panel border border-ctrl-border flex flex-col min-h-0',
+        threadOpen && 'max-[900px]:hidden',
+      )}>
+        <div className="p-3 border-b border-ctrl-border">
+          <div className="flex items-center gap-2 mb-2">
+            <Sec className="!mb-0 flex-1 min-w-0">Chat</Sec>
+            <button
+              type="button"
+              aria-pressed={creatingGroup}
+              className={cn(
+                'shrink-0 border font-mono text-[9px] tracking-[1.2px] uppercase px-2.5 py-1 cursor-pointer',
+                creatingGroup
+                  ? 'border-ctrl-border bg-transparent text-ctrl-text2 hover:border-ctrl-danger hover:text-ctrl-danger'
+                  : 'border-ctrl-accent bg-[rgba(42,107,255,0.16)] text-ctrl-accent hover:bg-ctrl-accent hover:text-white',
+              )}
+              onClick={() => (creatingGroup ? cancelGroup() : setCreatingGroup(true))}
+            >
+              {creatingGroup ? 'Zrušit' : 'Vytvořit skupinu'}
+            </button>
+          </div>
+          <input
+            className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent"
+            placeholder="Hledat jméno nebo funkci"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+          />
+          {creatingGroup && (
+            <input
+              className="w-full mt-2 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent"
+              placeholder="Název skupiny"
+              maxLength={60}
+              value={groupName}
+              onChange={e => setGroupName(e.target.value)}
+            />
+          )}
+          {groupError && !creatingGroup && (
+            <div className="mt-2 text-ctrl-danger text-[11px] font-mono">{groupError}</div>
+          )}
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          {visibleGroupChats.length > 0 && (
+            <div>
+              <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 bg-ctrl-accent" />
+                Skupiny
+              </div>
+              {visibleGroupChats.map(chat => {
+                const active = String(chat.id) === String(groupId)
+                return (
+                  <button
+                    key={chat.id}
+                    type="button"
+                    aria-current={active ? 'true' : undefined}
+                    className={cn(
+                      'relative w-full text-left pl-3 pr-7 py-2.5 flex items-center gap-2.5 border-0 cursor-pointer bg-transparent transition-colors duration-150',
+                      active
+                        ? 'bg-[rgba(42,107,255,0.16)] shadow-[inset_2px_0_0_#2A6BFF]'
+                        : 'hover:bg-[rgba(42,107,255,0.05)]',
+                    )}
+                    onClick={() => {
+                      cancelGroup()
+                      navigate(`/lide/skupina/${chat.id}`)
+                    }}
+                  >
+                    <span className="w-[30px] h-[30px] shrink-0 flex items-center justify-center text-[11px] font-bold font-mono border border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.12)]">
+                      {getInitials(chat.name)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className={cn(
+                        'block text-[13px] font-semibold truncate',
+                        active && 'text-ctrl-accent',
+                      )}>
+                        {chat.name}
+                      </span>
+                      <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                        {groupMemberLine(chat, members, profile.id)}
+                      </span>
+                    </span>
+                    {active && (
+                      <span
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-ctrl-accent shadow-[0_0_8px_2px_rgba(42,107,255,0.9)]"
+                        aria-hidden
+                      />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          {groups.map(([group, list]) => (
+            <div key={group}>
+              <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
+                <span className={cn('w-1.5 h-1.5', bucketDotCls(group))} />
+                {group}
+              </div>
+              {list.map(member => {
+                const active = !groupId && String(member.id) === String(userId)
+                const picked = pickedIds.some(id => String(id) === String(member.id))
+                const online = isUserOnline(member.last_seen)
+                return (
+                  <button
+                    key={member.id}
+                    type="button"
+                    aria-current={active ? 'true' : undefined}
+                    aria-pressed={creatingGroup ? picked : undefined}
+                    className={cn(
+                      'relative w-full text-left pl-3 pr-7 py-2.5 flex items-center gap-2.5 border-0 cursor-pointer bg-transparent transition-colors duration-150',
+                      active || (creatingGroup && picked)
+                        ? 'bg-[rgba(42,107,255,0.16)] shadow-[inset_2px_0_0_#2A6BFF]'
+                        : 'hover:bg-[rgba(42,107,255,0.05)]',
+                    )}
+                    onClick={() => {
+                      if (creatingGroup) {
+                        togglePick(member.id)
+                        return
+                      }
+                      navigate(`/lide/${member.id}`)
+                    }}
+                  >
+                    {creatingGroup && (
+                      <span className={cn(
+                        'w-3.5 h-3.5 shrink-0 border',
+                        picked ? 'bg-ctrl-accent border-ctrl-accent' : 'border-ctrl-border2 bg-transparent',
+                      )} aria-hidden />
+                    )}
+                    <ChatUserAvatar
+                      initials={getInitials(member.name)}
+                      isOnline={online}
+                      status={member.status || 'active'}
+                    />
+                    <span className="min-w-0">
+                      <span className={cn(
+                        'block text-[13px] font-semibold truncate',
+                        (active || (creatingGroup && picked)) && 'text-ctrl-accent',
+                      )}>
+                        {member.name}
+                      </span>
+                      <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                        {member.role}
+                      </span>
+                    </span>
+                    {active && !creatingGroup && (
+                      <span
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-ctrl-accent shadow-[0_0_8px_2px_rgba(42,107,255,0.9)]"
+                        aria-hidden
+                      />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+          {groups.length === 0 && visibleGroupChats.length === 0 && (
+            <div className="px-3 py-6 text-[12px] text-ctrl-text2">Nikdo takový tu není.</div>
+          )}
+        </div>
+        {creatingGroup && (
+          <div className="p-3 border-t border-ctrl-border">
+            {groupError && <div className="text-ctrl-danger text-[11px] font-mono mb-2">{groupError}</div>}
+            <button
+              type="button"
+              className="w-full border-0 py-2.5 text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-mono bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50"
+              disabled={savingGroup || pickedIds.length < 2 || !groupName.trim()}
+              onClick={submitGroup}
+            >
+              {savingGroup ? '…' : 'Založit skupinu'}
+            </button>
+            <div className="mt-2 font-mono text-[9px] tracking-wide text-ctrl-text2">
+              {pickedIds.length < 2
+                ? 'Vyber aspoň dva další lidi. Chat uvidí jen oni a ty.'
+                : `Ve skupině budeš ty a ${peopleCount(pickedIds.length)}.`}
+            </div>
+          </div>
+        )}
+      </aside>
+
+      <section className={cn(
+        'bg-ctrl-panel border border-ctrl-border flex flex-col min-h-0 min-w-0',
+        !threadOpen && 'max-[900px]:hidden',
+      )}>
+        {!threadOpen && (
+          <div className="flex-1 flex items-center justify-center px-6 text-center">
+            <div>
+              <div className="text-[15px] font-bold mb-1">Napiš komukoli</div>
+              <div className="text-[12px] text-ctrl-text2 max-w-sm">
+                Zprávu vidí jen vy dva. Skupinu založíš tlačítkem Skupina a uvidí ji jen lidé, které vybereš. Jan Krejčí je admin portálu, cizí konverzace nevidí.
+              </div>
+            </div>
+          </div>
+        )}
+
+        {groupId && !groupsLoaded && (
+          <div className="flex-1 flex items-center justify-center text-ctrl-text2 text-[13px]">Načítám skupinu...</div>
+        )}
+
+        {groupMissing && (
+          <div className="flex-1 flex flex-col items-center justify-center px-6 text-center gap-3">
+            <div className="text-[13px] text-ctrl-text2">Tuhle skupinu nevidíš.</div>
+            <button
+              type="button"
+              className="border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono tracking-wide px-2 py-1 cursor-pointer"
+              onClick={() => navigate('/lide')}
+            >
+              Chat
+            </button>
+          </div>
+        )}
+
+        {(selected || activeGroup) && (
+          <>
+            <div className="px-4 py-3 border-b border-ctrl-border flex items-center gap-3">
+              <button
+                type="button"
+                className="hidden max-[900px]:inline-flex border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono tracking-wide px-2 py-1 cursor-pointer"
+                onClick={() => navigate('/lide')}
+              >
+                Chat
+              </button>
+              {selected ? (
+                <button
+                  type="button"
+                  className="flex items-center gap-3 min-w-0 text-left bg-transparent border-0 p-0 cursor-pointer group/person"
+                  onClick={() => setProfilePerson(selected)}
+                >
+                  <ChatUserAvatar
+                    initials={getInitials(selected.name)}
+                    isOnline={isUserOnline(selected.last_seen)}
+                    status={selected.status || 'active'}
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-bold truncate group-hover/person:text-ctrl-accent">
+                      {selected.name}
+                    </span>
+                    <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                      {selected.role}
+                      {teamNames(selected).length > 0 && ` · ${teamNames(selected).join(', ')}`}
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <>
+                  <span className="w-[30px] h-[30px] shrink-0 flex items-center justify-center text-[11px] font-bold font-mono border border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.12)]">
+                    {getInitials(activeGroup.name)}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[14px] font-bold truncate">{activeGroup.name}</div>
+                    <div className="font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                      <GroupMemberLinks
+                        chat={activeGroup}
+                        members={members}
+                        meId={profile.id}
+                        onOpen={setProfilePerson}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4 flex flex-col gap-2.5">
+              {loadingThread && <div className="text-ctrl-text2 text-[13px]">Načítám zprávy...</div>}
+              {!loadingThread && messages.length === 0 && (
+                <div className="m-auto text-center text-ctrl-text2 text-[13px] max-w-xs leading-relaxed">
+                  {activeGroup
+                    ? 'Ještě tu nic není. Zprávu uvidí jen členové skupiny.'
+                    : 'Ještě si nepíšete. Zprávu uvidíte jen vy dva.'}
+                </div>
+              )}
+              {messages.map(message => {
+                const mine = String(message.author_id) === String(profile.id)
+                const confirming = confirmDeleteId === message.id
+                return (
+                  <div key={message.id} className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
+                    {mine && (
+                      <button
+                        type="button"
+                        aria-label="Možnost smazat zprávu"
+                        aria-expanded={confirming}
+                        className={cn(
+                          'mb-1 shrink-0 w-7 h-7 rounded-full border-0 bg-transparent text-ctrl-text3 text-[16px] leading-none cursor-pointer transition-opacity flex items-center justify-center',
+                          confirming
+                            ? 'opacity-100 pointer-events-auto text-ctrl-text'
+                            : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
+                        )}
+                        onClick={() => setConfirmDeleteId(current => current === message.id ? null : message.id)}
+                      >
+                        ···
+                      </button>
+                    )}
+                    <div className="max-w-[min(85%,26rem)]">
+                      <div className={cn(
+                        'px-3.5 py-2.5',
+                        mine
+                          ? 'rounded-[18px_18px_6px_18px] bg-ctrl-accent text-white shadow-[0_8px_20px_rgba(42,107,255,0.18)]'
+                          : 'rounded-[18px_18px_18px_6px] bg-ctrl-bg3 border border-ctrl-border text-ctrl-text',
+                      )}>
+                        {activeGroup && !mine && (
+                          <button
+                            type="button"
+                            className="mb-1 border-0 bg-transparent p-0 text-left text-[11px] font-semibold text-ctrl-accent cursor-pointer hover:underline"
+                            onClick={() => {
+                              const person = members.find(member => String(member.id) === String(message.author_id))
+                              if (person) setProfilePerson(person)
+                            }}
+                          >
+                            {authorName(members, message.author_id)}
+                          </button>
+                        )}
+                        <div className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">{linkify(message.text, mine)}</div>
+                        <div className={cn(
+                          'mt-1 font-mono text-[9px]',
+                          mine ? 'text-right text-white/70' : 'text-ctrl-text3',
+                        )}>
+                          {formatMessageTimestamp(message)}
+                        </div>
+                      </div>
+                      {confirming && (
+                        <div className="mt-1.5 flex items-center justify-end gap-2">
+                          <span className="text-[12px] text-ctrl-text2">Smazat tuhle zprávu?</span>
+                          <button
+                            type="button"
+                            className="border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] px-2 py-1 cursor-pointer rounded-md"
+                            onClick={() => setConfirmDeleteId(null)}
+                          >
+                            Ne
+                          </button>
+                          <button
+                            type="button"
+                            className="border-0 bg-ctrl-danger text-white text-[11px] font-semibold px-2.5 py-1 cursor-pointer rounded-md"
+                            onClick={() => removeMessage(message)}
+                          >
+                            Smazat
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+              <div ref={bottomRef} />
+            </div>
+
+            <div className="px-4 py-3 border-t border-ctrl-border">
+              {error && <div className="text-ctrl-danger text-[11px] font-mono mb-2">{error}</div>}
+              <div className="flex gap-2">
+                <input
+                  className="flex-1 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[13px] font-sans outline-none rounded-xl focus:border-ctrl-accent"
+                  placeholder={selected ? `Napsat ${selected.name.split(' ')[0]}…` : `Napsat do ${activeGroup.name}…`}
+                  value={input}
+                  disabled={sending}
+                  onChange={e => setInput(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      send()
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="border-0 py-3 px-5 text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-mono rounded-xl bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50"
+                  disabled={sending || !input.trim()}
+                  onClick={send}
+                >
+                  {sending ? '…' : '→'}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+      {profilePerson && (
+        <ChatPersonCard
+          member={profilePerson}
+          onClose={() => setProfilePerson(null)}
+          onMessage={
+            String(profilePerson.id) === String(profile.id) || String(profilePerson.id) === String(selected?.id)
+              ? null
+              : () => {
+                  const person = profilePerson
+                  setProfilePerson(null)
+                  navigate(`/lide/${person.id}`)
+                }
+          }
+        />
+      )}
+    </div>
+  )
+}

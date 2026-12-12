@@ -209,7 +209,9 @@ export function AddMemberForm() {
         <p className="text-xs text-ctrl-text2 leading-relaxed font-mono max-[900px]:text-[11px]">
           Uživatele nejdřív vytvoř v{" "}
           <span className="text-ctrl-warning">Supabase → Authentication → Users → Add User</span>
-          {" "}(email, heslo, Auto Confirm User ✓). Zkopíruj jeho UUID a vlož níže.
+          . Jako e-mail dej <span className="text-ctrl-warning">jmeno.prijmeni@users.ctrl.invalid</span>,
+          unikátní heslo a Auto Confirm User ✓. Část před zavináčem je přihlašovací jméno.
+          Vlastní e-mail si člověk ověří až po prvním přihlášení. Zkopíruj jeho UUID a vlož níže.
         </p>
       </div>
 

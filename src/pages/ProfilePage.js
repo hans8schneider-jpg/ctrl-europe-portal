@@ -24,6 +24,7 @@ import { Sec } from "../components/ui/Sec";
 import { StatusPicker } from "../components/ui/StatusPicker";
 import { StatusBadge } from "../components/StatusBadge";
 import { PasswordChange } from "../components/PasswordChange";
+import { EmailChange } from "../components/EmailChange";
 import { NotificationSettings } from "../components/NotificationSettings";
 import { useAppData } from "../context/AppDataContext";
 
@@ -80,6 +81,7 @@ export function ProfilePage() {
   const [profileIdAuthLoading, setProfileIdAuthLoading] = useState(false);
   const [profileIdPasswordVisible, setProfileIdPasswordVisible] =
     useState(false);
+  const [emailChangeOpen, setEmailChangeOpen] = useState(false);
 
   useEffect(() => {
     setStatus(profile.status || "active");
@@ -264,6 +266,40 @@ export function ProfilePage() {
 
             <div className="h-px bg-ctrl-border my-4" />
 
+            {profile.username && (
+              <div className="px-2.5 pb-3">
+                <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1">
+                  Uživatelské jméno
+                </div>
+                <div className="font-mono text-[13px] text-ctrl-accent tracking-[0.5px]">
+                  {profile.username}
+                </div>
+              </div>
+            )}
+            <div className="px-2.5 pb-3">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+                  E-mail
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmailChangeOpen(true);
+                    document.getElementById("zmenit-email")?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "center",
+                    });
+                  }}
+                  className="shrink-0 font-mono text-[9px] tracking-[1.5px] uppercase py-0.5 px-1.5 border border-ctrl-border text-ctrl-text2 bg-transparent cursor-pointer transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                >
+                  Změnit
+                </button>
+              </div>
+              <div className="text-[13px] break-all">
+                {profile.contact_email || "Zatím není vyplněný"}
+              </div>
+            </div>
+
             <div>
               <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
                 Stav
@@ -340,6 +376,15 @@ export function ProfilePage() {
               </div>
             )}
           </div>
+
+          <EmailChange
+            email={profile.contact_email}
+            open={emailChangeOpen}
+            onOpenChange={setEmailChangeOpen}
+            onChanged={(next) =>
+              setProfile((current) => (current ? { ...current, ...next } : current))
+            }
+          />
 
           <PasswordChange />
 

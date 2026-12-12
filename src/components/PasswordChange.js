@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { supabase } from '../supabase'
+import { notifyPasswordChanged } from '../lib/notifyPasswordChanged'
 import { Sec } from './ui/Sec'
 
 export function PasswordChange() {
@@ -24,7 +25,13 @@ export function PasswordChange() {
     if (signInErr) { setError('Původní heslo je nesprávné'); setLoading(false); return }
     const { error: updateErr } = await supabase.auth.updateUser({ password: newPass })
     if (updateErr) setError('Chyba: ' + updateErr.message)
-    else { setMsg('Heslo bylo úspěšně změněno!'); setOldPass(''); setNewPass(''); setConfirm(''); setOpen(false) }
+    else {
+      const notice = await notifyPasswordChanged()
+      setMsg(notice.sent
+        ? 'Heslo bylo změněno. Poslali jsme ti o tom e-mail.'
+        : 'Heslo bylo změněno. Upozornění na e-mail se nepodařilo odeslat.')
+      setOldPass(''); setNewPass(''); setConfirm(''); setOpen(false)
+    }
     setLoading(false)
   }
 

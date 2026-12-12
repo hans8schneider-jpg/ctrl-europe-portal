@@ -11,6 +11,9 @@ import { ProfilePage } from './pages/ProfilePage'
 import { MyTasksPage } from './pages/MyTasksPage'
 import { AdminPage } from './pages/AdminPage'
 import { NewsletterSendPage } from './pages/NewsletterSendPage'
+import { EmailSetupPage } from './pages/EmailSetupPage'
+import { PeoplePage } from './pages/PeoplePage'
+import { FirstLoginOnboarding } from './components/FirstLoginOnboarding'
 import { canAccessAdminPanel } from './lib/permissions'
 
 function LoadingScreen() {
@@ -41,12 +44,17 @@ function AuthenticatedApp() {
 
   if (loading) return <LoadingScreen />
   if (!profile) return <LoginPage />
+  if (!profile.email_verified_at) return <EmailSetupPage />
+  if (!profile.onboarding_completed_at) return <FirstLoginOnboarding />
 
   return (
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="bunky" element={<BucketsPage />} />
+        <Route path="lide" element={<PeoplePage />} />
+        <Route path="lide/skupina/:groupId" element={<PeoplePage />} />
+        <Route path="lide/:userId" element={<PeoplePage />} />
         <Route path="moje-ukoly" element={<MyTasksPage />} />
         <Route path="bunka/:slug" element={<BucketPage />} />
         <Route path="profil" element={<ProfilePage />} />

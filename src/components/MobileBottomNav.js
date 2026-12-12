@@ -8,7 +8,7 @@ import { getMyAssignedOpenTasks } from '../lib/tasks'
 import { useAppData } from '../context/AppDataContext'
 import { ReportModal } from './ReportModal'
 import { MyTasksNav } from './MyTasksNav'
-import { IconAdmin, IconCells, IconDashboard, IconMenu, IconProfile, IconReport, IconTasks } from './icons/NavIcons'
+import { IconAdmin, IconCells, IconDashboard, IconMenu, IconPeople, IconProfile, IconReport, IconTasks } from './icons/NavIcons'
 
 function IconNewsletter({ className = 'w-5 h-5 shrink-0' }) {
   return (
@@ -122,6 +122,16 @@ export function MobileBottomNav({ activeBucketSlug }) {
             </>
           )}
           <div className="font-mono text-[9px] tracking-[3px] text-ctrl-text3 uppercase py-3 px-3 pb-1 mt-1 border-t border-ctrl-border">Portál</div>
+          <div
+            className="flex items-center gap-3 py-3.5 px-3 cursor-pointer rounded-lg transition-colors duration-150 mb-0.5 active:bg-[rgba(42,107,255,0.1)]"
+            onClick={() => {
+              setDrawerOpen(false)
+              navigate('/lide')
+            }}
+          >
+            <IconPeople className="w-5 h-5 shrink-0 text-ctrl-accent" />
+            <span className="text-[15px] font-semibold">Chat</span>
+          </div>
           {admin && (
             <div
               className="flex items-center gap-3 py-3.5 px-3 cursor-pointer rounded-lg transition-colors duration-150 mb-0.5 active:bg-[rgba(42,107,255,0.1)]"

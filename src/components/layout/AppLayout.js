@@ -12,7 +12,7 @@ import { MobileBottomNav } from '../MobileBottomNav'
 import { MyTasksNav } from '../MyTasksNav'
 import { NotificationsDropdown } from '../NotificationsDropdown'
 import { ReportModal } from '../ReportModal'
-import { IconAdmin, IconArrowLeft, IconCells, IconDashboard, IconProfile, IconReport } from '../icons/NavIcons'
+import { IconAdmin, IconArrowLeft, IconCells, IconDashboard, IconPeople, IconProfile, IconReport } from '../icons/NavIcons'
 
 function IconNewsletter({ className = 'w-[18px] h-[18px] shrink-0' }) {
   return (
@@ -26,6 +26,7 @@ function IconNewsletter({ className = 'w-[18px] h-[18px] shrink-0' }) {
 const NAV_MAIN = [
   { path: '/', label: 'Dashboard', Icon: IconDashboard, end: true },
   { path: '/bunky', label: 'Buňky', Icon: IconCells },
+  { path: '/lide', label: 'Chat', Icon: IconPeople },
   { path: '/profil', label: 'Profil', Icon: IconProfile },
   { path: '/admin', label: 'Admin', Icon: IconAdmin, adminOnly: true },
   { path: '/newsletter', label: 'Newsletter', Icon: IconNewsletter, newsletter: true },
@@ -34,6 +35,7 @@ const NAV_MAIN = [
 const PAGE_TITLES = {
   '/': 'Dashboard',
   '/bunky': 'Buňky',
+  '/lide': 'Chat',
   '/moje-ukoly': 'Moje úkoly',
   '/profil': 'Profil',
   '/admin': 'Admin',
@@ -127,7 +129,9 @@ export function AppLayout() {
     )
   }
 
-  const headerTitle = activeBucket || PAGE_TITLES[location.pathname] || ''
+  const headerTitle = activeBucket
+    || PAGE_TITLES[location.pathname]
+    || (location.pathname.startsWith('/lide') ? 'Chat' : '')
 
   const handleLogout = async () => {
     await supabase.auth.signOut()
