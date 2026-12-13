@@ -93,8 +93,23 @@ function groupByTeam(list) {
   return ordered
 }
 
+const MESSAGE_REACTIONS = ['👍', '👎', '❤️', '😂', '😢']
+
 function sameId(left, right) {
   return String(left).toLowerCase() === String(right).toLowerCase()
+}
+
+function groupedReactions(reactions, messageId, meId) {
+  const rows = reactions.filter(item => sameId(item.message_id, messageId))
+  return MESSAGE_REACTIONS.flatMap(emoji => {
+    const people = rows.filter(item => item.emoji === emoji)
+    if (!people.length) return []
+    return [{
+      emoji,
+      count: people.length,
+      mine: people.some(item => sameId(item.user_id, meId)),
+    }]
+  })
 }
 
 function PersonRow({ member, active, picked, creatingGroup, unread = 0, onClick }) {
@@ -205,6 +220,8 @@ export function PeoplePage() {
   const [groupError, setGroupError] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [profilePerson, setProfilePerson] = useState(null)
+  const [reactions, setReactions] = useState([])
+  const [reactionPickerId, setReactionPickerId] = useState(null)
   const bottomRef = useRef(null)
   const partnersRef = useRef(partners)
   partnersRef.current = partners
@@ -455,7 +472,74 @@ export function PeoplePage() {
 
   useEffect(() => {
     setConfirmDeleteId(null)
+    setReactionPickerId(null)
   }, [selected?.id, groupId])
+
+  useEffect(() => {
+    const threadId = groupId || conversationId
+    if (!threadId) {
+      setReactions([])
+      return undefined
+    }
+    const scope = groupId ? 'group' : 'direct'
+    let cancelled = false
+    supabase
+      .from('chat_message_reactions')
+      .select('scope, message_id, user_id, emoji')
+      .eq('conversation_id', threadId)
+      .eq('scope', scope)
+      .then(({ data }) => {
+        if (!cancelled) setReactions(data || [])
+      })
+    const channel = supabase
+      .channel(`chat-reactions-${scope}-${threadId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'chat_message_reactions',
+          filter: `conversation_id=eq.${threadId}`,
+        },
+        payload => {
+          if (payload.eventType === 'DELETE') {
+            const row = payload.old
+            if (!row?.message_id || (row.scope && row.scope !== scope)) return
+            setReactions(prev => prev.filter(item => !(
+              item.scope === scope
+              && sameId(item.message_id, row.message_id)
+              && sameId(item.user_id, row.user_id)
+            )))
+            return
+          }
+          const row = payload.new
+          if (!row?.message_id || row.scope !== scope) return
+          setReactions(prev => [
+            ...prev.filter(item => !(
+              item.scope === scope
+              && sameId(item.message_id, row.message_id)
+              && sameId(item.user_id, row.user_id)
+            )),
+            { scope, message_id: row.message_id, user_id: row.user_id, emoji: row.emoji },
+          ])
+        },
+      )
+      .subscribe()
+    return () => {
+      cancelled = true
+      supabase.removeChannel(channel)
+    }
+  }, [groupId, conversationId])
+
+  useEffect(() => {
+    if (!reactionPickerId) return undefined
+    const close = (event) => {
+      if (event.target.closest?.('[data-reaction-root]')) return
+      setReactionPickerId(null)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [reactionPickerId])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -531,6 +615,52 @@ export function PeoplePage() {
     } finally {
       setSending(false)
     }
+  }
+
+  const toggleReaction = async (message, emoji) => {
+    const scope = groupId ? 'group' : 'direct'
+    const threadId = groupId || conversationId
+    if (!threadId) return
+    const mine = reactions.find(item => (
+      item.scope === scope
+      && sameId(item.message_id, message.id)
+      && sameId(item.user_id, profile.id)
+    ))
+    setReactionPickerId(null)
+    if (mine?.emoji === emoji) {
+      setReactions(prev => prev.filter(item => !(
+        item.scope === scope
+        && sameId(item.message_id, message.id)
+        && sameId(item.user_id, profile.id)
+      )))
+      const { error: deleteError } = await supabase
+        .from('chat_message_reactions')
+        .delete()
+        .eq('scope', scope)
+        .eq('message_id', message.id)
+        .eq('user_id', profile.id)
+      if (deleteError) setError(deleteError.message || 'Reakci se nepodařilo sundat.')
+      return
+    }
+    const row = {
+      scope,
+      message_id: message.id,
+      conversation_id: threadId,
+      user_id: profile.id,
+      emoji,
+    }
+    setReactions(prev => [
+      ...prev.filter(item => !(
+        item.scope === scope
+        && sameId(item.message_id, message.id)
+        && sameId(item.user_id, profile.id)
+      )),
+      row,
+    ])
+    const { error: saveError } = await supabase
+      .from('chat_message_reactions')
+      .upsert(row, { onConflict: 'scope,message_id,user_id' })
+    if (saveError) setError(saveError.message || 'Reakci se nepodařilo uložit.')
   }
 
   const removeMessage = async (message) => {
@@ -845,8 +975,26 @@ export function PeoplePage() {
               {messages.map(message => {
                 const mine = String(message.author_id) === String(profile.id)
                 const confirming = confirmDeleteId === message.id
+                const messageReactions = groupedReactions(reactions, message.id, profile.id)
+                const pickerOpen = reactionPickerId === message.id
+                const reactionButton = (
+                  <button
+                    type="button"
+                    aria-label="Reakce na zprávu"
+                    aria-expanded={pickerOpen}
+                    className={cn(
+                      'mb-1 shrink-0 w-7 h-7 rounded-full border-0 bg-transparent text-ctrl-text3 text-[16px] leading-none cursor-pointer transition-opacity flex items-center justify-center',
+                      pickerOpen
+                        ? 'opacity-100 pointer-events-auto text-ctrl-text'
+                        : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
+                    )}
+                    onClick={() => setReactionPickerId(current => current === message.id ? null : message.id)}
+                  >
+                    ☺
+                  </button>
+                )
                 return (
-                  <div key={message.id} className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
+                  <div key={message.id} data-reaction-root className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
                     {mine && (
                       <button
                         type="button"
@@ -863,7 +1011,32 @@ export function PeoplePage() {
                         ···
                       </button>
                     )}
+                    {mine && reactionButton}
                     <div className="max-w-[min(85%,26rem)]">
+                      {pickerOpen && (
+                        <div className={cn('mb-1 flex gap-1', mine ? 'justify-end' : 'justify-start')}>
+                          {MESSAGE_REACTIONS.map(emoji => {
+                            const active = messageReactions.some(item => item.emoji === emoji && item.mine)
+                            return (
+                              <button
+                                key={emoji}
+                                type="button"
+                                aria-label={`Reakce ${emoji}`}
+                                aria-pressed={active}
+                                className={cn(
+                                  'w-8 h-8 rounded-full border text-[16px] leading-none cursor-pointer',
+                                  active
+                                    ? 'border-ctrl-accent bg-[rgba(42,107,255,0.16)]'
+                                    : 'border-ctrl-border bg-ctrl-panel hover:border-ctrl-accent',
+                                )}
+                                onClick={() => toggleReaction(message, emoji)}
+                              >
+                                {emoji}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
                       <div className={cn(
                         'px-3.5 py-2.5',
                         mine
@@ -909,7 +1082,28 @@ export function PeoplePage() {
                           </button>
                         </div>
                       )}
+                      {messageReactions.length > 0 && (
+                        <div className={cn('mt-1 flex flex-wrap gap-1', mine ? 'justify-end' : 'justify-start')}>
+                          {messageReactions.map(item => (
+                            <button
+                              key={item.emoji}
+                              type="button"
+                              aria-pressed={item.mine}
+                              className={cn(
+                                'border px-1.5 py-0.5 rounded-full text-[12px] leading-none cursor-pointer',
+                                item.mine
+                                  ? 'border-ctrl-accent bg-[rgba(42,107,255,0.16)] text-ctrl-text'
+                                  : 'border-ctrl-border bg-ctrl-bg3 text-ctrl-text2',
+                              )}
+                              onClick={() => toggleReaction(message, item.emoji)}
+                            >
+                              {item.emoji}{item.count > 1 ? ` ${item.count}` : ''}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
+                    {!mine && reactionButton}
                   </div>
                 )
               })}
