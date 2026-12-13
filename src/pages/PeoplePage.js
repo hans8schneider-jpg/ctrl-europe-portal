@@ -8,7 +8,7 @@ import { ChatPersonCard } from '../components/ChatPersonCard'
 import { cn, getInitials, isUserOnline } from '../lib/utils'
 import { formatMessageTimestamp } from '../lib/format'
 import { bucketDotCls } from '../constants/buckets'
-import { ensureDirectConversation, findDirectConversation, markDirectConversationRead } from '../lib/directChat'
+import { ensureDirectConversation, fetchPartnerReadAt, findDirectConversation, markDirectConversationRead } from '../lib/directChat'
 import { createGroupConversation, listMyGroupConversations } from '../lib/groupChat'
 
 const GROUP_ORDER = [
@@ -94,6 +94,28 @@ function groupByTeam(list) {
 }
 
 const MESSAGE_REACTIONS = ['👍', '👎', '❤️', '😂', '😢']
+
+function messageWasSeen(message, partnerReadAt) {
+  if (!partnerReadAt || !message?.created_at) return false
+  return new Date(message.created_at).getTime() <= new Date(partnerReadAt).getTime()
+}
+
+function ReadMarks({ seen }) {
+  return (
+    <span
+      className={cn('inline-flex shrink-0', seen ? 'text-white' : 'text-white/45')}
+      title={seen ? 'Zobrazeno' : 'Odesláno'}
+      aria-label={seen ? 'Zobrazeno' : 'Odesláno'}
+    >
+      <svg viewBox="0 0 22 12" className="w-[16px] h-[10px]" fill="none" aria-hidden>
+        <path d="M1 6.4 4.1 9.6 10 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        {seen && (
+          <path d="M7.2 6.4 10.3 9.6 16.2 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+      </svg>
+    </span>
+  )
+}
 
 function sameId(left, right) {
   return String(left).toLowerCase() === String(right).toLowerCase()
@@ -222,6 +244,7 @@ export function PeoplePage() {
   const [profilePerson, setProfilePerson] = useState(null)
   const [reactions, setReactions] = useState([])
   const [reactionPickerId, setReactionPickerId] = useState(null)
+  const [partnerReadAt, setPartnerReadAt] = useState(null)
   const bottomRef = useRef(null)
   const partnersRef = useRef(partners)
   partnersRef.current = partners
@@ -398,6 +421,40 @@ export function PeoplePage() {
       .catch(() => {})
     return () => { cancelled = true }
   }, [groupId, conversationId, selected?.id, messages.length, profile.id, clearChatUnread])
+
+  useEffect(() => {
+    if (groupId || !conversationId) {
+      setPartnerReadAt(null)
+      return undefined
+    }
+    let cancelled = false
+    fetchPartnerReadAt(supabase, conversationId, profile.id)
+      .then(readAt => {
+        if (!cancelled) setPartnerReadAt(readAt)
+      })
+      .catch(() => {})
+    const channel = supabase
+      .channel(`direct-read-${conversationId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'direct_conversation_reads',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        payload => {
+          const row = payload.new
+          if (!row?.user_id || String(row.user_id) === String(profile.id)) return
+          setPartnerReadAt(row.last_read_at || null)
+        },
+      )
+      .subscribe()
+    return () => {
+      cancelled = true
+      supabase.removeChannel(channel)
+    }
+  }, [groupId, conversationId, profile.id])
 
   useEffect(() => {
     if (groupId || !selected?.id) return
@@ -1057,10 +1114,13 @@ export function PeoplePage() {
                         )}
                         <div className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">{linkify(message.text, mine)}</div>
                         <div className={cn(
-                          'mt-1 font-mono text-[9px]',
-                          mine ? 'text-right text-white/70' : 'text-ctrl-text3',
+                          'mt-1 flex items-center gap-1 font-mono text-[9px]',
+                          mine ? 'justify-end text-white/70' : 'text-ctrl-text3',
                         )}>
-                          {formatMessageTimestamp(message)}
+                          <span>{formatMessageTimestamp(message)}</span>
+                          {mine && !activeGroup && (
+                            <ReadMarks seen={messageWasSeen(message, partnerReadAt)} />
+                          )}
                         </div>
                       </div>
                       {confirming && (

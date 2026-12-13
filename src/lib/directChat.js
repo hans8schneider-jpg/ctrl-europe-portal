@@ -28,6 +28,18 @@ export async function markDirectConversationRead(supabase, userId, conversationI
   if (error) throw error
 }
 
+export async function fetchPartnerReadAt(supabase, conversationId, meId) {
+  if (!conversationId || !meId) return null
+  const { data, error } = await supabase
+    .from('direct_conversation_reads')
+    .select('last_read_at')
+    .eq('conversation_id', conversationId)
+    .neq('user_id', meId)
+    .maybeSingle()
+  if (error) throw error
+  return data?.last_read_at || null
+}
+
 export async function findDirectConversation(supabase, meId, otherId) {
   const [userA, userB] = orderedPair(meId, otherId)
   const { data, error } = await supabase
