@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useParams, Navigate, useSearchParams } from 'react-router-dom'
 import { cn, isUserOnline } from '../lib/utils'
 import { bucketBarCls } from '../constants/buckets'
@@ -13,8 +13,11 @@ import { useAppData } from '../context/AppDataContext'
 export function BucketPage() {
   const { slug } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { profile, tasks, setTasks, members } = useAppData()
-  const browsable = getBrowsableBuckets(profile)
+  const { profile, tasks, setTasks, members, bucketCatalogVersion } = useAppData()
+  const browsable = useMemo(
+    () => getBrowsableBuckets(profile),
+    [profile, bucketCatalogVersion],
+  )
   const bucket = slugToBucket(slug, browsable)
   const highlightTaskId = searchParams.get('task')
   const [view, setView] = useState('tasks')

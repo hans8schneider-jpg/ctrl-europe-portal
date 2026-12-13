@@ -34,11 +34,13 @@ function enrichProfile(p) {
   if (!p) return p
   const memberships = p.profile_memberships || []
   const primary = memberships.find(m => m.is_primary)
-  const globalLayer = p.layer  // admin, developer, pozorovatel, nebo null
+  const storedLayer = typeof p.layer === 'string' ? p.layer.trim() : ''
+  const globalLayer = storedLayer || null
   const derivedLayer = globalLayer || getHighestMembershipLayer(memberships)
   return {
     ...p,
     memberships,
+    global_layer: globalLayer,
     bucket: primary?.bucket ?? p.bucket ?? null,
     layer: derivedLayer,
   }
