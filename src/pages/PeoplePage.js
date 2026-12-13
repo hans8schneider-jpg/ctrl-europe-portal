@@ -776,7 +776,7 @@ export function PeoplePage() {
               className="border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono tracking-wide px-2 py-1 cursor-pointer"
               onClick={() => navigate('/chat')}
             >
-              Chat
+              Zpět
             </button>
           </div>
         )}
@@ -786,10 +786,11 @@ export function PeoplePage() {
             <div className="px-4 py-3 border-b border-ctrl-border flex items-center gap-3">
               <button
                 type="button"
+                aria-label="Zpět na seznam chatů"
                 className="hidden max-[900px]:inline-flex border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono tracking-wide px-2 py-1 cursor-pointer"
                 onClick={() => navigate('/chat')}
               >
-                Chat
+                Zpět
               </button>
               {selected ? (
                 <button
