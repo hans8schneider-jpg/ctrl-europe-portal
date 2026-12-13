@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { cn, getInitials } from '../lib/utils'
@@ -49,8 +49,11 @@ function computeMenuLayout(anchor) {
 
 export function BucketsPage() {
   const navigate = useNavigate()
-  const { profile, tasks, members } = useAppData()
-  const { team, organs, others } = getSidebarBucketSections(profile)
+  const { profile, tasks, members, bucketCatalogVersion } = useAppData()
+  const { team, organs, others } = useMemo(
+    () => getSidebarBucketSections(profile),
+    [profile, bucketCatalogVersion],
+  )
   const bucketSections = [
     { key: 'team', label: 'Týmové buňky', buckets: team },
     { key: 'organs', label: 'Orgány', buckets: organs },

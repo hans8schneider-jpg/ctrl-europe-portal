@@ -10,19 +10,15 @@ import {
 import { ROLE_LABELS, roleBadgeCls } from "../constants/roles";
 import { lastSeenCls } from "../constants/styles";
 import { Sec } from "../components/ui/Sec";
-import { AddMemberForm } from "../components/AddMemberForm";
+import { AdminBucketsPanel } from "../components/AdminBucketsPanel";
+import { AdminMembersPanel } from "../components/AdminMembersPanel";
 import { MemberModal } from "../components/MemberModal";
 import {
-  canManagePortalUsers,
   canSeeAllBuckets,
   getEffectiveLayer,
   isAdmin,
   isDeveloper,
 } from "../lib/permissions";
-import {
-  loadPasswordResetReadiness,
-  sendPasswordReset,
-} from "../lib/passwordReset";
 import {
   computeMemberWorkStats,
   computePresenceSummary,
@@ -38,22 +34,6 @@ const REPORT_TYPE_CLS = {
   bug: "bg-ctrl-danger/20 text-ctrl-danger border-ctrl-danger/40",
   idea: "bg-ctrl-warning/15 text-ctrl-warning border-ctrl-warning/40",
 };
-
-const LAYER_FILTER_ORDER = [
-  "admin",
-  "developer",
-  "predsednictvo",
-  "zastupce_predsednictva",
-  "vedouci",
-  "clen",
-  "pozorovatel",
-];
-
-const filterInputCls =
-  "bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)] max-[900px]:w-full max-[900px]:min-w-0";
-
-const filterSelectCls =
-  "bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent min-w-[140px] max-[900px]:w-full max-[900px]:min-w-0";
 
 const statsPanelCls =
   "bg-ctrl-panel border border-ctrl-border p-5 mb-3 max-[900px]:p-3.5 max-[900px]:mb-2.5";
@@ -162,24 +142,21 @@ function MemberStatsCard({ member: m, onSelect, pills, footer }) {
 }
 
 export function AdminPage() {
-  const { members, profile, tasks } = useAppData();
+  const { members, profile, tasks, bucketCatalogVersion } = useAppData();
   const fullAdmin = isAdmin(profile.layer);
   const showDeveloperBadge =
     !fullAdmin &&
     (isDeveloper(getEffectiveLayer(profile)) || canSeeAllBuckets(profile));
-  const canResetPasswords = canManagePortalUsers(profile);
   const [activeTab, setActiveTab] = useState("members");
-  const [nameQuery, setNameQuery] = useState("");
-  const [bucketFilter, setBucketFilter] = useState("");
-  const [layerFilter, setLayerFilter] = useState("");
   const [selectedMember, setSelectedMember] = useState(null);
   const [reports, setReports] = useState([]);
   const [reportsLoading, setReportsLoading] = useState(false);
-  const [readyIds, setReadyIds] = useState(null);
-  const [readinessError, setReadinessError] = useState(null);
-  const [confirmId, setConfirmId] = useState(null);
-  const [sendingId, setSendingId] = useState(null);
-  const [resetNotice, setResetNotice] = useState(null);
+
+  useEffect(() => {
+    if (!fullAdmin && activeTab === "buckets") {
+      setActiveTab("members");
+    }
+  }, [fullAdmin, activeTab]);
 
   useEffect(() => {
     if (activeTab !== "reports") return;
@@ -214,43 +191,19 @@ export function AdminPage() {
     };
   }, [activeTab]);
 
-  useEffect(() => {
-    if (!canResetPasswords) return;
-    let cancelled = false;
-    loadPasswordResetReadiness().then(({ readyIds: ids, message }) => {
-      if (cancelled) return;
-      setReadyIds(ids);
-      setReadinessError(message);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [canResetPasswords]);
+  const bucketNames = useMemo(() => [...ALL_BUCKETS], [bucketCatalogVersion]);
 
-  const sendReset = async (member) => {
-    setSendingId(member.id);
-    setResetNotice(null);
-    const result = await sendPasswordReset(member.id);
-    setSendingId(null);
-    setConfirmId(null);
-    setResetNotice({
-      id: member.id,
-      ok: result.sent,
-      text: result.sent
-        ? `Odkaz na nové heslo odešel uživateli ${member.name}.`
-        : result.message,
-    });
-  };
-
-  const bucketStats = ALL_BUCKETS.map((bucket) => {
-    const bucketMembers = members.filter((m) =>
-      (m.memberships ?? []).some((mm) => mm.bucket === bucket),
-    );
-    const active = bucketMembers.filter(
-      (m) => m.last_seen && new Date() - new Date(m.last_seen) < 86400000 * 7,
-    );
-    return { bucket, total: bucketMembers.length, active: active.length };
-  }).filter((s) => s.total > 0);
+  const bucketStats = bucketNames
+    .map((bucket) => {
+      const bucketMembers = members.filter((m) =>
+        (m.memberships ?? []).some((mm) => mm.bucket === bucket),
+      );
+      const active = bucketMembers.filter(
+        (m) => m.last_seen && new Date() - new Date(m.last_seen) < 86400000 * 7,
+      );
+      return { bucket, total: bucketMembers.length, active: active.length };
+    })
+    .filter((s) => s.total > 0);
 
   const maxActive = Math.max(...bucketStats.map((s) => s.active), 1);
 
@@ -272,34 +225,6 @@ export function AdminPage() {
     [memberWorkStats],
   );
   const warningMembers = useMemo(() => getWarningMembers(members), [members]);
-
-  const membersFiltersActive = Boolean(
-    nameQuery.trim() || bucketFilter || layerFilter,
-  );
-
-  const filteredMembers = useMemo(() => {
-    const q = nameQuery.trim().toLowerCase();
-    return members.filter((m) => {
-      if (q && !m.name?.toLowerCase().includes(q)) return false;
-      if (bucketFilter) {
-        const inBucket = (m.memberships ?? []).some((mm) => mm.bucket === bucketFilter);
-        if (!inBucket) return false;
-      }
-      if (layerFilter) {
-        const hasLayer =
-          m.layer === layerFilter ||
-          (m.memberships ?? []).some((mm) => mm.layer === layerFilter);
-        if (!hasLayer) return false;
-      }
-      return true;
-    });
-  }, [members, nameQuery, bucketFilter, layerFilter]);
-
-  const clearMembersFilters = () => {
-    setNameQuery("");
-    setBucketFilter("");
-    setLayerFilter("");
-  };
 
   return (
     <div className="animate-fade-in">
@@ -328,6 +253,19 @@ export function AdminPage() {
         >
           ČLENOVÉ ({members.length})
         </div>
+        {fullAdmin && (
+          <button
+            type="button"
+            className={cn(
+              "py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[9px] max-[900px]:tracking-[1px] whitespace-nowrap bg-transparent",
+              activeTab === "buckets" &&
+                "text-ctrl-accent border-b-ctrl-accent",
+            )}
+            onClick={() => setActiveTab("buckets")}
+          >
+            BUŇKY
+          </button>
+        )}
         <div
           className={cn(
             "py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[9px] max-[900px]:tracking-[1px] whitespace-nowrap",
@@ -346,216 +284,9 @@ export function AdminPage() {
         >
           REPORTY
         </div>
-        <div
-          className={cn(
-            "py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[9px] max-[900px]:tracking-[1px] whitespace-nowrap",
-            activeTab === "add" && "text-ctrl-accent border-b-ctrl-accent",
-          )}
-          onClick={() => setActiveTab("add")}
-        >
-          PŘIDAT ČLENA
-        </div>
       </div>
 
-      {activeTab === "members" && (
-        <div>
-          <div className="flex flex-wrap gap-2.5 mb-3 items-end max-[900px]:flex-col max-[900px]:items-stretch max-[900px]:gap-2">
-            <input
-              type="search"
-              className={cn(
-                filterInputCls,
-                "flex-1 min-w-[180px] max-[900px]:flex-none",
-              )}
-              placeholder="Hledat podle jména..."
-              value={nameQuery}
-              onChange={(e) => setNameQuery(e.target.value)}
-            />
-            <select
-              className={filterSelectCls}
-              value={bucketFilter}
-              onChange={(e) => setBucketFilter(e.target.value)}
-            >
-              <option value="">Všechny buňky</option>
-              {ALL_BUCKETS.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-            <select
-              className={filterSelectCls}
-              value={layerFilter}
-              onChange={(e) => setLayerFilter(e.target.value)}
-            >
-              <option value="">Všechny vrstvy</option>
-              {LAYER_FILTER_ORDER.map((layer) => (
-                <option key={layer} value={layer}>
-                  {ROLE_LABELS[layer]}
-                </option>
-              ))}
-            </select>
-            {membersFiltersActive && (
-              <button
-                type="button"
-                className="font-mono text-[10px] tracking-[1px] uppercase text-ctrl-text2 py-[9px] px-3 border border-ctrl-border bg-transparent cursor-pointer transition-colors duration-200 hover:text-ctrl-text hover:border-ctrl-border2 shrink-0 max-[900px]:w-full"
-                onClick={clearMembersFilters}
-              >
-                Zrušit filtry
-              </button>
-            )}
-          </div>
-          <div className="font-mono text-[10px] tracking-[1px] uppercase text-ctrl-text3 mb-3">
-            {membersFiltersActive
-              ? `${filteredMembers.length} z ${members.length} členů`
-              : `${members.length} členů`}
-          </div>
-          {canResetPasswords && readinessError && (
-            <p className="font-mono text-[11px] text-ctrl-danger mb-3">
-              {readinessError}
-            </p>
-          )}
-          {filteredMembers.length === 0 && (
-            <p className="text-[13px] text-ctrl-text2 py-6 text-center">
-              {membersFiltersActive
-                ? "Žádný člen neodpovídá filtrům."
-                : "Zatím žádní členové."}
-            </p>
-          )}
-          {filteredMembers.map((m) => {
-            const ready = readyIds?.has(String(m.id));
-            const confirming = confirmId === m.id;
-            return (
-              <div
-                key={m.id}
-                className="bg-ctrl-panel border border-ctrl-border mb-2 transition-all duration-200 hover:border-ctrl-border2"
-              >
-                <div
-                  role="button"
-                  tabIndex={0}
-                  className="py-3 px-4 flex items-center gap-3 cursor-pointer max-[900px]:flex-col max-[900px]:items-stretch max-[900px]:gap-2.5 max-[900px]:py-3.5 max-[900px]:px-3.5"
-                  onClick={() => setSelectedMember(m)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedMember(m);
-                    }
-                  }}
-                >
-                  <div className="flex items-center gap-3 min-w-0 flex-1 max-[900px]:w-full">
-                    <div
-                      className={cn(
-                        "w-[34px] h-[34px] flex items-center justify-center text-xs font-bold font-mono shrink-0",
-                        bucketMemberAvCls(m.bucket),
-                      )}
-                    >
-                      {getInitials(m.name)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-[13px] font-bold leading-snug max-[900px]:text-sm">
-                        {m.name}
-                      </div>
-                      <div className="font-mono text-[10px] text-ctrl-text2 mt-0.5 leading-relaxed max-[900px]:text-[11px] max-[900px]:mt-1">
-                        {m.role} ·{" "}
-                        {(m.memberships ?? []).length > 0
-                          ? (m.memberships ?? [])
-                              .map((mm) => mm.bucket)
-                              .join(" + ")
-                          : m.bucket}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0 max-[900px]:w-full max-[900px]:justify-between max-[900px]:pt-2.5 max-[900px]:border-t max-[900px]:border-ctrl-border">
-                    <span
-                      className={cn(
-                        "font-mono text-[9px] py-0.5 px-[7px] tracking-wide uppercase max-[900px]:text-[10px] max-[900px]:px-2",
-                        roleBadgeCls(m.layer),
-                      )}
-                    >
-                      {ROLE_LABELS[m.layer] || m.layer}
-                    </span>
-                    <div
-                      className={cn(
-                        "font-mono text-[10px] min-w-[120px] text-right max-[900px]:min-w-0 max-[900px]:text-[11px]",
-                        lastSeenCls(getLastSeenKind(m.last_seen)),
-                      )}
-                    >
-                      {formatTime(m.last_seen)}
-                    </div>
-                  </div>
-                </div>
-                {canResetPasswords && !readinessError && (
-                  <div className="px-4 pb-3 max-[900px]:px-3.5">
-                    <div className="pt-2.5 border-t border-ctrl-border">
-                      {readyIds === null ? (
-                        <span className="font-mono text-[10px] text-ctrl-text3">
-                          Kontroluji e-mail...
-                        </span>
-                      ) : ready ? (
-                        <button
-                          type="button"
-                          className="border-0 py-2 px-3 text-[10px] font-bold tracking-[1px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed max-[900px]:w-full"
-                          onClick={() => {
-                            setResetNotice(null);
-                            setConfirmId(confirming ? null : m.id);
-                          }}
-                          disabled={sendingId === m.id}
-                        >
-                          Poslat změnu hesla
-                        </button>
-                      ) : (
-                        <span className="font-mono text-[10px] text-ctrl-text3 uppercase tracking-wide">
-                          Bez ověřeného e-mailu
-                        </span>
-                      )}
-                      {confirming && (
-                        <div className="mt-3">
-                          <p className="text-[13px] text-ctrl-text2 leading-relaxed mb-3">
-                            {m.name} dostane e-mail s odkazem, kde si nastaví
-                            nové heslo. Heslo v mailu nebude.
-                          </p>
-                          <div className="flex gap-2 max-[900px]:flex-col">
-                            <button
-                              type="button"
-                              className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50"
-                              onClick={() => sendReset(m)}
-                              disabled={sendingId === m.id}
-                            >
-                              {sendingId === m.id
-                                ? "Odesílám..."
-                                : "Odeslat e-mail"}
-                            </button>
-                            <button
-                              type="button"
-                              className="border border-ctrl-border py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans bg-transparent text-ctrl-text2 hover:text-ctrl-text"
-                              onClick={() => setConfirmId(null)}
-                              disabled={sendingId === m.id}
-                            >
-                              Zrušit
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                      {resetNotice?.id === m.id && (
-                        <p
-                          className={cn(
-                            "font-mono text-[11px] mt-2.5",
-                            resetNotice.ok
-                              ? "text-ctrl-success"
-                              : "text-ctrl-danger",
-                          )}
-                        >
-                          {resetNotice.ok ? "✓ " : "// "}
-                          {resetNotice.text}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {activeTab === "members" && <AdminMembersPanel />}
 
       {activeTab === "stats" && (
         <div>
@@ -973,8 +704,8 @@ export function AdminPage() {
                     {r.message}
                   </p>
                   <div className="font-mono text-[10px] text-ctrl-text3 tracking-wide max-[900px]:text-[9px]">
-                  {author ? author.name : "Neznámý člen"}
-                  {author?.bucket && ` · ${author.bucket}`}
+                    {author ? author.name : "Neznámý člen"}
+                    {author?.bucket && ` · ${author.bucket}`}
                   </div>
                 </div>
               );
@@ -982,7 +713,7 @@ export function AdminPage() {
         </div>
       )}
 
-      {activeTab === "add" && <AddMemberForm />}
+      {fullAdmin && activeTab === "buckets" && <AdminBucketsPanel />}
 
       {selectedMember && (
         <MemberModal

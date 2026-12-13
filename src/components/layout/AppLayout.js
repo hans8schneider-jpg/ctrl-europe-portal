@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "../../supabase";
 import { cn, getInitials } from "../../lib/utils";
@@ -86,6 +86,7 @@ export function AppLayout() {
     admin,
     adminPanelAccess,
     touchLastSeen,
+    bucketCatalogVersion,
   } = useAppData();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
@@ -140,12 +141,18 @@ export function AppLayout() {
     };
   }, [profileMenuOpen]);
 
-  const browsableBuckets = getBrowsableBuckets(profile);
+  const browsableBuckets = useMemo(
+    () => getBrowsableBuckets(profile),
+    [profile, bucketCatalogVersion],
+  );
   const {
     team: teamBuckets,
     organs: specialBuckets,
     others: otherBuckets,
-  } = getSidebarBucketSections(profile);
+  } = useMemo(
+    () => getSidebarBucketSections(profile),
+    [profile, bucketCatalogVersion],
+  );
 
   const bucketMatch = location.pathname.match(/^\/bunka\/([^/]+)/);
   const activeBucketSlug = bucketMatch?.[1] ?? null;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { supabase } from '../supabase'
 import { formatTime } from '../lib/format'
@@ -40,7 +40,8 @@ function buildMembershipDrafts(member) {
 }
 
 export function MemberModal({ member, tasks, onClose }) {
-  const { profile, members, patchMember } = useAppData()
+  const { profile, members, patchMember, bucketCatalogVersion } = useAppData()
+  const bucketNames = useMemo(() => [...ALL_BUCKETS], [bucketCatalogVersion])
   const liveMember = member
     ? members.find(m => String(m.id) === String(member.id)) || member
     : null
@@ -477,7 +478,7 @@ export function MemberModal({ member, tasks, onClose }) {
                       autoFocus
                     >
                       <option value="">— buňka —</option>
-                      {ALL_BUCKETS
+                      {bucketNames
                         .filter(b => !membershipDrafts.some(d => d.bucket === b))
                         .map(b => (
                           <option key={b} value={b}>{b}</option>

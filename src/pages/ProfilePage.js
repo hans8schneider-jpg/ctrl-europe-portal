@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../supabase";
@@ -94,7 +94,8 @@ function BucketRow({ bucket, layer, isPrimary, isOrgan }) {
 
 export function ProfilePage() {
   const navigate = useNavigate();
-  const { profile, setProfile, patchMember, admin, adminPanelAccess } = useAppData();
+  const { profile, setProfile, patchMember, admin, adminPanelAccess, bucketCatalogVersion } = useAppData();
+  const organBuckets = useMemo(() => new Set(SPECIAL_BUCKETS), [bucketCatalogVersion]);
   const [status, setStatus] = useState(profile.status || "active");
   const [loggingOut, setLoggingOut] = useState(false);
   const [showProfileId, setShowProfileId] = useState(false);
@@ -258,14 +259,14 @@ export function ProfilePage() {
                   bucket={m.bucket}
                   layer={m.layer}
                   isPrimary={m.is_primary}
-                  isOrgan={SPECIAL_BUCKETS.includes(m.bucket)}
+                  isOrgan={organBuckets.has(m.bucket)}
                 />
               ))
             ) : (
               <BucketRow
                 bucket={profile.bucket}
                 isPrimary
-                isOrgan={SPECIAL_BUCKETS.includes(profile.bucket)}
+                isOrgan={organBuckets.has(profile.bucket)}
               />
             )}
 

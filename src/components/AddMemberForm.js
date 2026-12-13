@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ALL_BUCKETS, SPECIAL_BUCKETS } from "../constants/buckets";
 import { ROLE_LABELS } from "../constants/roles";
 import { isValidUsername, normalizeUsername } from "../lib/authLogin";
 import { createMember } from "../lib/createMember";
-import { Sec } from "./ui/Sec";
+import { useAppData } from "../context/AppDataContext";
 
 const PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
@@ -56,6 +56,8 @@ function layerOptionsForBucket(bucket) {
 }
 
 export function AddMemberForm() {
+  const { bucketCatalogVersion } = useAppData();
+  const bucketNames = useMemo(() => [...ALL_BUCKETS], [bucketCatalogVersion]);
   const [form, setForm] = useState(INITIAL_FORM);
   const [memberships, setMemberships] = useState([newMembershipRow()]);
   const [passwordVisible, setPasswordVisible] = useState(false);
@@ -192,12 +194,10 @@ export function AddMemberForm() {
   };
 
   return (
-    <div className="animate-fade-in">
       <form
         onSubmit={handleSubmit}
-        className="bg-ctrl-panel border border-ctrl-border p-5 max-[900px]:p-3.5"
+        className="px-5 pb-5 max-[900px]:px-4 max-[900px]:pb-4"
       >
-        <Sec>NOVÝ ČLEN</Sec>
         <p className="font-mono text-[10px] text-ctrl-text3 mb-4 leading-relaxed">
           Účet, profil i členství se založí z tohohle formuláře. Člověk se přihlásí
           jménem a heslem níže a po prvním přihlášení si heslo změní. Vlastní e-mail
@@ -326,7 +326,7 @@ export function AddMemberForm() {
                       }
                     >
                       <option value="">— vyber buňku —</option>
-                      {ALL_BUCKETS.filter(
+                      {bucketNames.filter(
                         (b) => b === row.bucket || !usedBuckets.includes(b),
                       ).map((b) => (
                         <option key={b} value={b}>
@@ -373,7 +373,7 @@ export function AddMemberForm() {
               ))}
             </div>
 
-            {memberships.length < ALL_BUCKETS.length && (
+            {memberships.length < bucketNames.length && (
               <button
                 type="button"
                 className="mt-3 font-mono text-[9px] tracking-[1.5px] uppercase py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
@@ -436,6 +436,5 @@ export function AddMemberForm() {
           Veřejné profile_id (6 znaků) se přiřadí automaticky. Účet je hned potvrzený a jde se jím přihlásit.
         </p>
       </form>
-    </div>
   );
 }
