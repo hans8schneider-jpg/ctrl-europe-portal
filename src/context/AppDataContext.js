@@ -10,6 +10,7 @@ import {
   notificationVisibleToProfile,
 } from '../lib/notifications'
 import { inAppAllowedForProfile } from '../lib/notificationPreferences'
+import { listDirectChatPartners } from '../lib/directChat'
 
 const AppDataContext = createContext(null)
 const LAST_SEEN_INTERVAL_MS = 5 * 60 * 1000
@@ -54,7 +55,11 @@ export function AppDataProvider({ session, children }) {
   const [members, setMembers] = useState([])
   const [bucketCatalogVersion, setBucketCatalogVersion] = useState(0)
   const [notifications, setNotifications] = useState([])
+  const [chatInbox, setChatInbox] = useState([])
+  const [chatInboxLoaded, setChatInboxLoaded] = useState(false)
+  const [chatInboxError, setChatInboxError] = useState(null)
   const [loading, setLoading] = useState(true)
+  const openDirectConversationRef = useRef(null)
 
   const touchLastSeen = useCallback(async () => {
     if (!session?.user?.id) return
@@ -384,6 +389,70 @@ export function AppDataProvider({ session, children }) {
     [notifications]
   )
 
+  const setOpenDirectConversation = useCallback((conversationId) => {
+    openDirectConversationRef.current = conversationId || null
+  }, [])
+
+  const refreshChatInbox = useCallback(async () => {
+    if (!session?.user?.id) return
+    try {
+      const rows = await listDirectChatPartners(supabase, session.user.id)
+      const openId = openDirectConversationRef.current
+      setChatInbox(openId
+        ? rows.map(row => (
+          String(row.conversationId) === String(openId) ? { ...row, unreadCount: 0 } : row
+        ))
+        : rows)
+      setChatInboxError(null)
+    } catch {
+      setChatInboxError('Konverzace se nepodařilo načíst.')
+    } finally {
+      setChatInboxLoaded(true)
+    }
+  }, [session?.user?.id])
+
+  const noteChatPartner = useCallback((otherId, lastAt, conversationId) => {
+    setChatInbox(prev => {
+      const key = String(otherId).toLowerCase()
+      const existing = prev.find(partner => String(partner.otherId).toLowerCase() === key)
+      const rest = prev.filter(partner => String(partner.otherId).toLowerCase() !== key)
+      return [{
+        otherId: existing?.otherId || otherId,
+        lastAt,
+        unreadCount: 0,
+        conversationId: conversationId || existing?.conversationId || null,
+      }, ...rest]
+    })
+  }, [])
+
+  const clearChatUnread = useCallback((otherId) => {
+    const key = String(otherId).toLowerCase()
+    setChatInbox(prev => {
+      const current = prev.find(partner => String(partner.otherId).toLowerCase() === key)
+      if (!current?.unreadCount) return prev
+      return prev.map(partner => (
+        String(partner.otherId).toLowerCase() === key ? { ...partner, unreadCount: 0 } : partner
+      ))
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!session?.user?.id) return undefined
+    refreshChatInbox()
+    const channel = supabase
+      .channel(`direct-inbox-global-${session.user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'direct_messages' }, () => {
+        refreshChatInbox()
+      })
+      .subscribe()
+    return () => { supabase.removeChannel(channel) }
+  }, [session?.user?.id, refreshChatInbox])
+
+  const chatUnreadTotal = useMemo(
+    () => chatInbox.reduce((sum, row) => sum + (Number(row.unreadCount) || 0), 0),
+    [chatInbox],
+  )
+
   const mentionCountByBucket = useMemo(() => {
     const counts = {}
     for (const n of notifications) {
@@ -426,6 +495,13 @@ export function AppDataProvider({ session, children }) {
     adminPanelAccess,
     bucketCatalogVersion,
     mentionCountByBucket,
+    chatInbox,
+    chatInboxLoaded,
+    chatInboxError,
+    chatUnreadTotal,
+    noteChatPartner,
+    clearChatUnread,
+    setOpenDirectConversation,
   }
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>

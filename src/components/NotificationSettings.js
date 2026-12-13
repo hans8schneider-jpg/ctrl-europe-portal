@@ -55,7 +55,7 @@ function NotificationInfoDialog({ onClose }) {
             {' '}je upozornění na telefonu nebo počítači, i když portál zavřeš. Nejdřív ho povol na tomto zařízení.
           </p>
           <p>
-            U každé položky si zapneš zvlášť, co chceš. Zprávy v chatu jdou jen jako push.
+            U každé položky si zapneš zvlášť, co chceš. Zprávy v chatu buňky jdou jen jako push. Soukromá zpráva od člověka se ukáže ve zvonku.
           </p>
         </div>
       </div>

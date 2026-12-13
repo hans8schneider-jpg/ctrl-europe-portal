@@ -7,7 +7,7 @@ import { IconCells, IconChat, IconDashboard, IconProfile, IconTasks } from './ic
 export function MobileBottomNav({ activeBucketSlug }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { profile, tasks } = useAppData()
+  const { profile, tasks, chatUnreadTotal } = useAppData()
   const myTasksCount = getMyAssignedOpenTasks(tasks, profile).length
 
   const path = location.pathname
@@ -16,7 +16,7 @@ export function MobileBottomNav({ activeBucketSlug }) {
   const navItems = [
     { path: '/', label: 'Nástěnka', Icon: IconDashboard, end: true },
     { path: '/moje-ukoly', label: 'Úkoly', Icon: IconTasks, badge: myTasksCount },
-    { path: '/chat', label: 'Chat', Icon: IconChat },
+    { path: '/chat', label: 'Chat', Icon: IconChat, badge: chatUnreadTotal, badgeClass: 'bg-ctrl-danger' },
     { path: '/bunky', label: 'Buňky', Icon: IconCells },
     { path: '/profil', label: 'Profil', Icon: IconProfile },
   ]
@@ -41,7 +41,7 @@ export function MobileBottomNav({ activeBucketSlug }) {
         >
           <n.Icon className="w-5 h-5" />
           {n.badge > 0 && (
-            <span className="absolute top-1 right-1/4 min-w-[14px] h-[14px] px-0.5 flex items-center justify-center rounded-full bg-ctrl-warning text-white text-[8px] font-mono tabular-nums">
+            <span className={cn('absolute top-1 right-1/4 min-w-[14px] h-[14px] px-0.5 flex items-center justify-center rounded-full text-white text-[8px] font-mono tabular-nums', n.badgeClass || 'bg-ctrl-warning')}>
               {n.badge > 9 ? '9+' : n.badge}
             </span>
           )}

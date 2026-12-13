@@ -5,18 +5,27 @@ export function orderedPair(leftId, rightId) {
 }
 
 export async function listDirectChatPartners(supabase, meId) {
-  const { data, error } = await supabase
-    .from('direct_conversations')
-    .select('user_a, user_b, direct_messages!inner(created_at)')
-    .or(`user_a.eq.${meId},user_b.eq.${meId}`)
-    .order('created_at', { referencedTable: 'direct_messages', ascending: false })
-    .limit(1, { referencedTable: 'direct_messages' })
+  if (!meId) return []
+  const { data, error } = await supabase.rpc('direct_chat_inbox')
   if (error) throw error
-  const me = String(meId).toLowerCase()
   return (data || []).map(row => ({
-    otherId: String(row.user_a).toLowerCase() === me ? row.user_b : row.user_a,
-    lastAt: row.direct_messages?.[0]?.created_at || null,
+    conversationId: row.conversation_id,
+    otherId: row.other_id,
+    lastAt: row.last_at || null,
+    unreadCount: Number(row.unread_count) || 0,
   }))
+}
+
+export async function markDirectConversationRead(supabase, userId, conversationId) {
+  if (!userId || !conversationId) return
+  const { error } = await supabase
+    .from('direct_conversation_reads')
+    .upsert({
+      user_id: userId,
+      conversation_id: conversationId,
+      last_read_at: new Date().toISOString(),
+    }, { onConflict: 'user_id,conversation_id' })
+  if (error) throw error
 }
 
 export async function findDirectConversation(supabase, meId, otherId) {

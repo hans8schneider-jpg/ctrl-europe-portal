@@ -8,7 +8,7 @@ import { ChatPersonCard } from '../components/ChatPersonCard'
 import { cn, getInitials, isUserOnline } from '../lib/utils'
 import { formatMessageTimestamp } from '../lib/format'
 import { bucketDotCls } from '../constants/buckets'
-import { ensureDirectConversation, findDirectConversation, listDirectChatPartners } from '../lib/directChat'
+import { ensureDirectConversation, findDirectConversation, markDirectConversationRead } from '../lib/directChat'
 import { createGroupConversation, listMyGroupConversations } from '../lib/groupChat'
 
 const GROUP_ORDER = [
@@ -54,6 +54,12 @@ function peopleCount(count) {
   return `${count} lidí`
 }
 
+function unreadLabel(count) {
+  if (count === 1) return '1 nepřečtená zpráva'
+  if (count >= 2 && count <= 4) return `${count} nepřečtené zprávy`
+  return `${count} nepřečtených zpráv`
+}
+
 function groupMemberLine(chat, members, meId) {
   const names = (chat.member_ids || [])
     .filter(id => String(id) !== String(meId))
@@ -91,13 +97,15 @@ function sameId(left, right) {
   return String(left).toLowerCase() === String(right).toLowerCase()
 }
 
-function PersonRow({ member, active, picked, creatingGroup, onClick }) {
+function PersonRow({ member, active, picked, creatingGroup, unread = 0, onClick }) {
   const online = isUserOnline(member.last_seen)
+  const showUnread = !creatingGroup && unread > 0
   return (
     <button
       type="button"
       aria-current={active ? 'true' : undefined}
       aria-pressed={creatingGroup ? picked : undefined}
+      aria-label={showUnread ? `${member.name}, ${unreadLabel(unread)}` : undefined}
       className={cn(
         'relative w-full text-left pl-3 pr-7 py-2.5 flex items-center gap-2.5 border-0 cursor-pointer bg-transparent transition-colors duration-150',
         active || (creatingGroup && picked)
@@ -128,7 +136,11 @@ function PersonRow({ member, active, picked, creatingGroup, onClick }) {
           {member.role}
         </span>
       </span>
-      {active && !creatingGroup && (
+      {showUnread ? (
+        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-ctrl-danger text-white text-[9px] font-mono tabular-nums">
+          {unread > 99 ? '99+' : unread}
+        </span>
+      ) : active && !creatingGroup && (
         <span
           className="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-ctrl-accent shadow-[0_0_8px_2px_rgba(42,107,255,0.9)]"
           aria-hidden
@@ -165,7 +177,18 @@ function GroupMemberLinks({ chat, members, meId, onOpen }) {
 export function PeoplePage() {
   const { userId, groupId } = useParams()
   const navigate = useNavigate()
-  const { profile, members } = useAppData()
+  const {
+    profile,
+    members,
+    notifications,
+    markNotificationsAsRead,
+    chatInbox: partners,
+    chatInboxLoaded: partnersLoaded,
+    chatInboxError: partnerError,
+    noteChatPartner,
+    clearChatUnread,
+    setOpenDirectConversation,
+  } = useAppData()
   const [query, setQuery] = useState('')
   const [conversationId, setConversationId] = useState(null)
   const [messages, setMessages] = useState([])
@@ -182,10 +205,9 @@ export function PeoplePage() {
   const [groupError, setGroupError] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [profilePerson, setProfilePerson] = useState(null)
-  const [partners, setPartners] = useState([])
-  const [partnersLoaded, setPartnersLoaded] = useState(false)
-  const [partnerError, setPartnerError] = useState(null)
   const bottomRef = useRef(null)
+  const partnersRef = useRef(partners)
+  partnersRef.current = partners
 
   const others = useMemo(
     () => members.filter(m => String(m.id) !== String(profile.id)),
@@ -204,6 +226,12 @@ export function PeoplePage() {
   const lastAtById = useMemo(() => {
     const map = new Map()
     for (const partner of partners) map.set(String(partner.otherId).toLowerCase(), partner.lastAt || '')
+    return map
+  }, [partners])
+
+  const unreadById = useMemo(() => {
+    const map = new Map()
+    for (const partner of partners) map.set(String(partner.otherId).toLowerCase(), partner.unreadCount || 0)
     return map
   }, [partners])
 
@@ -332,40 +360,39 @@ export function PeoplePage() {
   }, [profile.id])
 
   useEffect(() => {
-    let cancelled = false
-    listDirectChatPartners(supabase, profile.id)
-      .then(rows => {
-        if (cancelled) return
-        setPartners(rows)
-        setPartnerError(null)
-      })
-      .catch(() => {
-        if (!cancelled) setPartnerError('Konverzace se nepodařilo načíst.')
-      })
-      .finally(() => {
-        if (!cancelled) setPartnersLoaded(true)
-      })
-    return () => { cancelled = true }
-  }, [profile.id])
+    if (groupId || !conversationId) {
+      setOpenDirectConversation(null)
+      return undefined
+    }
+    setOpenDirectConversation(conversationId)
+    return () => setOpenDirectConversation(null)
+  }, [groupId, conversationId, setOpenDirectConversation])
 
   useEffect(() => {
-    const channel = supabase
-      .channel(`direct-inbox-${profile.id}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'direct_messages' },
-        () => {
-          listDirectChatPartners(supabase, profile.id)
-            .then(rows => {
-              setPartners(rows)
-              setPartnerError(null)
-            })
-            .catch(() => {})
-        },
-      )
-      .subscribe()
-    return () => { supabase.removeChannel(channel) }
-  }, [profile.id])
+    if (groupId || !conversationId || !selected?.id) return undefined
+    const partner = partnersRef.current.find(item => sameId(item.otherId, selected.id))
+    if (partner?.conversationId && !sameId(partner.conversationId, conversationId)) return undefined
+    const otherId = selected.id
+    let cancelled = false
+    markDirectConversationRead(supabase, profile.id, conversationId)
+      .then(() => {
+        if (!cancelled) clearChatUnread(otherId)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [groupId, conversationId, selected?.id, messages.length, profile.id, clearChatUnread])
+
+  useEffect(() => {
+    if (groupId || !selected?.id) return
+    const ids = notifications
+      .filter(item => (
+        item.type === 'direct'
+        && !item.read
+        && (sameId(item.created_by, selected.id) || sameId(item.ref_id, selected.id))
+      ))
+      .map(item => item.id)
+    if (ids.length) markNotificationsAsRead(ids)
+  }, [groupId, selected?.id, notifications, markNotificationsAsRead])
 
   useEffect(() => {
     if (groupId) {
@@ -493,10 +520,10 @@ export function PeoplePage() {
         }]).select('*').single()
         if (insertError) throw insertError
         setMessages(prev => (prev.some(m => m.id === saved.id) ? prev : [...prev, saved]))
-        setPartners(prev => {
-          const rest = prev.filter(partner => !sameId(partner.otherId, selected.id))
-          return [{ otherId: selected.id, lastAt: saved.created_at }, ...rest]
-        })
+        noteChatPartner(selected.id, saved.created_at, id)
+        markDirectConversationRead(supabase, profile.id, id)
+          .then(() => clearChatUnread(selected.id))
+          .catch(() => {})
       }
       setInput('')
     } catch (e) {
@@ -641,6 +668,7 @@ export function PeoplePage() {
                 <PersonRow
                   key={member.id}
                   member={member}
+                  unread={unreadById.get(String(member.id).toLowerCase()) || 0}
                   active={!groupId && sameId(member.id, userId)}
                   onClick={() => {
                     setQuery('')
@@ -660,6 +688,7 @@ export function PeoplePage() {
                 <PersonRow
                   key={member.id}
                   member={member}
+                  unread={unreadById.get(String(member.id).toLowerCase()) || 0}
                   active={!groupId && sameId(member.id, userId)}
                   onClick={() => {
                     setQuery('')
