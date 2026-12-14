@@ -115,6 +115,8 @@ function formatDateCs(value) {
 
 export function resolveFieldValue(field, fieldValues, typedFullName) {
   const values = fieldValues || {};
+  const raw = values[field.key] ?? values[field.id];
+  if (typeof raw === "boolean") return raw ? "Ano" : "";
   switch (field.type) {
     case "full_name":
       return String(typedFullName || values.full_name || values[field.key] || "").trim();
@@ -166,41 +168,36 @@ async function loadPdfFontBytes() {
   return fontBytesPromise;
 }
 
-async function appendSignaturePage(pdfDoc, {
-  typedFullName,
+async function appendCertPage(pdfDoc, {
+  title,
+  subtitle,
+  lines,
   signatureImage,
   font,
-  signedAt,
 }) {
   const page = pdfDoc.addPage([595.28, 841.89]);
   const { width, height } = page.getSize();
-  page.drawText("Potvrzení elektronického podpisu", {
+  page.drawText(title || "Potvrzení elektronického podpisu", {
     x: 48,
     y: height - 72,
     size: 16,
     font,
     color: rgb(0.05, 0.05, 0.08),
   });
-  page.drawText(
-    "Jeden elektronický podpis nahrazuje parafy na jednotlivých stránkách dokumentu.",
-    {
+  if (subtitle) {
+    page.drawText(subtitle, {
       x: 48,
       y: height - 96,
       size: 10,
       font,
       color: rgb(0.25, 0.25, 0.3),
       maxWidth: width - 96,
-    },
-  );
+    });
+  }
 
-  const lines = [
-    `Jméno: ${typedFullName || "—"}`,
-    `Datum a čas: ${formatDateTimeCs(signedAt)}`,
-    "Prohlášení: Přečetl/a jsem dokument a souhlasím s jeho obsahem.",
-  ];
-  let y = height - 140;
-  for (const line of lines) {
-    page.drawText(line, {
+  let y = height - (subtitle ? 140 : 120);
+  for (const line of lines || []) {
+    page.drawText(String(line), {
       x: 48,
       y,
       size: 11,
@@ -231,6 +228,62 @@ async function appendSignaturePage(pdfDoc, {
   }
 }
 
+async function appendSignaturePage(pdfDoc, {
+  typedFullName,
+  signatureImage,
+  font,
+  signedAt,
+  roleLabel,
+}) {
+  await appendCertPage(pdfDoc, {
+    title: roleLabel
+      ? `Potvrzení elektronického podpisu — ${roleLabel}`
+      : "Potvrzení elektronického podpisu",
+    subtitle:
+      "Jeden elektronický podpis nahrazuje parafy na jednotlivých stránkách dokumentu.",
+    lines: [
+      `Jméno: ${typedFullName || "—"}`,
+      `Datum a čas: ${formatDateTimeCs(signedAt)}`,
+      "Prohlášení: Přečetl/a jsem dokument a souhlasím s jeho obsahem.",
+    ],
+    signatureImage,
+    font,
+  });
+}
+
+/** Append guardian / cosigner certification page onto an existing PDF. */
+export async function appendApprovalPageToPdf(pdfBytes, {
+  title,
+  subtitle,
+  name,
+  signedAt = new Date(),
+  signatureDataUrl = null,
+  extraLines = [],
+}) {
+  const pdfDoc = await PDFDocument.load(pdfBytes);
+  const fontBytes = await loadPdfFontBytes();
+  const font = await pdfDoc.embedFont(fontBytes, { subset: true });
+  let signatureImage = null;
+  if (signatureDataUrl) {
+    const signatureBytes = dataUrlToBytes(signatureDataUrl);
+    signatureImage = await pdfDoc.embedPng(signatureBytes);
+  }
+  await appendCertPage(pdfDoc, {
+    title: title || "Schválení zákonného zástupce",
+    subtitle:
+      subtitle ||
+      "Schválení / spolupodpis elektronického dokumentu.",
+    lines: [
+      `Jméno: ${name || "—"}`,
+      `Datum a čas: ${formatDateTimeCs(signedAt)}`,
+      ...extraLines,
+    ],
+    signatureImage,
+    font,
+  });
+  return pdfDoc.save();
+}
+
 /**
  * Stamp mapped fields + signature onto a template PDF and append signature page.
  */
@@ -242,6 +295,7 @@ export async function fillAndSignPdf({
   signatureDataUrl,
   signedAt = new Date(),
   appendCertPage = true,
+  signerRoleLabel = null,
 }) {
   const pdfDoc = await PDFDocument.load(templateBytes);
   const fontBytes = await loadPdfFontBytes();
@@ -305,16 +359,37 @@ export async function fillAndSignPdf({
     });
   }
 
-  if (appendCertPage) {
+  if (appendCertPage && signatureImage) {
     await appendSignaturePage(pdfDoc, {
       typedFullName,
       signatureImage,
       font,
       signedAt,
+      roleLabel: signerRoleLabel,
     });
   }
 
   return pdfDoc.save();
+}
+
+/** Resolve members who should see / sign a template (for admin pending overview). */
+export function audienceMembersForTemplate(template, members) {
+  const list = Array.isArray(members) ? members : [];
+  const audience = template?.audience_type || "all";
+  if (audience === "all" || audience === "new_members") return list;
+  if (audience === "bucket") {
+    const buckets = template.audience_buckets || [];
+    return list.filter((m) => {
+      const mine = (m.memberships || []).map((x) => x.bucket);
+      if (m.bucket) mine.push(m.bucket);
+      return buckets.some((b) => mine.includes(b));
+    });
+  }
+  if (audience === "members") {
+    const ids = new Set((template.audience_member_ids || []).map(String));
+    return list.filter((m) => ids.has(String(m.id)));
+  }
+  return list;
 }
 
 export async function uploadTemplatePdf(templateId, file) {

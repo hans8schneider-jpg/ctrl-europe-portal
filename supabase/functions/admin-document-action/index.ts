@@ -119,45 +119,89 @@ Deno.serve(async (req: Request) => {
     return json(200, { ok: true, template: updated }, origin);
   }
 
-  if (action === "remind") {
-    const eventId = String(body.eventId || "");
-    const { data: event } = await admin
-      .from("document_signatures")
-      .select("*, document_templates(title)")
-      .eq("id", eventId)
-      .maybeSingle();
-    if (!event) return json(404, { ok: false, message: "Záznam nenalezen." }, origin);
+  if (action === "remind" || action === "remind_member") {
+    let to: string | null = null;
+    let title = "dokument";
+    let link = `${portalUrl()}/profil`;
+    let notifyUserId: string | null = null;
 
-    let to: string | null = event.guardian_email || event.external_email || null;
-    if (!to && event.profile_id) {
+    if (action === "remind_member") {
+      const templateId = String(body.templateId || "");
+      const profileId = String(body.profileId || "");
+      const { data: tpl } = await admin
+        .from("document_templates")
+        .select("title")
+        .eq("id", templateId)
+        .maybeSingle();
+      if (!tpl) return json(404, { ok: false, message: "Šablona nenalezena." }, origin);
+      title = tpl.title;
+      notifyUserId = profileId || null;
       const { data: account } = await admin
         .from("account_emails")
         .select("email, email_verified_at")
-        .eq("user_id", event.profile_id)
+        .eq("user_id", profileId)
         .maybeSingle();
       if (account?.email_verified_at && account.email) to = account.email;
+    } else {
+      const eventId = String(body.eventId || "");
+      const { data: event } = await admin
+        .from("document_signatures")
+        .select("*, document_templates(title)")
+        .eq("id", eventId)
+        .maybeSingle();
+      if (!event) return json(404, { ok: false, message: "Záznam nenalezen." }, origin);
+
+      to = event.guardian_email || event.cosigner_email || event.external_email || null;
+      notifyUserId = event.profile_id || event.cosigner_profile_id || null;
+      if (!to && event.profile_id) {
+        const { data: account } = await admin
+          .from("account_emails")
+          .select("email, email_verified_at")
+          .eq("user_id", event.profile_id)
+          .maybeSingle();
+        if (account?.email_verified_at && account.email) to = account.email;
+      }
+      title = event.document_templates?.title || "dokument";
+      if (event.access_token) link = `${portalUrl()}/dokument/${event.access_token}`;
     }
-    if (!to) return json(400, { ok: false, message: "Není e-mail pro připomínku." }, origin);
 
-    const title = event.document_templates?.title || "dokument";
-    let link = `${portalUrl()}/profil`;
-    if (event.access_token) link = `${portalUrl()}/dokument/${event.access_token}`;
+    if (!to && !notifyUserId) {
+      return json(400, { ok: false, message: "Není e-mail ani uživatel pro připomínku." }, origin);
+    }
 
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [to],
-        subject: `Připomínka: ${title}`,
-        html: `<p>Připomínáme dokument <strong>${escapeHtml(title)}</strong>.</p><p><a href="${link}">Otevřít</a></p>`,
-        text: `Připomínka dokumentu ${title}: ${link}`,
-      }),
-    });
-    if (!response.ok) return json(502, { ok: false, message: "E-mail se nepodařilo odeslat." }, origin);
+    if (to) {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from,
+          to: [to],
+          subject: `Připomínka: ${title}`,
+          html: `<p>Připomínáme dokument <strong>${escapeHtml(title)}</strong>.</p><p><a href="${link}">Otevřít</a></p>`,
+          text: `Připomínka dokumentu ${title}: ${link}`,
+        }),
+      });
+      if (!response.ok) return json(502, { ok: false, message: "E-mail se nepodařilo odeslat." }, origin);
+    }
+
+    if (notifyUserId) {
+      await admin.from("notifications").insert([
+        {
+          type: "document",
+          title: `Připomínka: ${title}`,
+          body: "Prosím dokonči podpis dokumentu v profilu.",
+          bucket_target: null,
+          ref_id: null,
+          created_by: userData.user.id,
+          user_target: notifyUserId,
+          push_only: false,
+        },
+      ]);
+    }
+
     return json(200, { ok: true }, origin);
   }
 

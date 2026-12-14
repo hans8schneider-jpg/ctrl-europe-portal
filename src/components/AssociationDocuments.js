@@ -38,7 +38,9 @@ function statusBadge(event, kind) {
     return { label: "K PODPISU", cls: "border-ctrl-border text-ctrl-text2" };
   }
   const label = SIGN_STATUS_LABELS[event.status] || event.status;
-  if (event.status === "awaiting_guardian") return { label: label.toUpperCase(), cls: "border-ctrl-warning/40 text-ctrl-warning" };
+  if (event.status === "awaiting_guardian" || event.status === "awaiting_cosigner") {
+    return { label: label.toUpperCase(), cls: "border-ctrl-warning/40 text-ctrl-warning" };
+  }
   if (event.status === "revoked") return { label: label.toUpperCase(), cls: "border-ctrl-danger/40 text-ctrl-danger" };
   if (isCompleteStatus(event.status)) return { label: label.toUpperCase(), cls: "border-ctrl-success/40 text-ctrl-success bg-ctrl-success/10" };
   return { label: label.toUpperCase(), cls: "border-ctrl-border text-ctrl-text2" };

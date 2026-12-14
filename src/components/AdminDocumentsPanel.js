@@ -6,7 +6,9 @@ import { DocumentFieldMapper } from "./DocumentFieldMapper";
 import { DOC_KIND_LABELS, FORM_SCHEMAS, SIGN_STATUS_LABELS } from "../lib/documentForms";
 import {
   DOC_CATEGORIES,
+  audienceMembersForTemplate,
   categoryLabel,
+  isCompleteStatus,
   resolveTemplateUrl,
   uploadTemplatePdf,
 } from "../lib/documentSigning";
@@ -233,6 +235,79 @@ export function AdminDocumentsPanel({ profile }) {
 
   if (detail) {
     const rows = eventsByTemplate[detail.id] || [];
+    const version = Number(detail.version || 1);
+    const audience = audienceMembersForTemplate(detail, members);
+    const latestByProfile = {};
+    for (const ev of rows) {
+      if (!ev.profile_id) continue;
+      const prev = latestByProfile[ev.profile_id];
+      if (!prev || Number(ev.template_version || 0) > Number(prev.template_version || 0)) {
+        latestByProfile[ev.profile_id] = ev;
+      } else if (
+        Number(ev.template_version || 0) === Number(prev.template_version || 0) &&
+        new Date(ev.signed_at || ev.agreed_at || 0) > new Date(prev.signed_at || prev.agreed_at || 0)
+      ) {
+        latestByProfile[ev.profile_id] = ev;
+      }
+    }
+
+    const overviewRows = [];
+    const seenProfiles = new Set();
+    for (const m of audience) {
+      seenProfiles.add(String(m.id));
+      const ev = latestByProfile[m.id];
+      const current =
+        ev && Number(ev.template_version || 0) >= version ? ev : null;
+      let status = "pending";
+      if (current) {
+        if (isCompleteStatus(current.status) || current.status === "revoked") {
+          status = current.status;
+        } else {
+          status = current.status;
+        }
+      } else if (ev && isCompleteStatus(ev.status) && Number(ev.template_version || 0) < version) {
+        status = "pending";
+      }
+      overviewRows.push({
+        key: `p-${m.id}`,
+        name: m.name || "—",
+        status,
+        event: current,
+        profileId: m.id,
+        when: current?.signed_at || current?.agreed_at || null,
+        sha: current?.pdf_sha256 || null,
+        version: current?.template_version || version,
+      });
+    }
+    // External / orphan events (no profile or not in audience)
+    for (const ev of rows) {
+      if (ev.profile_id && seenProfiles.has(String(ev.profile_id))) continue;
+      overviewRows.push({
+        key: `e-${ev.id}`,
+        name: ev.profiles?.name || ev.typed_full_name || ev.external_name || ev.external_email || "—",
+        status: ev.status,
+        event: ev,
+        profileId: ev.profile_id || null,
+        when: ev.signed_at || ev.agreed_at || null,
+        sha: ev.pdf_sha256 || null,
+        version: ev.template_version,
+      });
+    }
+    overviewRows.sort((a, b) => {
+      const order = {
+        pending: 0,
+        awaiting_guardian: 1,
+        awaiting_cosigner: 2,
+        signed: 3,
+        approved: 4,
+        acknowledged: 5,
+        revoked: 6,
+      };
+      return (order[a.status] ?? 9) - (order[b.status] ?? 9);
+    });
+
+    const mappedCount = Array.isArray(detail.fields) ? detail.fields.length : 0;
+
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -244,6 +319,12 @@ export function AdminDocumentsPanel({ profile }) {
             Zpět
           </button>
         </div>
+
+        {mappedCount === 0 && detail.doc_kind !== "ack" && detail.doc_kind !== "read" && (
+          <p className="font-mono text-[10px] text-ctrl-warning leading-relaxed">
+            Pole PDF ještě nejsou namapovaná — otevři Mapovat a umísti jméno / datum / adresu na správná místa šablony.
+          </p>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 border border-ctrl-border p-3">
           <label className="block text-[12px]">
@@ -333,29 +414,37 @@ export function AdminDocumentsPanel({ profile }) {
         {error && <p className="font-mono text-[10px] text-ctrl-danger">{error}</p>}
 
         <div className="border border-ctrl-border max-h-[420px] overflow-y-auto">
-          {rows.length === 0 ? (
-            <p className="p-3 font-mono text-[10px] text-ctrl-text2">Zatím žádné záznamy.</p>
+          {overviewRows.length === 0 ? (
+            <p className="p-3 font-mono text-[10px] text-ctrl-text2">
+              Zatím žádné záznamy. U audience „konkrétní lidé / buňka“ se tu ukážou i nepodepsaní jako Čeká.
+            </p>
           ) : (
             <ul>
-              {rows.map((ev, i) => (
-                <li key={ev.id} className={cn("flex flex-wrap items-center gap-2 py-2.5 px-3 text-[12px]", i < rows.length - 1 && "border-b border-ctrl-border")}>
+              {overviewRows.map((row, i) => (
+                <li key={row.key} className={cn("flex flex-wrap items-center gap-2 py-2.5 px-3 text-[12px]", i < overviewRows.length - 1 && "border-b border-ctrl-border")}>
                   <div className="flex-1 min-w-0">
-                    <div className="font-semibold truncate">
-                      {ev.profiles?.name || ev.typed_full_name || ev.external_name || ev.external_email || "—"}
-                    </div>
+                    <div className="font-semibold truncate">{row.name}</div>
                     <div className="font-mono text-[9px] text-ctrl-text2">
-                      {SIGN_STATUS_LABELS[ev.status] || ev.status} · v{ev.template_version}
-                      {ev.signed_at ? ` · ${new Date(ev.signed_at).toLocaleString("cs-CZ")}` : ""}
-                      {ev.pdf_sha256 ? ` · ${ev.pdf_sha256.slice(0, 12)}…` : ""}
+                      {SIGN_STATUS_LABELS[row.status] || row.status} · v{row.version}
+                      {row.when ? ` · ${new Date(row.when).toLocaleString("cs-CZ")}` : ""}
+                      {row.sha ? ` · ${row.sha.slice(0, 12)}…` : ""}
                     </div>
                   </div>
-                  {["pending", "awaiting_guardian"].includes(ev.status) && (
+                  {["pending", "awaiting_guardian", "awaiting_cosigner"].includes(row.status) && (
                     <button
                       type="button"
                       className="font-mono text-[9px] uppercase tracking-[1px] py-1 px-2 border border-ctrl-border text-ctrl-text2"
                       onClick={async () => {
                         try {
-                          await adminAction({ action: "remind", eventId: ev.id });
+                          if (row.event?.id) {
+                            await adminAction({ action: "remind", eventId: row.event.id });
+                          } else if (row.profileId) {
+                            await adminAction({
+                              action: "remind_member",
+                              templateId: detail.id,
+                              profileId: row.profileId,
+                            });
+                          }
                         } catch (err) {
                           setError(err.message);
                         }
@@ -379,6 +468,7 @@ export function AdminDocumentsPanel({ profile }) {
         <Sec>DOKUMENTY K PODPISU</Sec>
         <p className="text-xs text-ctrl-text2 leading-relaxed mb-4">
           Šablony, mapování polí, přiřazení a přehled stavů. Finální PDF se neukládá — jen audit + hash.
+          Po nahrání PDF vždy namapuj pole (Mapovat), jinak se údaje do šablony nedoplní.
         </p>
         <form onSubmit={createTemplate} className="border border-ctrl-border bg-ctrl-bg2/20 p-4 space-y-3">
           <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">Nová šablona</div>

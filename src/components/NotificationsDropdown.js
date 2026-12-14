@@ -13,6 +13,8 @@ function notificationPath(notification) {
       return notification.bucket_target ? bucketPath(notification.bucket_target) : '/'
     case 'direct':
       return notification.ref_id ? `/chat/${notification.ref_id}` : '/chat'
+    case 'document':
+      return '/profil'
     case 'news':
     case 'event':
     default:

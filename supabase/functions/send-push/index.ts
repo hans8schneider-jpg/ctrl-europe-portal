@@ -100,6 +100,10 @@ function notificationUrl(notification: NotificationRow, portalUrl: string) {
     return `${base}/reporty`;
   }
 
+  if (type === "document") {
+    return `${base}/profil`;
+  }
+
   if ((type === "task" || type === "mention" || type === "chat") && bucketTarget) {
     return `${base}/bunka/${bucketToSlug(bucketTarget)}`;
   }

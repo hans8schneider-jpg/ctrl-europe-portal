@@ -81,8 +81,12 @@ function base64ToBytes(b64: string) {
   return out;
 }
 
+function newToken() {
+  return crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+}
+
 async function sendResend(resendKey: string, payload: Record<string, unknown>) {
-  const response = await fetch("https://api.resend.com/emails", {
+  return fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${resendKey}`,
@@ -90,7 +94,53 @@ async function sendResend(resendKey: string, payload: Record<string, unknown>) {
     },
     body: JSON.stringify(payload),
   });
-  return response;
+}
+
+async function resolveAccountEmail(
+  admin: ReturnType<typeof createClient>,
+  userId: string,
+) {
+  const { data: account } = await admin
+    .from("account_emails")
+    .select("email, email_verified_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const email =
+    typeof account?.email === "string" ? account.email.trim().toLowerCase() : "";
+  const usable =
+    Boolean(account?.email_verified_at) &&
+    Boolean(email) &&
+    !email.endsWith(`@${LOGIN_DOMAIN}`);
+  return { email, usable };
+}
+
+async function notifyAdmins(
+  admin: ReturnType<typeof createClient>,
+  {
+    title,
+    body,
+    refId,
+    createdBy,
+  }: { title: string; body: string; refId?: string; createdBy?: string },
+) {
+  const { data: admins } = await admin
+    .from("profiles")
+    .select("id")
+    .in("layer", ["admin", "developer"]);
+  const rows = (admins || [])
+    .filter((a) => a.id && a.id !== createdBy)
+    .map((a) => ({
+      type: "document",
+      title,
+      body,
+      bucket_target: null,
+      ref_id: refId || null,
+      created_by: createdBy || null,
+      user_target: a.id,
+      push_only: false,
+    }));
+  if (!rows.length) return;
+  await admin.from("notifications").insert(rows);
 }
 
 Deno.serve(async (req: Request) => {
@@ -140,17 +190,7 @@ Deno.serve(async (req: Request) => {
   const { data: profile } = await admin.from("profiles").select("id, name").eq("id", userId).maybeSingle();
   if (!profile) return json(403, { ok: false, message: "Profil neexistuje." }, origin);
 
-  const { data: account } = await admin
-    .from("account_emails")
-    .select("email, email_verified_at")
-    .eq("user_id", userId)
-    .maybeSingle();
-  const memberEmail =
-    typeof account?.email === "string" ? account.email.trim().toLowerCase() : "";
-  const hasMemberEmail =
-    Boolean(account?.email_verified_at) &&
-    Boolean(memberEmail) &&
-    !memberEmail.endsWith(`@${LOGIN_DOMAIN}`);
+  const { email: memberEmail, usable: hasMemberEmail } = await resolveAccountEmail(admin, userId);
 
   const ip = clientIp(req);
   const userAgent = req.headers.get("user-agent") || null;
@@ -179,7 +219,6 @@ Deno.serve(async (req: Request) => {
       .upsert(row, { onConflict: "template_id,profile_id,template_version" })
       .select("*")
       .maybeSingle();
-    // upsert with partial unique may fail — fall back to insert
     if (saveErr) {
       const { data: inserted, error: insErr } = await admin
         .from("document_signatures")
@@ -224,10 +263,16 @@ Deno.serve(async (req: Request) => {
       text: `Člen ${profile.name || userId} odvolal dokument ${template.title} (verze ${template.version}).`,
     });
 
+    await notifyAdmins(admin, {
+      title: `Odvolání: ${template.title}`,
+      body: `${profile.name || "Člen"} odvolal dokument (v${template.version}).`,
+      refId: String(revoked.id),
+      createdBy: userId,
+    });
+
     return json(200, { ok: true, event: revoked }, origin);
   }
 
-  // sign
   const pdfBase64 = String(body.pdfBase64 || "");
   const typedFullName = String(body.typedFullName || "").trim();
   if (!pdfBase64 || typedFullName.length < 3) {
@@ -238,18 +283,20 @@ Deno.serve(async (req: Request) => {
   if (pdfBytes.byteLength < 100 || pdfBytes.byteLength > 18 * 1024 * 1024) {
     return json(400, { ok: false, message: "Neplatná velikost PDF." }, origin);
   }
-  const pdfSha = await sha256Hex(pdfBytes);
+  const provisionalSha = await sha256Hex(pdfBytes);
   const fileName = `${template.title.replace(/[^\w\-]+/g, "_")}_v${template.version}_${userId.slice(0, 8)}.pdf`;
 
-  const guardianEmail = String(body.guardianEmail || "").trim().toLowerCase();
-  const guardianName = String(body.guardianName || "").trim();
-  const needsGuardian = Boolean(body.needsGuardian) && Boolean(guardianEmail);
-
-  if (needsGuardian) {
+  // Parent signs the event consent (member only invites)
+  if (action === "invite_guardian_sign") {
+    const guardianEmail = String(body.guardianEmail || "").trim().toLowerCase();
+    const guardianName = String(body.guardianName || "").trim();
+    if (!guardianEmail || !guardianEmail.includes("@")) {
+      return json(400, { ok: false, message: "Chybí e-mail zákonného zástupce." }, origin);
+    }
     if (hasMemberEmail && guardianEmail === memberEmail) {
       return json(400, { ok: false, message: "E-mail zákonného zástupce nesmí být stejný jako e-mail člena." }, origin);
     }
-    const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+    const token = newToken();
     const expires = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
     const tempPath = `temp/${crypto.randomUUID()}.pdf`;
     const { error: upErr } = await admin.storage
@@ -263,7 +310,88 @@ Deno.serve(async (req: Request) => {
       profile_id: userId,
       status: "awaiting_guardian",
       typed_full_name: typedFullName,
-      pdf_sha256: pdfSha,
+      pdf_sha256: null,
+      ip_address: ip,
+      user_agent: userAgent,
+      agreed_at: nowIso,
+      signed_at: null,
+      guardian_email: guardianEmail,
+      guardian_name: guardianName || null,
+      access_token: token,
+      token_expires_at: expires,
+      temp_pdf_path: tempPath,
+      field_values: {},
+      signed_pdf_path: null,
+      signature_path: null,
+    };
+    const { data: event, error: insErr } = await admin
+      .from("document_signatures")
+      .insert([row])
+      .select("*")
+      .single();
+    if (insErr) {
+      await admin.storage.from(BUCKET).remove([tempPath]);
+      return json(500, { ok: false, message: insErr.message }, origin);
+    }
+
+    const link = `${portalUrl()}/dokument/${token}`;
+    const mail = await sendResend(resendKey, {
+      from,
+      to: [guardianEmail],
+      subject: `Podpis dokumentu: ${template.title}`,
+      html: `<p>Dobrý den${guardianName ? ` ${escapeHtml(guardianName)}` : ""},</p>
+<p>Prosím o elektronický podpis dokumentu <strong>${escapeHtml(template.title)}</strong> (účastník: ${escapeHtml(typedFullName)}).</p>
+<p><a href="${link}">Otevřít dokument a podepsat</a> (platí 14 dní, bez přihlášení).</p>
+<p>Citlivé údaje jsou jen v PDF a po podpisu se z portálu smažou.</p>`,
+      text: `Podepište dokument ${template.title}: ${link}`,
+    });
+    if (!mail.ok) {
+      console.error("guardian_invite_mail_failed", mail.status);
+      return json(502, { ok: false, message: "E-mail zákonnému zástupci se nepodařilo odeslat." }, origin);
+    }
+    return json(200, { ok: true, event, status: "awaiting_guardian" }, origin);
+  }
+
+  // sign
+  const guardianEmail = String(body.guardianEmail || "").trim().toLowerCase();
+  const guardianName = String(body.guardianName || "").trim();
+  const needsGuardian = Boolean(body.needsGuardian) && Boolean(guardianEmail);
+  const needsCosign = Boolean(body.needsCosign);
+  let cosignerEmail = String(body.cosignerEmail || "").trim().toLowerCase();
+  let cosignerName = String(body.cosignerName || "").trim();
+  const cosignerProfileId = String(body.cosignerProfileId || "").trim() || null;
+
+  if (needsCosign && cosignerProfileId) {
+    const { data: cosignerProfile } = await admin
+      .from("profiles")
+      .select("id, name")
+      .eq("id", cosignerProfileId)
+      .maybeSingle();
+    if (cosignerProfile?.name && !cosignerName) cosignerName = cosignerProfile.name;
+    const resolved = await resolveAccountEmail(admin, cosignerProfileId);
+    if (resolved.usable) cosignerEmail = resolved.email;
+  }
+
+  if (needsGuardian) {
+    if (hasMemberEmail && guardianEmail === memberEmail) {
+      return json(400, { ok: false, message: "E-mail zákonného zástupce nesmí být stejný jako e-mail člena." }, origin);
+    }
+    const token = newToken();
+    const expires = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+    const tempPath = `temp/${crypto.randomUUID()}.pdf`;
+    const { error: upErr } = await admin.storage
+      .from(BUCKET)
+      .upload(tempPath, pdfBytes, { contentType: "application/pdf", upsert: true });
+    if (upErr) return json(500, { ok: false, message: "Dočasné uložení PDF selhalo." }, origin);
+
+    const row = {
+      template_id: templateId,
+      template_version: template.version || 1,
+      profile_id: userId,
+      status: "awaiting_guardian",
+      typed_full_name: typedFullName,
+      // Final SHA only after guardian approval + appended page
+      pdf_sha256: null,
       ip_address: ip,
       user_agent: userAgent,
       agreed_at: nowIso,
@@ -304,6 +432,82 @@ Deno.serve(async (req: Request) => {
     return json(200, { ok: true, event, status: "awaiting_guardian" }, origin);
   }
 
+  if (needsCosign) {
+    if (!cosignerEmail || !cosignerEmail.includes("@")) {
+      return json(400, { ok: false, message: "Chybí e-mail spolupodepisujícího." }, origin);
+    }
+    const token = newToken();
+    const expires = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
+    const tempPath = `temp/${crypto.randomUUID()}.pdf`;
+    const { error: upErr } = await admin.storage
+      .from(BUCKET)
+      .upload(tempPath, pdfBytes, { contentType: "application/pdf", upsert: true });
+    if (upErr) return json(500, { ok: false, message: "Dočasné uložení PDF selhalo." }, origin);
+
+    const row = {
+      template_id: templateId,
+      template_version: template.version || 1,
+      profile_id: userId,
+      status: "awaiting_cosigner",
+      typed_full_name: typedFullName,
+      pdf_sha256: null,
+      ip_address: ip,
+      user_agent: userAgent,
+      agreed_at: nowIso,
+      signed_at: nowIso,
+      cosigner_profile_id: cosignerProfileId,
+      cosigner_email: cosignerEmail,
+      cosigner_name: cosignerName || null,
+      access_token: token,
+      token_expires_at: expires,
+      temp_pdf_path: tempPath,
+      field_values: {},
+      signed_pdf_path: null,
+      signature_path: null,
+    };
+    const { data: event, error: insErr } = await admin
+      .from("document_signatures")
+      .insert([row])
+      .select("*")
+      .single();
+    if (insErr) {
+      await admin.storage.from(BUCKET).remove([tempPath]);
+      return json(500, { ok: false, message: insErr.message }, origin);
+    }
+
+    const link = `${portalUrl()}/dokument/${token}`;
+    const mail = await sendResend(resendKey, {
+      from,
+      to: [cosignerEmail],
+      subject: `Spolupodpis dokumentu: ${template.title}`,
+      html: `<p>Dobrý den${cosignerName ? ` ${escapeHtml(cosignerName)}` : ""},</p>
+<p><strong>${escapeHtml(typedFullName)}</strong> podepsal/a dokument <strong>${escapeHtml(template.title)}</strong> a potřebuje váš spolupodpis.</p>
+<p><a href="${link}">Otevřít a spolupodepsat</a> (platí 14 dní).</p>`,
+      text: `Spolupodepište dokument ${template.title}: ${link}`,
+    });
+    if (!mail.ok) {
+      console.error("cosign_mail_failed", mail.status);
+      return json(502, { ok: false, message: "E-mail spolupodepisujícímu se nepodařilo odeslat." }, origin);
+    }
+
+    if (cosignerProfileId) {
+      await admin.from("notifications").insert([
+        {
+          type: "document",
+          title: `Spolupodpis: ${template.title}`,
+          body: `${typedFullName} čeká na tvůj podpis.`,
+          bucket_target: null,
+          ref_id: String(event.id),
+          created_by: userId,
+          user_target: cosignerProfileId,
+          push_only: false,
+        },
+      ]);
+    }
+
+    return json(200, { ok: true, event, status: "awaiting_cosigner" }, origin);
+  }
+
   // Immediate finalize: email + audit, do not keep PDF
   const recipients = [INFO_EMAIL];
   if (hasMemberEmail) recipients.unshift(memberEmail);
@@ -313,8 +517,8 @@ Deno.serve(async (req: Request) => {
     to: recipients,
     subject: `Podepsaný dokument: ${template.title}`,
     html: `<p>Dokument <strong>${escapeHtml(template.title)}</strong> (verze ${template.version}) byl elektronicky podepsán.</p>
-<p>Podepsal/a: <strong>${escapeHtml(typedFullName)}</strong><br/>SHA-256: <code>${pdfSha}</code></p>`,
-    text: `Dokument ${template.title} v${template.version} podepsal/a ${typedFullName}. SHA-256: ${pdfSha}`,
+<p>Podepsal/a: <strong>${escapeHtml(typedFullName)}</strong><br/>SHA-256: <code>${provisionalSha}</code></p>`,
+    text: `Dokument ${template.title} v${template.version} podepsal/a ${typedFullName}. SHA-256: ${provisionalSha}`,
     attachments: [
       {
         filename: fileName,
@@ -334,7 +538,7 @@ Deno.serve(async (req: Request) => {
     profile_id: userId,
     status: "signed",
     typed_full_name: typedFullName,
-    pdf_sha256: pdfSha,
+    pdf_sha256: provisionalSha,
     ip_address: ip,
     user_agent: userAgent,
     agreed_at: nowIso,
@@ -351,5 +555,5 @@ Deno.serve(async (req: Request) => {
     .single();
   if (insErr) return json(500, { ok: false, message: insErr.message }, origin);
 
-  return json(200, { ok: true, event, status: "signed", pdfSha256: pdfSha }, origin);
+  return json(200, { ok: true, event, status: "signed", pdfSha256: provisionalSha }, origin);
 });

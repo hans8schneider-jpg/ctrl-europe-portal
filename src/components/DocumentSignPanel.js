@@ -4,6 +4,7 @@ import { cn } from "../lib/utils";
 import { Sec } from "./ui/Sec";
 import { SignaturePad } from "./SignaturePad";
 import { PdfPagesPreview } from "./PdfPagesPreview";
+import { useAppData } from "../context/AppDataContext";
 import {
   GUARDIAN_DEFAULT_FIELDS,
   getFormSchema,
@@ -22,10 +23,13 @@ const inputCls =
   "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]";
 
 export function DocumentSignPanel({ template, profile, existingEvent, onClose, onSigned }) {
+  const { members } = useAppData();
   const schema = getFormSchema(template?.form_schema);
   const formFields = useMemo(() => formFieldsFromTemplate(template), [template]);
   const kind = template?.doc_kind || "sign";
   const isAck = kind === "ack" || kind === "read";
+  const guardianSignsOnly = Boolean(schema?.guardianSigns) || kind === "guardian_event";
+  const requiresCosign = Boolean(schema?.requiresCosign);
 
   const [previewUrl, setPreviewUrl] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -36,6 +40,8 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
   const [typedFullName, setTypedFullName] = useState(profile?.name || "");
   const [agreed, setAgreed] = useState(false);
   const [signatureDataUrl, setSignatureDataUrl] = useState(null);
+  const [cosignerProfileId, setCosignerProfileId] = useState("");
+  const [cosignerEmail, setCosignerEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [doneEvent, setDoneEvent] = useState(existingEvent || null);
@@ -43,10 +49,19 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
   const under18 = isUnder18(fieldValues.birth_date);
   const needsGuardian =
     !isAck &&
-    (schema?.needsGuardianUnder18 ? under18 : false) &&
-    !schema?.guardianSigns;
+    !guardianSignsOnly &&
+    (schema?.needsGuardianUnder18 ? under18 : false);
   const guardianFields =
     schema?.guardianFields || (needsGuardian ? GUARDIAN_DEFAULT_FIELDS : []);
+
+  const memberOptions = useMemo(
+    () =>
+      (members || [])
+        .filter((m) => String(m.id) !== String(profile?.id))
+        .slice()
+        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "cs")),
+    [members, profile?.id],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -63,20 +78,42 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
   }, [template]);
 
   const status = doneEvent?.status;
-  const alreadyDone = ["signed", "approved", "acknowledged", "awaiting_guardian"].includes(
-    status,
+  const alreadyDone = [
+    "signed",
+    "approved",
+    "acknowledged",
+    "awaiting_guardian",
+    "awaiting_cosigner",
+  ].includes(status);
+
+  const formOk = formFields.every(
+    (f) => !f.required || String(fieldValues[f.key] || "").trim() || fieldValues[f.key] === true,
   );
+  const guardianOk =
+    !needsGuardian ||
+    guardianFields.every((f) => !f.required || String(fieldValues[f.key] || "").trim());
+  const cosignOk =
+    !requiresCosign ||
+    Boolean(cosignerProfileId) ||
+    String(cosignerEmail || "").trim().includes("@");
 
   const canSubmitAck = agreed && !submitting && !alreadyDone;
+  const canSubmitGuardianInvite =
+    agreed &&
+    !submitting &&
+    !alreadyDone &&
+    formOk &&
+    String(fieldValues.guardian_email || "").trim().includes("@") &&
+    String(fieldValues.guardian_name || "").trim().length >= 3;
   const canSubmitSign =
     agreed &&
     typedFullName.trim().length >= 3 &&
     Boolean(signatureDataUrl) &&
     !submitting &&
     !alreadyDone &&
-    formFields.every((f) => !f.required || String(fieldValues[f.key] || "").trim()) &&
-    (!needsGuardian ||
-      guardianFields.every((f) => !f.required || String(fieldValues[f.key] || "").trim()));
+    formOk &&
+    guardianOk &&
+    cosignOk;
 
   const submitAck = async () => {
     if (!canSubmitAck) return;
@@ -96,6 +133,48 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
     }
   };
 
+  const submitGuardianInvite = async () => {
+    if (!canSubmitGuardianInvite) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const guardianEmail = String(fieldValues.guardian_email || "").trim().toLowerCase();
+      const memberEmail = String(fieldValues.email || profile?.contact_email || "")
+        .trim()
+        .toLowerCase();
+      if (guardianEmail && memberEmail && guardianEmail === memberEmail) {
+        throw new Error("E-mail zákonného zástupce nesmí být stejný jako e-mail člena.");
+      }
+
+      const values = { ...fieldValues };
+      const templateBytes = await fetchTemplateBytes(template.storage_path);
+      // Fill fields only — parent signs; sensitive data goes into temp PDF, not DB.
+      const filledBytes = await fillAndSignPdf({
+        templateBytes,
+        fields: template.fields || [],
+        fieldValues: values,
+        typedFullName: values.child_name || profile?.name || "",
+        signatureDataUrl: null,
+        appendCertPage: false,
+      });
+
+      const data = await finalizeDocumentSignature({
+        action: "invite_guardian_sign",
+        templateId: template.id,
+        typedFullName: String(values.child_name || profile?.name || "").trim() || "Účastník",
+        pdfBase64: bytesToBase64(filledBytes),
+        guardianEmail,
+        guardianName: String(fieldValues.guardian_name || "").trim(),
+      });
+      setDoneEvent(data.event);
+      onSigned?.(data.event);
+    } catch (err) {
+      setError(err?.message || "Odeslání rodiči selhalo.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const submitSign = async () => {
     if (!canSubmitSign) return;
     setSubmitting(true);
@@ -107,6 +186,20 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
         .toLowerCase();
       if (needsGuardian && guardianEmail && memberEmail && guardianEmail === memberEmail) {
         throw new Error("E-mail zákonného zástupce nesmí být stejný jako e-mail člena.");
+      }
+
+      let cosignerEmailResolved = String(cosignerEmail || "").trim().toLowerCase();
+      let cosignerNameResolved = String(fieldValues.authorized_name || "").trim();
+      if (cosignerProfileId) {
+        const m = memberOptions.find((x) => String(x.id) === String(cosignerProfileId));
+        if (m) {
+          cosignerNameResolved = m.name || cosignerNameResolved;
+          cosignerEmailResolved =
+            String(m.contact_email || "").trim().toLowerCase() || cosignerEmailResolved;
+        }
+      }
+      if (requiresCosign && !cosignerEmailResolved) {
+        throw new Error("Vyber spolupodepisujícího nebo vyplň jeho e-mail.");
       }
 
       const values = { ...fieldValues };
@@ -121,6 +214,7 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
         signatureDataUrl,
         signedAt,
         appendCertPage: true,
+        signerRoleLabel: schema?.firstSignerLabel || null,
       });
 
       const data = await finalizeDocumentSignature({
@@ -133,6 +227,10 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
         guardianName: needsGuardian
           ? String(fieldValues.guardian_name || "").trim()
           : undefined,
+        needsCosign: requiresCosign,
+        cosignerProfileId: requiresCosign && cosignerProfileId ? cosignerProfileId : undefined,
+        cosignerEmail: requiresCosign ? cosignerEmailResolved : undefined,
+        cosignerName: requiresCosign ? cosignerNameResolved || undefined : undefined,
       });
       setDoneEvent(data.event);
       onSigned?.(data.event);
@@ -160,6 +258,26 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
     }
   };
 
+  const statusTitle =
+    status === "awaiting_guardian"
+      ? "Čeká na zákonného zástupce"
+      : status === "awaiting_cosigner"
+        ? "Čeká na spolupodpis"
+        : status === "acknowledged"
+          ? "Vzato na vědomí"
+          : status === "approved"
+            ? "Schváleno"
+            : "Podepsáno";
+
+  const statusHint =
+    status === "awaiting_guardian"
+      ? guardianSignsOnly
+        ? "Rodiči odešel e-mail s odkazem k podpisu. Finální PDF dorazí až po jeho podpisu (tobě, rodiči a info@)."
+        : "Rodiči / zákonnému zástupci odešel e-mail s odkazem ke schválení. Finální PDF dorazí až po schválení."
+      : status === "awaiting_cosigner"
+        ? "Spolupodepisujícímu odešel e-mail s odkazem. Finální PDF dorazí až po druhém podpisu."
+        : "Finální PDF bylo odesláno e-mailem (tobě a info@ctrleurope.com). V portálu se neukládá — zůstává jen auditní záznam a otisk SHA-256.";
+
   return createPortal(
     <div
       className="fixed inset-0 z-[90] flex items-stretch justify-center p-3 sm:p-5 bg-[rgba(0,0,0,0.78)] backdrop-blur-sm max-[900px]:bottom-[70px]"
@@ -179,7 +297,11 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
             ×
           </button>
           <Sec className="!mb-2">
-            {isAck ? "DOKUMENT — VZÍT NA VĚDOMÍ" : "DOKUMENT K PODPISU"}
+            {isAck
+              ? "DOKUMENT — VZÍT NA VĚDOMÍ"
+              : guardianSignsOnly
+                ? "DOKUMENT — PODPIS ZÁKONNÉHO ZÁSTUPCE"
+                : "DOKUMENT K PODPISU"}
           </Sec>
           <h2 className="text-[15px] font-semibold pr-10 leading-snug">
             {template.title}
@@ -190,6 +312,12 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
           {template.description && (
             <p className="text-xs text-ctrl-text2 mt-1 leading-relaxed pr-10">
               {template.description}
+            </p>
+          )}
+          {!isAck && Array.isArray(template.fields) && template.fields.length === 0 && (
+            <p className="text-[11px] text-ctrl-warning mt-2 pr-10">
+              Admin ještě nenamapoval pole do PDF — údaje z formuláře se doplní až po mapování.
+              Podpisová stránka se připojí vždy.
             </p>
           )}
         </div>
@@ -211,19 +339,9 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
             {alreadyDone ? (
               <div className="space-y-3">
                 <p className="font-mono text-[10px] tracking-wide uppercase text-ctrl-success">
-                  {status === "awaiting_guardian"
-                    ? "Čeká na zákonného zástupce"
-                    : status === "acknowledged"
-                      ? "Vzato na vědomí"
-                      : status === "approved"
-                        ? "Schváleno"
-                        : "Podepsáno"}
+                  {statusTitle}
                 </p>
-                <p className="text-[13px] text-ctrl-text2 leading-relaxed">
-                  {status === "awaiting_guardian"
-                    ? "Rodiči / zákonnému zástupci odešel e-mail s odkazem ke schválení. Finální PDF dorazí až po schválení."
-                    : "Finální PDF bylo odesláno e-mailem (tobě a info@ctrleurope.com). V portálu se neukládá — zůstává jen auditní záznam a otisk SHA-256."}
-                </p>
+                <p className="text-[13px] text-ctrl-text2 leading-relaxed">{statusHint}</p>
                 {doneEvent?.pdf_sha256 && (
                   <p className="font-mono text-[9px] text-ctrl-text3 break-all">
                     SHA-256: {doneEvent.pdf_sha256}
@@ -246,7 +364,9 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                 {!isAck && (
                   <div className="space-y-2.5">
                     <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
-                      Údaje do dokumentu
+                      {guardianSignsOnly
+                        ? "Údaje (pošlou se rodiči v PDF, v portálu se neukládají)"
+                        : "Údaje do dokumentu"}
                     </div>
                     {formFields.map((field) => (
                       <label key={field.key} className="block">
@@ -309,6 +429,56 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                         ))}
                       </div>
                     )}
+
+                    {requiresCosign && (
+                      <div className="pt-2 border-t border-ctrl-border space-y-2.5">
+                        <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-warning">
+                          Spolupodpis — {schema?.cosignLabel || "druhá osoba"}
+                        </div>
+                        <label className="block">
+                          <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
+                            Vybrat člena portálu
+                          </span>
+                          <select
+                            className={inputCls}
+                            value={cosignerProfileId}
+                            onChange={(e) => {
+                              setCosignerProfileId(e.target.value);
+                              const m = memberOptions.find(
+                                (x) => String(x.id) === String(e.target.value),
+                              );
+                              if (m?.contact_email) {
+                                setCosignerEmail(m.contact_email);
+                              }
+                              if (m?.name && !fieldValues.authorized_name) {
+                                setFieldValues((prev) => ({
+                                  ...prev,
+                                  authorized_name: m.name,
+                                }));
+                              }
+                            }}
+                          >
+                            <option value="">—</option>
+                            {memberOptions.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block">
+                          <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
+                            Nebo e-mail spolupodepisujícího
+                          </span>
+                          <input
+                            type="email"
+                            className={inputCls}
+                            value={cosignerEmail}
+                            onChange={(e) => setCosignerEmail(e.target.value)}
+                          />
+                        </label>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -322,15 +492,18 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                   <span className="text-[12px] text-ctrl-text leading-snug">
                     {isAck
                       ? "Beru dokument na vědomí."
-                      : "Přečetl/a jsem dokument a souhlasím. Elektronický podpis nahrazuje parafy na stránkách. Osobní údaje se do portálu neukládají."}
+                      : guardianSignsOnly
+                        ? "Potvrzuji správnost údajů. Podepisuje zákonný zástupce přes e-mailový odkaz — citlivé údaje se v portálu neuchovávají."
+                        : "Přečetl/a jsem dokument a souhlasím. Elektronický podpis nahrazuje parafy na stránkách. Osobní údaje se do portálu neukládají."}
                   </span>
                 </label>
 
-                {!isAck && (
+                {!isAck && !guardianSignsOnly && (
                   <>
                     <label className="block">
                       <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
                         Celé jméno (povinné)
+                        {schema?.firstSignerLabel ? ` — ${schema.firstSignerLabel}` : ""}
                       </span>
                       <input
                         type="text"
@@ -357,11 +530,27 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
 
                 <button
                   type="button"
-                  disabled={isAck ? !canSubmitAck : !canSubmitSign}
-                  onClick={isAck ? submitAck : submitSign}
+                  disabled={
+                    isAck
+                      ? !canSubmitAck
+                      : guardianSignsOnly
+                        ? !canSubmitGuardianInvite
+                        : !canSubmitSign
+                  }
+                  onClick={
+                    isAck
+                      ? submitAck
+                      : guardianSignsOnly
+                        ? submitGuardianInvite
+                        : submitSign
+                  }
                   className={cn(
                     "w-full border-0 py-2.5 px-4 text-[11px] font-bold tracking-[2px] uppercase font-sans transition-all duration-200",
-                    (isAck ? canSubmitAck : canSubmitSign)
+                    (isAck
+                      ? canSubmitAck
+                      : guardianSignsOnly
+                        ? canSubmitGuardianInvite
+                        : canSubmitSign)
                       ? "bg-ctrl-accent text-white hover:bg-ctrl-accent2 cursor-pointer"
                       : "bg-ctrl-bg2 text-ctrl-text3 cursor-not-allowed",
                   )}
@@ -370,9 +559,13 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                     ? "Zpracovávám…"
                     : isAck
                       ? "Beru na vědomí"
-                      : needsGuardian
-                        ? "Odeslat ke schválení rodiči"
-                        : "Podepsat a odeslat e-mailem"}
+                      : guardianSignsOnly
+                        ? "Odeslat rodiči k podpisu"
+                        : needsGuardian
+                          ? "Odeslat ke schválení rodiči"
+                          : requiresCosign
+                            ? "Podepsat a poslat ke spolupodpisu"
+                            : "Podepsat a odeslat e-mailem"}
                 </button>
               </>
             )}
