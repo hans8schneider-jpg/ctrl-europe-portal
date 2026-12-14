@@ -1,0 +1,176 @@
+.docs-editor.ProseMirror,
+.docs-editor .ProseMirror {
+  outline: none;
+  min-height: 60vh;
+  color: #eaeaf5;
+  font-size: 17px;
+  line-height: 1.7;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+.docs-editor.ProseMirror p,
+.docs-editor .ProseMirror p {
+  margin: 0.55em 0;
+}
+
+.docs-editor.ProseMirror h1,
+.docs-editor .ProseMirror h1 {
+  font-size: 1.85rem;
+  line-height: 1.25;
+  font-weight: 700;
+  margin: 1.15em 0 0.4em;
+}
+
+.docs-editor.ProseMirror h2,
+.docs-editor .ProseMirror h2 {
+  font-size: 1.4rem;
+  line-height: 1.3;
+  font-weight: 700;
+  margin: 1.05em 0 0.35em;
+}
+
+.docs-editor.ProseMirror h3,
+.docs-editor .ProseMirror h3 {
+  font-size: 1.15rem;
+  line-height: 1.35;
+  font-weight: 650;
+  margin: 0.9em 0 0.3em;
+}
+
+.docs-editor.ProseMirror ul,
+.docs-editor.ProseMirror ol,
+.docs-editor .ProseMirror ul,
+.docs-editor .ProseMirror ol {
+  margin: 0.4em 0 0.4em;
+  padding-left: 1.4em;
+}
+
+.docs-editor.ProseMirror ul,
+.docs-editor .ProseMirror ul {
+  list-style: disc;
+}
+
+.docs-editor.ProseMirror ol,
+.docs-editor .ProseMirror ol {
+  list-style: decimal;
+}
+
+.docs-editor.ProseMirror li,
+.docs-editor .ProseMirror li {
+  margin: 0.2em 0;
+}
+
+.docs-editor.ProseMirror li p,
+.docs-editor .ProseMirror li p {
+  margin: 0.15em 0;
+}
+
+.docs-editor.ProseMirror a,
+.docs-editor .ProseMirror a {
+  color: #8eb0ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.docs-editor.ProseMirror blockquote,
+.docs-editor .ProseMirror blockquote {
+  margin: 0.8em 0;
+  padding-left: 0.9em;
+  border-left: 3px solid #2a6bff;
+  color: #b0b0cc;
+}
+
+.docs-editor.ProseMirror code,
+.docs-editor .ProseMirror code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9em;
+  background: rgba(255, 255, 255, 0.06);
+  padding: 0.1em 0.35em;
+}
+
+.docs-editor.ProseMirror pre,
+.docs-editor .ProseMirror pre {
+  margin: 0.8em 0;
+  padding: 0.8em 1em;
+  background: #08080f;
+  border: 1px solid #1a1a30;
+  overflow-x: auto;
+}
+
+.docs-editor.ProseMirror pre code,
+.docs-editor .ProseMirror pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.docs-editor.ProseMirror hr,
+.docs-editor .ProseMirror hr {
+  border: 0;
+  border-top: 1px solid #222240;
+  margin: 1.4em 0;
+}
+
+.docs-editor p.is-editor-empty:first-child::before,
+.docs-editor.ProseMirror p.is-editor-empty:first-child::before {
+  color: #8888a8;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.docs-print-title {
+  display: none;
+}
+
+@media print {
+  body::before {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  .docs-print-root {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .docs-no-print {
+    display: none !important;
+  }
+
+  .docs-print-title {
+    display: block !important;
+    color: #000 !important;
+    font-size: 22pt;
+    line-height: 1.25;
+    font-weight: 700;
+    margin: 0 0 16px;
+  }
+
+  .docs-editor.ProseMirror,
+  .docs-editor .ProseMirror,
+  .docs-editor.ProseMirror p,
+  .docs-editor .ProseMirror p,
+  .docs-editor.ProseMirror li,
+  .docs-editor .ProseMirror li,
+  .docs-editor.ProseMirror h1,
+  .docs-editor.ProseMirror h2,
+  .docs-editor.ProseMirror h3,
+  .docs-editor .ProseMirror h1,
+  .docs-editor .ProseMirror h2,
+  .docs-editor .ProseMirror h3 {
+    background: #fff !important;
+    color: #000 !important;
+    min-height: 0 !important;
+  }
+
+  .docs-editor.ProseMirror a,
+  .docs-editor .ProseMirror a,
+  .docs-editor.ProseMirror blockquote,
+  .docs-editor .ProseMirror blockquote {
+    color: #000 !important;
+  }
+}
