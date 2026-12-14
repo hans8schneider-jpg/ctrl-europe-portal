@@ -19,7 +19,7 @@ import {
   uploadChatAttachments,
   validateChatAttachment,
 } from '../lib/chatAttachments'
-import { createNotification, buildMentionNotification } from '../lib/notifications'
+import { createNotification, buildChatNotification, buildMentionNotification } from '../lib/notifications'
 
 const MESSAGE_EDIT_WINDOW_MS = 10 * 60 * 1000
 
@@ -379,8 +379,17 @@ export function Chat({ profile, activeBucket }) {
       setPendingFiles([])
       setPendingMentions([])
 
-      await Promise.allSettled(
-        mentionsSnapshot.map(m =>
+      await Promise.allSettled([
+        createNotification({
+          ...buildChatNotification({
+            authorName: profile.name,
+            bucket,
+            messageText: text || null,
+            hasAttachments: attachments.length > 0,
+          }),
+          created_by: profile.id,
+        }),
+        ...mentionsSnapshot.map(m =>
           createNotification({
             ...buildMentionNotification({
               authorName: profile.name,
@@ -390,8 +399,8 @@ export function Chat({ profile, activeBucket }) {
             }),
             created_by: profile.id,
           })
-        )
-      )
+        ),
+      ])
     } catch (e) {
       if (attachments.length) await removeChatAttachments(supabase, attachments)
       setUploadError(e?.message || 'Nahrání se nezdařilo.')
@@ -658,7 +667,7 @@ export function Chat({ profile, activeBucket }) {
                       <div className="text-ctrl-danger text-[10px] font-mono mb-2">{editError}</div>
                     )}
                     <textarea
-                      className="w-full min-h-[60px] bg-ctrl-panel border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans outline-none resize-y focus:border-ctrl-accent"
+                      className="w-full min-h-[60px] bg-ctrl-panel border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[16px] lg:text-[13px] font-sans outline-none resize-y focus:border-ctrl-accent"
                       value={editText}
                       disabled={editSaving}
                       autoFocus
@@ -789,7 +798,7 @@ export function Chat({ profile, activeBucket }) {
             </button>
             <input
               ref={inputRef}
-              className="flex-1 bg-ctrl-panel border border-ctrl-border text-ctrl-text py-3 px-4 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent"
+              className="flex-1 bg-ctrl-panel border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent"
               placeholder="Napiš zprávu… nebo @jméno pro zmínku"
               value={input}
               disabled={uploading}

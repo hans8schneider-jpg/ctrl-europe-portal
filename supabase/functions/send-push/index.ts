@@ -90,7 +90,18 @@ function pushAllowedForProfile(notification: NotificationRow, profile: ProfileRo
 
 function notificationUrl(notification: NotificationRow, portalUrl: string) {
   const base = portalUrl.replace(/\/$/, "");
-  const { type, bucket_target: bucketTarget } = notification;
+  const { type, bucket_target: bucketTarget, ref_id: refId } = notification;
+
+  if (type === "direct" && refId) {
+    if (refId.toLowerCase().startsWith("group:")) {
+      return `${base}/chat/skupina/${refId.slice("group:".length)}`;
+    }
+    return `${base}/chat/${refId}`;
+  }
+
+  if (type === "group" && refId) {
+    return `${base}/chat/skupina/${refId}`;
+  }
 
   if ((type === "task" || type === "mention" || type === "chat") && bucketTarget) {
     return `${base}/bunka/${bucketToSlug(bucketTarget)}`;

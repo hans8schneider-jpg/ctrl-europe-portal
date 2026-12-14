@@ -140,20 +140,63 @@ export function buildMentionNotification({ authorName, bucket, messageText, targ
   }
 }
 
-export function buildChatNotification({ authorName, bucket, messageText, hasAttachments }) {
-  let body = 'Nová zpráva v chatu'
+function previewMessage(messageText, fallback) {
   if (messageText) {
-    body = messageText.length > 120 ? `${messageText.slice(0, 117)}…` : messageText
-  } else if (hasAttachments) {
-    body = 'Nová zpráva s přílohou'
+    return messageText.length > 120 ? `${messageText.slice(0, 117)}…` : messageText
   }
+  return fallback
+}
 
+export function buildChatNotification({ authorName, bucket, messageText, hasAttachments }) {
   return {
     type: 'chat',
     title: `${authorName} · ${bucket}`,
-    body,
+    body: previewMessage(messageText, hasAttachments ? 'Nová zpráva s přílohou' : 'Nová zpráva v chatu'),
     bucket_target: bucket,
     push_only: true,
+  }
+}
+
+export function buildDirectMessageNotification({ authorName, messageText, recipientId, senderId }) {
+  return {
+    type: 'direct',
+    title: authorName,
+    body: previewMessage(messageText, 'Nová zpráva'),
+    user_target: recipientId,
+    ref_id: senderId,
+    bucket_target: null,
+  }
+}
+
+// DB check constraint allows type "direct", not "group".
+// Group chats reuse direct + ref_id "group:<conversationId>".
+export const GROUP_NOTIFICATION_REF_PREFIX = 'group:'
+
+export function groupNotificationRef(groupId) {
+  return `${GROUP_NOTIFICATION_REF_PREFIX}${groupId}`
+}
+
+export function parseGroupNotificationRef(refId) {
+  const value = String(refId || '')
+  if (!value.toLowerCase().startsWith(GROUP_NOTIFICATION_REF_PREFIX)) return null
+  return value.slice(GROUP_NOTIFICATION_REF_PREFIX.length)
+}
+
+export function groupIdFromNotification(notification) {
+  if (!notification) return null
+  if (notification.type === 'group') return notification.ref_id ? String(notification.ref_id) : null
+  if (notification.type === 'direct') return parseGroupNotificationRef(notification.ref_id)
+  return null
+}
+
+export function buildGroupMessageNotification({ authorName, groupName, messageText, recipientId, groupId }) {
+  return {
+    type: 'direct',
+    title: groupName ? `${authorName} · ${groupName}` : authorName,
+    body: previewMessage(messageText, 'Nová zpráva'),
+    user_target: recipientId,
+    ref_id: groupNotificationRef(groupId),
+    bucket_target: null,
   }
 }
 

@@ -104,6 +104,7 @@ export function AppLayout() {
     mentionCountByBucket,
     notifications,
     markNotificationsAsRead,
+    chatUnreadTotal,
     admin,
     adminPanelAccess,
     touchLastSeen,
@@ -277,6 +278,11 @@ export function AppLayout() {
             >
               <n.Icon />
               <span>{n.label}</span>
+              {n.path === "/chat" && chatUnreadTotal > 0 && (
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 bg-ctrl-danger text-white text-[9px] min-w-4 h-4 flex items-center justify-center rounded-lg font-mono animate-badge-pop">
+                  {chatUnreadTotal > 9 ? "9+" : chatUnreadTotal}
+                </span>
+              )}
             </NavLink>
           ))}
           <a href={docsOrigin()} className={navLinkCls({ isActive: false })}>

@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { useAppData } from '../context/AppDataContext'
@@ -8,8 +9,15 @@ import { ChatPersonCard } from '../components/ChatPersonCard'
 import { cn, getInitials, isUserOnline } from '../lib/utils'
 import { formatChatDayLabel, formatMessageTimeLabel, messageDayKey } from '../lib/format'
 import { bucketDotCls } from '../constants/buckets'
-import { ensureDirectConversation, fetchPartnerReadAt, findDirectConversation, listDirectChatPartners, markDirectConversationRead } from '../lib/directChat'
-import { createGroupConversation, listMyGroupConversations } from '../lib/groupChat'
+import { ensureDirectConversation, fetchPartnerReadAt, findDirectConversation, markDirectConversationRead } from '../lib/directChat'
+import { createGroupConversation, listMyGroupConversations, updateGroupMembers } from '../lib/groupChat'
+import {
+  buildDirectMessageNotification,
+  buildGroupMessageNotification,
+  createNotification,
+  groupIdFromNotification,
+  parseGroupNotificationRef,
+} from '../lib/notifications'
 
 const GROUP_ORDER = [
   'Finance',
@@ -78,6 +86,12 @@ function peopleCount(count) {
   return `${count} lidí`
 }
 
+function unreadLabel(count) {
+  if (count === 1) return '1 nepřečtená zpráva'
+  if (count >= 2 && count <= 4) return `${count} nepřečtené zprávy`
+  return `${count} nepřečtených zpráv`
+}
+
 function groupMemberLine(chat, members, meId) {
   const names = (chat.member_ids || [])
     .filter(id => String(id) !== String(meId))
@@ -111,6 +125,30 @@ function groupByTeam(list) {
   return ordered
 }
 
+const MESSAGE_REACTIONS = ['👍', '👎', '❤️', '😂', '😢']
+
+function messageWasSeen(message, partnerReadAt) {
+  if (!partnerReadAt || !message?.created_at) return false
+  return new Date(message.created_at).getTime() <= new Date(partnerReadAt).getTime()
+}
+
+function ReadMarks({ seen }) {
+  return (
+    <span
+      className={cn('inline-flex shrink-0', seen ? 'text-white' : 'text-white/45')}
+      title={seen ? 'Zobrazeno' : 'Odesláno'}
+      aria-label={seen ? 'Zobrazeno' : 'Odesláno'}
+    >
+      <svg viewBox="0 0 22 12" className="w-[16px] h-[10px]" fill="none" aria-hidden>
+        <path d="M1 6.4 4.1 9.6 10 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        {seen && (
+          <path d="M7.2 6.4 10.3 9.6 16.2 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+      </svg>
+    </span>
+  )
+}
+
 function sameId(left, right) {
   return String(left).toLowerCase() === String(right).toLowerCase()
 }
@@ -128,13 +166,15 @@ function groupedReactions(reactions, messageId, meId) {
   })
 }
 
-function PersonRow({ member, active, picked, creatingGroup, onClick }) {
+function PersonRow({ member, active, picked, creatingGroup, unread = 0, onClick }) {
   const online = isUserOnline(member.last_seen)
+  const showUnread = !creatingGroup && unread > 0
   return (
     <button
       type="button"
       aria-current={active ? 'true' : undefined}
       aria-pressed={creatingGroup ? picked : undefined}
+      aria-label={showUnread ? `${member.name}, ${unreadLabel(unread)}` : undefined}
       className={cn(
         'relative w-full text-left pl-3 pr-7 py-2.5 flex items-center gap-2.5 border-0 cursor-pointer bg-transparent transition-colors duration-150',
         active || (creatingGroup && picked)
@@ -165,7 +205,11 @@ function PersonRow({ member, active, picked, creatingGroup, onClick }) {
           {member.role}
         </span>
       </span>
-      {active && !creatingGroup && (
+      {showUnread ? (
+        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-ctrl-danger text-white text-[9px] font-mono tabular-nums">
+          {unread > 99 ? '99+' : unread}
+        </span>
+      ) : active && !creatingGroup && (
         <span
           className="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-ctrl-accent shadow-[0_0_8px_2px_rgba(42,107,255,0.9)]"
           aria-hidden
@@ -175,34 +219,192 @@ function PersonRow({ member, active, picked, creatingGroup, onClick }) {
   )
 }
 
-function GroupMemberLinks({ chat, members, meId, onOpen }) {
-  const people = (chat.member_ids || [])
-    .map(id => members.find(member => String(member.id) === String(id)))
-    .filter(member => member && String(member.id) !== String(meId))
-  return (
-    <>
-      {peopleCount(chat.member_ids?.length || 0)}
-      {people.length > 0 && ' · '}
-      {people.map((person, index) => (
-        <span key={person.id}>
-          {index > 0 && ', '}
+function groupMemberPreview(chat, members, meId) {
+  const names = (chat.member_ids || [])
+    .filter(id => !sameId(id, meId))
+    .map(id => members.find(member => sameId(member.id, id))?.name?.split(' ')[0])
+    .filter(Boolean)
+  const count = peopleCount(chat.member_ids?.length || 0)
+  return names.length ? `${count} · ${names.join(', ')}` : count
+}
+
+function GroupInfoSheet({
+  chat,
+  members,
+  meId,
+  query,
+  busyId,
+  error,
+  onClose,
+  onQuery,
+  onAdd,
+  onRemove,
+  onOpenPerson,
+}) {
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const memberSet = new Set((chat.member_ids || []).map(id => String(id).toLowerCase()))
+  const current = (chat.member_ids || [])
+    .map(id => members.find(member => sameId(member.id, id)))
+    .filter(Boolean)
+    .sort((a, b) => {
+      if (sameId(a.id, meId)) return -1
+      if (sameId(b.id, meId)) return 1
+      return a.name.localeCompare(b.name, 'cs')
+    })
+  const q = query.trim().toLowerCase()
+  const candidates = q
+    ? members
+      .filter(member => !memberSet.has(String(member.id).toLowerCase()) && !sameId(member.id, meId))
+      .filter(member => `${member.name} ${member.role || ''} ${teamNames(member).join(' ')}`.toLowerCase().includes(q))
+      .sort((a, b) => a.name.localeCompare(b.name, 'cs'))
+      .slice(0, 8)
+    : []
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-[rgba(0,0,0,0.72)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="group-info-title"
+        className="bg-ctrl-panel border border-ctrl-border w-full max-w-[420px] max-h-[min(88vh,720px)] flex flex-col shadow-[0_24px_80px_rgba(0,0,0,0.55)] rounded-t-2xl sm:rounded-2xl sm:mx-4"
+        onClick={event => event.stopPropagation()}
+      >
+        <div className="relative shrink-0 px-5 pt-5 pb-4 border-b border-ctrl-border">
           <button
             type="button"
-            className="border-0 bg-transparent p-0 cursor-pointer text-inherit hover:text-ctrl-accent"
-            onClick={() => onOpen(person)}
+            onClick={onClose}
+            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full bg-transparent border border-ctrl-border text-ctrl-text2 text-lg leading-none cursor-pointer transition-colors hover:border-ctrl-text2 hover:text-ctrl-text"
+            aria-label="Zavřít"
           >
-            {person.name.split(' ')[0]}
+            ×
           </button>
-        </span>
-      ))}
-    </>
+          <div className="flex items-center gap-3 pr-10">
+            <span className="w-12 h-12 shrink-0 flex items-center justify-center text-[14px] font-bold font-mono border border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.12)] rounded-full">
+              {getInitials(chat.name)}
+            </span>
+            <div className="min-w-0">
+              <h2 id="group-info-title" className="text-[17px] font-bold truncate">{chat.name}</h2>
+              <div className="font-mono text-[9px] tracking-wide uppercase text-ctrl-text2">
+                {peopleCount(chat.member_ids?.length || 0)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3">
+          <div className="font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 mb-2">Členové</div>
+          <div className="flex flex-col">
+            {current.map(person => {
+              const mine = sameId(person.id, meId)
+              return (
+                <div key={person.id} className="flex items-center gap-2.5 py-2">
+                  <button
+                    type="button"
+                    className="flex items-center gap-2.5 min-w-0 flex-1 text-left bg-transparent border-0 p-0 cursor-pointer"
+                    onClick={() => onOpenPerson(person)}
+                  >
+                    <ChatUserAvatar
+                      initials={getInitials(person.name)}
+                      isOnline={isUserOnline(person.last_seen)}
+                      status={person.status || 'active'}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-[13px] font-semibold truncate">
+                        {person.name}
+                        {mine && (
+                          <span className="ml-1.5 font-mono text-[9px] tracking-wide uppercase text-ctrl-text3">
+                            ty
+                          </span>
+                        )}
+                      </span>
+                      <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                        {person.role}
+                      </span>
+                    </span>
+                  </button>
+                  {!mine && (
+                    <button
+                      type="button"
+                      className="shrink-0 border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono px-2.5 py-1.5 cursor-pointer hover:border-ctrl-danger hover:text-ctrl-danger disabled:opacity-50"
+                      disabled={Boolean(busyId)}
+                      onClick={() => onRemove(person.id)}
+                    >
+                      {sameId(busyId, person.id) ? '…' : 'Odebrat'}
+                    </button>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+
+          <div className="mt-4 pt-3 border-t border-ctrl-border">
+            <div className="font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 mb-2">Přidat</div>
+            <input
+              className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2.5 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent"
+              placeholder="Hledat jméno"
+              value={query}
+              onChange={event => onQuery(event.target.value)}
+            />
+            {q && candidates.length === 0 && (
+              <div className="mt-2 text-[12px] text-ctrl-text2">Nikdo takový tu není, nebo už ve skupině je.</div>
+            )}
+            {candidates.map(person => (
+              <div key={person.id} className="flex items-center gap-2.5 py-2">
+                <ChatUserAvatar
+                  initials={getInitials(person.name)}
+                  isOnline={isUserOnline(person.last_seen)}
+                  status={person.status || 'active'}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-semibold truncate">{person.name}</span>
+                  <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                    {person.role}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="shrink-0 border border-ctrl-accent bg-[rgba(42,107,255,0.16)] text-ctrl-accent text-[11px] font-mono px-2.5 py-1.5 cursor-pointer hover:bg-ctrl-accent hover:text-white disabled:opacity-50"
+                  disabled={Boolean(busyId)}
+                  onClick={() => onAdd(person)}
+                >
+                  {sameId(busyId, person.id) ? '…' : 'Přidat'}
+                </button>
+              </div>
+            ))}
+          </div>
+          {error && <div className="mt-3 text-ctrl-danger text-[11px] font-mono">{error}</div>}
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }
 
 export function PeoplePage() {
   const { userId, groupId } = useParams()
   const navigate = useNavigate()
-  const { profile, members } = useAppData()
+  const {
+    profile,
+    members,
+    notifications,
+    markNotificationsAsRead,
+    chatInbox: partners,
+    chatInboxLoaded: partnersLoaded,
+    chatInboxError: partnerError,
+    noteChatPartner,
+    clearChatUnread,
+    setOpenDirectConversation,
+  } = useAppData()
   const [query, setQuery] = useState('')
   const [conversationId, setConversationId] = useState(null)
   const [messages, setMessages] = useState([])
@@ -217,15 +419,18 @@ export function PeoplePage() {
   const [pickedIds, setPickedIds] = useState([])
   const [savingGroup, setSavingGroup] = useState(false)
   const [groupError, setGroupError] = useState(null)
+  const [editingMembers, setEditingMembers] = useState(false)
+  const [memberQuery, setMemberQuery] = useState('')
+  const [memberBusyId, setMemberBusyId] = useState(null)
+  const [memberError, setMemberError] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [profilePerson, setProfilePerson] = useState(null)
-  const [partners, setPartners] = useState([])
-  const [partnersLoaded, setPartnersLoaded] = useState(false)
-  const [partnerError, setPartnerError] = useState(null)
-  const [partnerReadAt, setPartnerReadAt] = useState(null)
   const [reactions, setReactions] = useState([])
   const [reactionPickerId, setReactionPickerId] = useState(null)
+  const [partnerReadAt, setPartnerReadAt] = useState(null)
   const bottomRef = useRef(null)
+  const partnersRef = useRef(partners)
+  partnersRef.current = partners
 
   const others = useMemo(
     () => members.filter(m => String(m.id) !== String(profile.id)),
@@ -246,6 +451,24 @@ export function PeoplePage() {
     for (const partner of partners) map.set(String(partner.otherId).toLowerCase(), partner.lastAt || '')
     return map
   }, [partners])
+
+  const unreadById = useMemo(() => {
+    const map = new Map()
+    for (const partner of partners) map.set(String(partner.otherId).toLowerCase(), partner.unreadCount || 0)
+    return map
+  }, [partners])
+
+  const unreadByGroupId = useMemo(() => {
+    const map = new Map()
+    for (const item of notifications) {
+      if (item.read) continue
+      const id = groupIdFromNotification(item)
+      if (!id) continue
+      const key = String(id).toLowerCase()
+      map.set(key, (map.get(key) || 0) + 1)
+    }
+    return map
+  }, [notifications])
 
   const sortByRecent = useCallback((list) => (
     [...list].sort((a, b) => {
@@ -350,6 +573,13 @@ export function PeoplePage() {
   }, [])
 
   useEffect(() => {
+    setEditingMembers(false)
+    setMemberQuery('')
+    setMemberError(null)
+    setMemberBusyId(null)
+  }, [groupId])
+
+  useEffect(() => {
     let cancelled = false
     listMyGroupConversations(supabase, profile.id)
       .then(rows => {
@@ -372,40 +602,85 @@ export function PeoplePage() {
   }, [profile.id])
 
   useEffect(() => {
-    let cancelled = false
-    listDirectChatPartners(supabase, profile.id)
-      .then(rows => {
-        if (cancelled) return
-        setPartners(rows)
-        setPartnerError(null)
-      })
-      .catch(() => {
-        if (!cancelled) setPartnerError('Konverzace se nepodařilo načíst.')
-      })
-      .finally(() => {
-        if (!cancelled) setPartnersLoaded(true)
-      })
-    return () => { cancelled = true }
-  }, [profile.id])
+    if (groupId || !conversationId) {
+      setOpenDirectConversation(null)
+      return undefined
+    }
+    setOpenDirectConversation(conversationId)
+    return () => setOpenDirectConversation(null)
+  }, [groupId, conversationId, setOpenDirectConversation])
 
   useEffect(() => {
+    if (groupId || !conversationId || !selected?.id) return undefined
+    const partner = partnersRef.current.find(item => sameId(item.otherId, selected.id))
+    if (partner?.conversationId && !sameId(partner.conversationId, conversationId)) return undefined
+    const otherId = selected.id
+    let cancelled = false
+    markDirectConversationRead(supabase, profile.id, conversationId)
+      .then(() => {
+        if (!cancelled) clearChatUnread(otherId)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [groupId, conversationId, selected?.id, messages.length, profile.id, clearChatUnread])
+
+  useEffect(() => {
+    if (groupId || !conversationId) {
+      setPartnerReadAt(null)
+      return undefined
+    }
+    let cancelled = false
+    fetchPartnerReadAt(supabase, conversationId, profile.id)
+      .then(readAt => {
+        if (!cancelled) setPartnerReadAt(readAt)
+      })
+      .catch(() => {})
     const channel = supabase
-      .channel(`direct-inbox-${profile.id}`)
+      .channel(`direct-read-${conversationId}`)
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'direct_messages' },
-        () => {
-          listDirectChatPartners(supabase, profile.id)
-            .then(rows => {
-              setPartners(rows)
-              setPartnerError(null)
-            })
-            .catch(() => {})
+        {
+          event: '*',
+          schema: 'public',
+          table: 'direct_conversation_reads',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        payload => {
+          const row = payload.new
+          if (!row?.user_id || String(row.user_id) === String(profile.id)) return
+          setPartnerReadAt(row.last_read_at || null)
         },
       )
       .subscribe()
-    return () => { supabase.removeChannel(channel) }
-  }, [profile.id])
+    return () => {
+      cancelled = true
+      supabase.removeChannel(channel)
+    }
+  }, [groupId, conversationId, profile.id])
+
+  useEffect(() => {
+    const ids = groupId
+      ? notifications
+        .filter(item => {
+          if (item.read) return false
+          if (item.type === 'group') return sameId(item.ref_id, groupId)
+          if (item.type !== 'direct') return false
+          const fromRef = parseGroupNotificationRef(item.ref_id)
+          return fromRef ? sameId(fromRef, groupId) : false
+        })
+        .map(item => item.id)
+      : selected?.id
+        ? notifications
+          .filter(item => (
+            item.type === 'direct'
+            && !item.read
+            && !parseGroupNotificationRef(item.ref_id)
+            && (sameId(item.created_by, selected.id) || sameId(item.ref_id, selected.id))
+          ))
+          .map(item => item.id)
+        : []
+    if (ids.length) markNotificationsAsRead(ids)
+  }, [groupId, selected?.id, notifications, markNotificationsAsRead])
 
   useEffect(() => {
     if (groupId) {
@@ -538,45 +813,6 @@ export function PeoplePage() {
   }, [reactionPickerId])
 
   useEffect(() => {
-    if (groupId || !conversationId) {
-      setPartnerReadAt(null)
-      return undefined
-    }
-    let cancelled = false
-    fetchPartnerReadAt(supabase, conversationId, profile.id)
-      .then(readAt => {
-        if (!cancelled) setPartnerReadAt(readAt)
-      })
-      .catch(() => {})
-    const channel = supabase
-      .channel(`direct-read-${conversationId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'direct_conversation_reads',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        payload => {
-          const row = payload.new
-          if (!row?.user_id || String(row.user_id) === String(profile.id)) return
-          setPartnerReadAt(row.last_read_at || null)
-        },
-      )
-      .subscribe()
-    return () => {
-      cancelled = true
-      supabase.removeChannel(channel)
-    }
-  }, [groupId, conversationId, profile.id])
-
-  useEffect(() => {
-    if (groupId || !conversationId) return
-    markDirectConversationRead(supabase, profile.id, conversationId).catch(() => {})
-  }, [groupId, conversationId, messages.length, profile.id])
-
-  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, selected?.id, groupId])
 
@@ -594,6 +830,36 @@ export function PeoplePage() {
     setGroupName('')
     setPickedIds([])
     setGroupError(null)
+  }
+
+  const changeMembers = async (nextIds, busyId, failMessage) => {
+    if (!activeGroup || memberBusyId) return
+    if (nextIds.filter(id => !sameId(id, profile.id)).length < 1) {
+      setMemberError('Ve skupině musí zůstat aspoň jeden další člověk.')
+      return
+    }
+    setMemberBusyId(busyId)
+    setMemberError(null)
+    try {
+      const saved = await updateGroupMembers(supabase, activeGroup.id, nextIds)
+      setGroupChats(prev => prev.map(chat => (sameId(chat.id, saved.id) ? saved : chat)))
+      setMemberQuery('')
+    } catch (e) {
+      setMemberError(e?.message || failMessage)
+    } finally {
+      setMemberBusyId(null)
+    }
+  }
+
+  const addMember = (person) => {
+    if (!activeGroup) return
+    changeMembers([...(activeGroup.member_ids || []), person.id], person.id, 'Člověka se nepodařilo přidat.')
+  }
+
+  const removeMember = (personId) => {
+    if (!activeGroup || sameId(personId, profile.id)) return
+    const next = (activeGroup.member_ids || []).filter(id => !sameId(id, personId))
+    changeMembers(next, personId, 'Člověka se nepodařilo odebrat.')
   }
 
   const submitGroup = async () => {
@@ -629,6 +895,17 @@ export function PeoplePage() {
         }]).select('*').single()
         if (insertError) throw insertError
         setMessages(prev => (prev.some(m => m.id === saved.id) ? prev : [...prev, saved]))
+        const recipients = (activeGroup?.member_ids || []).filter(id => !sameId(id, profile.id))
+        await Promise.allSettled(recipients.map(memberId => createNotification({
+          ...buildGroupMessageNotification({
+            authorName: profile.name,
+            groupName: activeGroup?.name,
+            messageText: text,
+            recipientId: String(memberId),
+            groupId,
+          }),
+          created_by: profile.id,
+        })))
       } else {
         const id = conversationId || await ensureDirectConversation(supabase, profile.id, selected.id)
         if (!conversationId) setConversationId(id)
@@ -639,9 +916,18 @@ export function PeoplePage() {
         }]).select('*').single()
         if (insertError) throw insertError
         setMessages(prev => (prev.some(m => m.id === saved.id) ? prev : [...prev, saved]))
-        setPartners(prev => {
-          const rest = prev.filter(partner => !sameId(partner.otherId, selected.id))
-          return [{ otherId: selected.id, lastAt: saved.created_at }, ...rest]
+        noteChatPartner(selected.id, saved.created_at, id)
+        markDirectConversationRead(supabase, profile.id, id)
+          .then(() => clearChatUnread(selected.id))
+          .catch(() => {})
+        await createNotification({
+          ...buildDirectMessageNotification({
+            authorName: profile.name,
+            messageText: text,
+            recipientId: String(selected.id),
+            senderId: String(profile.id),
+          }),
+          created_by: profile.id,
         })
       }
       setInput('')
@@ -732,14 +1018,14 @@ export function PeoplePage() {
             </button>
           </div>
           <input
-            className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent"
+            className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent"
             placeholder={creatingGroup ? 'Hledat jméno do skupiny' : 'Najít člověka a začít chat'}
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
           {creatingGroup && (
             <input
-              className="w-full mt-2 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent"
+              className="w-full mt-2 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent"
               placeholder="Název skupiny"
               maxLength={60}
               value={groupName}
@@ -759,11 +1045,13 @@ export function PeoplePage() {
               </div>
               {visibleGroupChats.map(chat => {
                 const active = String(chat.id) === String(groupId)
+                const unread = unreadByGroupId.get(String(chat.id).toLowerCase()) || 0
                 return (
                   <button
                     key={chat.id}
                     type="button"
                     aria-current={active ? 'true' : undefined}
+                    aria-label={unread > 0 ? `${chat.name}, ${unreadLabel(unread)}` : undefined}
                     className={cn(
                       'relative w-full text-left pl-3 pr-7 py-2.5 flex items-center gap-2.5 border-0 cursor-pointer bg-transparent transition-colors duration-150',
                       active
@@ -790,12 +1078,16 @@ export function PeoplePage() {
                         {groupMemberLine(chat, members, profile.id)}
                       </span>
                     </span>
-                    {active && (
+                    {unread > 0 ? (
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-ctrl-danger text-white text-[9px] font-mono tabular-nums">
+                        {unread > 99 ? '99+' : unread}
+                      </span>
+                    ) : active ? (
                       <span
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-ctrl-accent shadow-[0_0_8px_2px_rgba(42,107,255,0.9)]"
                         aria-hidden
                       />
-                    )}
+                    ) : null}
                   </button>
                 )
               })}
@@ -833,6 +1125,7 @@ export function PeoplePage() {
                 <PersonRow
                   key={member.id}
                   member={member}
+                  unread={unreadById.get(String(member.id).toLowerCase()) || 0}
                   active={!groupId && sameId(member.id, userId)}
                   onClick={() => {
                     setQuery('')
@@ -852,6 +1145,7 @@ export function PeoplePage() {
                 <PersonRow
                   key={member.id}
                   member={member}
+                  unread={unreadById.get(String(member.id).toLowerCase()) || 0}
                   active={!groupId && sameId(member.id, userId)}
                   onClick={() => {
                     setQuery('')
@@ -977,22 +1271,23 @@ export function PeoplePage() {
                   </span>
                 </button>
               ) : (
-                <>
+                <button
+                  type="button"
+                  className="flex items-center gap-3 min-w-0 flex-1 text-left bg-transparent border-0 p-0 cursor-pointer group/group"
+                  onClick={() => setEditingMembers(true)}
+                >
                   <span className="w-[30px] h-[30px] shrink-0 flex items-center justify-center text-[11px] font-bold font-mono border border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.12)]">
                     {getInitials(activeGroup.name)}
                   </span>
-                  <div className="min-w-0">
-                    <div className="text-[14px] font-bold truncate">{activeGroup.name}</div>
-                    <div className="font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
-                      <GroupMemberLinks
-                        chat={activeGroup}
-                        members={members}
-                        meId={profile.id}
-                        onOpen={setProfilePerson}
-                      />
-                    </div>
-                  </div>
-                </>
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-bold truncate group-hover/group:text-ctrl-accent">
+                      {activeGroup.name}
+                    </span>
+                    <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                      {groupMemberPreview(activeGroup, members, profile.id)}
+                    </span>
+                  </span>
+                </button>
               )}
             </div>
 
@@ -1161,7 +1456,7 @@ export function PeoplePage() {
               {error && <div className="text-ctrl-danger text-[11px] font-mono mb-2">{error}</div>}
               <div className="flex gap-2">
                 <input
-                  className="flex-1 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[13px] font-sans outline-none rounded-xl focus:border-ctrl-accent"
+                  className="flex-1 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none rounded-xl focus:border-ctrl-accent"
                   placeholder={selected ? `Napsat ${selected.name.split(' ')[0]}…` : `Napsat do ${activeGroup.name}…`}
                   value={input}
                   disabled={sending}
@@ -1186,6 +1481,30 @@ export function PeoplePage() {
           </>
         )}
       </section>
+      {editingMembers && activeGroup && (
+        <GroupInfoSheet
+          chat={activeGroup}
+          members={members}
+          meId={profile.id}
+          query={memberQuery}
+          busyId={memberBusyId}
+          error={memberError}
+          onClose={() => {
+            setEditingMembers(false)
+            setMemberQuery('')
+            setMemberError(null)
+          }}
+          onQuery={setMemberQuery}
+          onAdd={addMember}
+          onRemove={removeMember}
+          onOpenPerson={(person) => {
+            setEditingMembers(false)
+            setMemberQuery('')
+            setMemberError(null)
+            setProfilePerson(person)
+          }}
+        />
+      )}
       {profilePerson && (
         <ChatPersonCard
           member={profilePerson}

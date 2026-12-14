@@ -18,6 +18,7 @@ import { StatusBadge } from "../components/StatusBadge";
 import { PasswordChange } from "../components/PasswordChange";
 import { EmailChange } from "../components/EmailChange";
 import { NotificationSettings } from "../components/NotificationSettings";
+import { AssociationDocuments } from "../components/AssociationDocuments";
 import { ReportModal } from "../components/ReportModal";
 import { IconAdmin, IconReport } from "../components/icons/NavIcons";
 import { useAppData } from "../context/AppDataContext";
@@ -406,63 +407,7 @@ export function ProfilePage() {
 
           <NotificationSettings profile={profile} />
 
-          <div className={cn(panelCls, "p-5")}>
-            <Sec>DOKUMENTY SPOLKU</Sec>
-            <p className="text-xs text-ctrl-text2 mb-4 leading-relaxed">
-              Oficiální dokumenty CTRL Europe Team, z. s. Kliknutím stáhneš
-              dokument.
-            </p>
-            <div className="space-y-0">
-              {[
-                {
-                  name: "Stanovy spolku",
-                  desc: "Kompletní stanovy CTRL Europe Team, z. s.",
-                  icon: "📋",
-                },
-                {
-                  name: "Zakládací listina",
-                  desc: "Zakládací listina spolku",
-                  icon: "📄",
-                },
-                {
-                  name: "GDPR — Zásady zpracování osobních údajů",
-                  desc: "Jak zpracováváme tvé osobní údaje",
-                  icon: "🔒",
-                },
-                {
-                  name: "Členský závazek",
-                  desc: "Vzor členského závazku spolku",
-                  icon: "✍️",
-                },
-              ].map((doc, i, arr) => (
-                <div
-                  key={doc.name}
-                  className={cn(
-                    "flex items-center gap-3 py-3.5 cursor-default transition-colors hover:bg-ctrl-bg2/25 -mx-2 px-2",
-                    i < arr.length - 1 && "border-b border-ctrl-border",
-                  )}
-                >
-                  <span className="w-10 h-10 flex items-center justify-center text-lg bg-ctrl-bg2 border border-ctrl-border shrink-0">
-                    {doc.icon}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-[13px] font-semibold mb-0.5">
-                      {doc.name}
-                    </div>
-                    <div className="font-mono text-[10px] text-ctrl-text2 tracking-wide leading-snug">
-                      {doc.desc}
-                    </div>
-                  </div>
-                  <span className="font-mono text-[9px] text-ctrl-text3 tracking-wide shrink-0 py-1 px-2 border border-ctrl-border bg-ctrl-bg2/50">
-                    BRZY
-                  </span>
-                </div>
-              ))}
-            </div>
-            <p className="mt-4 pt-3 border-t border-ctrl-border font-mono text-[10px] text-ctrl-text2 tracking-wide leading-relaxed">
-              Dokumenty budou k dispozici po finálním podpisu a zápisu spolku.
-            </p>
-          </div>
+          <AssociationDocuments className={cn(panelCls, "p-5")} />
 
           <div className={cn(panelCls, "p-5")}>
             <div className="flex flex-wrap items-start justify-between gap-3">
