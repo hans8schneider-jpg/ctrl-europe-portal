@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { useAppData } from '../context/AppDataContext'
@@ -6,9 +6,9 @@ import { Sec } from '../components/ui/Sec'
 import { ChatUserAvatar } from '../components/ChatUserAvatar'
 import { ChatPersonCard } from '../components/ChatPersonCard'
 import { cn, getInitials, isUserOnline } from '../lib/utils'
-import { formatMessageTimestamp } from '../lib/format'
+import { formatChatDayLabel, formatMessageTimeLabel, messageDayKey } from '../lib/format'
 import { bucketDotCls } from '../constants/buckets'
-import { ensureDirectConversation, findDirectConversation, listDirectChatPartners } from '../lib/directChat'
+import { ensureDirectConversation, fetchPartnerReadAt, findDirectConversation, listDirectChatPartners, markDirectConversationRead } from '../lib/directChat'
 import { createGroupConversation, listMyGroupConversations } from '../lib/groupChat'
 
 const GROUP_ORDER = [
@@ -46,6 +46,30 @@ function teamNames(member) {
   const names = (member.memberships ?? []).map(m => m.bucket).filter(Boolean)
   if (names.length) return names
   return member.bucket && member.bucket !== 'all' ? [member.bucket] : []
+}
+
+const MESSAGE_REACTIONS = ['👍', '👎', '❤️', '😂', '😢']
+
+function messageWasSeen(message, partnerReadAt) {
+  if (!partnerReadAt || !message?.created_at) return false
+  return new Date(message.created_at).getTime() <= new Date(partnerReadAt).getTime()
+}
+
+function ReadMarks({ seen }) {
+  return (
+    <span
+      className={cn('inline-flex shrink-0', seen ? 'text-white' : 'text-white/45')}
+      title={seen ? 'Zobrazeno' : 'Odesláno'}
+      aria-label={seen ? 'Zobrazeno' : 'Odesláno'}
+    >
+      <svg viewBox="0 0 22 12" className="w-[16px] h-[10px]" fill="none" aria-hidden>
+        <path d="M1 6.4 4.1 9.6 10 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        {seen && (
+          <path d="M7.2 6.4 10.3 9.6 16.2 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+      </svg>
+    </span>
+  )
 }
 
 function peopleCount(count) {
@@ -89,6 +113,19 @@ function groupByTeam(list) {
 
 function sameId(left, right) {
   return String(left).toLowerCase() === String(right).toLowerCase()
+}
+
+function groupedReactions(reactions, messageId, meId) {
+  const rows = reactions.filter(item => sameId(item.message_id, messageId))
+  return MESSAGE_REACTIONS.flatMap(emoji => {
+    const people = rows.filter(item => item.emoji === emoji)
+    if (!people.length) return []
+    return [{
+      emoji,
+      count: people.length,
+      mine: people.some(item => sameId(item.user_id, meId)),
+    }]
+  })
 }
 
 function PersonRow({ member, active, picked, creatingGroup, onClick }) {
@@ -185,6 +222,9 @@ export function PeoplePage() {
   const [partners, setPartners] = useState([])
   const [partnersLoaded, setPartnersLoaded] = useState(false)
   const [partnerError, setPartnerError] = useState(null)
+  const [partnerReadAt, setPartnerReadAt] = useState(null)
+  const [reactions, setReactions] = useState([])
+  const [reactionPickerId, setReactionPickerId] = useState(null)
   const bottomRef = useRef(null)
 
   const others = useMemo(
@@ -428,7 +468,113 @@ export function PeoplePage() {
 
   useEffect(() => {
     setConfirmDeleteId(null)
+    setReactionPickerId(null)
   }, [selected?.id, groupId])
+
+  useEffect(() => {
+    const threadId = groupId || conversationId
+    if (!threadId) {
+      setReactions([])
+      return undefined
+    }
+    const scope = groupId ? 'group' : 'direct'
+    let cancelled = false
+    supabase
+      .from('chat_message_reactions')
+      .select('scope, message_id, user_id, emoji')
+      .eq('conversation_id', threadId)
+      .eq('scope', scope)
+      .then(({ data }) => {
+        if (!cancelled) setReactions(data || [])
+      })
+    const channel = supabase
+      .channel(`chat-reactions-${scope}-${threadId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'chat_message_reactions',
+          filter: `conversation_id=eq.${threadId}`,
+        },
+        payload => {
+          if (payload.eventType === 'DELETE') {
+            const row = payload.old
+            if (!row?.message_id || (row.scope && row.scope !== scope)) return
+            setReactions(prev => prev.filter(item => !(
+              item.scope === scope
+              && sameId(item.message_id, row.message_id)
+              && sameId(item.user_id, row.user_id)
+            )))
+            return
+          }
+          const row = payload.new
+          if (!row?.message_id || row.scope !== scope) return
+          setReactions(prev => [
+            ...prev.filter(item => !(
+              item.scope === scope
+              && sameId(item.message_id, row.message_id)
+              && sameId(item.user_id, row.user_id)
+            )),
+            { scope, message_id: row.message_id, user_id: row.user_id, emoji: row.emoji },
+          ])
+        },
+      )
+      .subscribe()
+    return () => {
+      cancelled = true
+      supabase.removeChannel(channel)
+    }
+  }, [groupId, conversationId])
+
+  useEffect(() => {
+    if (!reactionPickerId) return undefined
+    const close = (event) => {
+      if (event.target.closest?.('[data-reaction-root]')) return
+      setReactionPickerId(null)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [reactionPickerId])
+
+  useEffect(() => {
+    if (groupId || !conversationId) {
+      setPartnerReadAt(null)
+      return undefined
+    }
+    let cancelled = false
+    fetchPartnerReadAt(supabase, conversationId, profile.id)
+      .then(readAt => {
+        if (!cancelled) setPartnerReadAt(readAt)
+      })
+      .catch(() => {})
+    const channel = supabase
+      .channel(`direct-read-${conversationId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'direct_conversation_reads',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        payload => {
+          const row = payload.new
+          if (!row?.user_id || String(row.user_id) === String(profile.id)) return
+          setPartnerReadAt(row.last_read_at || null)
+        },
+      )
+      .subscribe()
+    return () => {
+      cancelled = true
+      supabase.removeChannel(channel)
+    }
+  }, [groupId, conversationId, profile.id])
+
+  useEffect(() => {
+    if (groupId || !conversationId) return
+    markDirectConversationRead(supabase, profile.id, conversationId).catch(() => {})
+  }, [groupId, conversationId, messages.length, profile.id])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -504,6 +650,52 @@ export function PeoplePage() {
     } finally {
       setSending(false)
     }
+  }
+
+  const toggleReaction = async (message, emoji) => {
+    const scope = groupId ? 'group' : 'direct'
+    const threadId = groupId || conversationId
+    if (!threadId) return
+    const mine = reactions.find(item => (
+      item.scope === scope
+      && sameId(item.message_id, message.id)
+      && sameId(item.user_id, profile.id)
+    ))
+    setReactionPickerId(null)
+    if (mine?.emoji === emoji) {
+      setReactions(prev => prev.filter(item => !(
+        item.scope === scope
+        && sameId(item.message_id, message.id)
+        && sameId(item.user_id, profile.id)
+      )))
+      const { error: deleteError } = await supabase
+        .from('chat_message_reactions')
+        .delete()
+        .eq('scope', scope)
+        .eq('message_id', message.id)
+        .eq('user_id', profile.id)
+      if (deleteError) setError(deleteError.message || 'Reakci se nepodařilo sundat.')
+      return
+    }
+    const row = {
+      scope,
+      message_id: message.id,
+      conversation_id: threadId,
+      user_id: profile.id,
+      emoji,
+    }
+    setReactions(prev => [
+      ...prev.filter(item => !(
+        item.scope === scope
+        && sameId(item.message_id, message.id)
+        && sameId(item.user_id, profile.id)
+      )),
+      row,
+    ])
+    const { error: saveError } = await supabase
+      .from('chat_message_reactions')
+      .upsert(row, { onConflict: 'scope,message_id,user_id' })
+    if (saveError) setError(saveError.message || 'Reakci se nepodařilo uložit.')
   }
 
   const removeMessage = async (message) => {
@@ -747,7 +939,7 @@ export function PeoplePage() {
               className="border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono tracking-wide px-2 py-1 cursor-pointer"
               onClick={() => navigate('/chat')}
             >
-              Chat
+              Zpět
             </button>
           </div>
         )}
@@ -757,10 +949,11 @@ export function PeoplePage() {
             <div className="px-4 py-3 border-b border-ctrl-border flex items-center gap-3">
               <button
                 type="button"
+                aria-label="Zpět na seznam chatů"
                 className="hidden max-[900px]:inline-flex border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono tracking-wide px-2 py-1 cursor-pointer"
                 onClick={() => navigate('/chat')}
               >
-                Chat
+                Zpět
               </button>
               {selected ? (
                 <button
@@ -812,11 +1005,39 @@ export function PeoplePage() {
                     : 'Ještě si nepíšete. Zprávu uvidíte jen vy dva.'}
                 </div>
               )}
-              {messages.map(message => {
+              {messages.map((message, index) => {
                 const mine = String(message.author_id) === String(profile.id)
                 const confirming = confirmDeleteId === message.id
+                const previous = messages[index - 1]
+                const showDay = messageDayKey(message.created_at) !== messageDayKey(previous?.created_at)
+                const messageReactions = groupedReactions(reactions, message.id, profile.id)
+                const pickerOpen = reactionPickerId === message.id
+                const reactionButton = (
+                  <button
+                    type="button"
+                    aria-label="Reakce na zprávu"
+                    aria-expanded={pickerOpen}
+                    className={cn(
+                      'mb-1 shrink-0 w-7 h-7 rounded-full border-0 bg-transparent text-ctrl-text3 text-[16px] leading-none cursor-pointer transition-opacity flex items-center justify-center',
+                      pickerOpen
+                        ? 'opacity-100 pointer-events-auto text-ctrl-text'
+                        : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
+                    )}
+                    onClick={() => setReactionPickerId(current => current === message.id ? null : message.id)}
+                  >
+                    ☺
+                  </button>
+                )
                 return (
-                  <div key={message.id} className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
+                  <Fragment key={message.id}>
+                  {showDay && (
+                    <div className="flex justify-center pt-1">
+                      <span className="font-mono text-[10px] tracking-wide text-ctrl-text3">
+                        {formatChatDayLabel(message.created_at)}
+                      </span>
+                    </div>
+                  )}
+                  <div data-reaction-root className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
                     {mine && (
                       <button
                         type="button"
@@ -833,7 +1054,32 @@ export function PeoplePage() {
                         ···
                       </button>
                     )}
+                    {mine && reactionButton}
                     <div className="max-w-[min(85%,26rem)]">
+                      {pickerOpen && (
+                        <div className={cn('mb-1 flex gap-1', mine ? 'justify-end' : 'justify-start')}>
+                          {MESSAGE_REACTIONS.map(emoji => {
+                            const active = messageReactions.some(item => item.emoji === emoji && item.mine)
+                            return (
+                              <button
+                                key={emoji}
+                                type="button"
+                                aria-label={`Reakce ${emoji}`}
+                                aria-pressed={active}
+                                className={cn(
+                                  'w-8 h-8 rounded-full border text-[16px] leading-none cursor-pointer',
+                                  active
+                                    ? 'border-ctrl-accent bg-[rgba(42,107,255,0.16)]'
+                                    : 'border-ctrl-border bg-ctrl-panel hover:border-ctrl-accent',
+                                )}
+                                onClick={() => toggleReaction(message, emoji)}
+                              >
+                                {emoji}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
                       <div className={cn(
                         'px-3.5 py-2.5',
                         mine
@@ -854,10 +1100,13 @@ export function PeoplePage() {
                         )}
                         <div className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">{linkify(message.text, mine)}</div>
                         <div className={cn(
-                          'mt-1 font-mono text-[9px]',
-                          mine ? 'text-right text-white/70' : 'text-ctrl-text3',
+                          'mt-1 flex items-center gap-1 font-mono text-[9px]',
+                          mine ? 'justify-end text-white/70' : 'text-ctrl-text3',
                         )}>
-                          {formatMessageTimestamp(message)}
+                          <span>{formatMessageTimeLabel(message)}</span>
+                          {mine && !activeGroup && (
+                            <ReadMarks seen={messageWasSeen(message, partnerReadAt)} />
+                          )}
                         </div>
                       </div>
                       {confirming && (
@@ -879,8 +1128,30 @@ export function PeoplePage() {
                           </button>
                         </div>
                       )}
+                      {messageReactions.length > 0 && (
+                        <div className={cn('mt-1 flex flex-wrap gap-1', mine ? 'justify-end' : 'justify-start')}>
+                          {messageReactions.map(item => (
+                            <button
+                              key={item.emoji}
+                              type="button"
+                              aria-pressed={item.mine}
+                              className={cn(
+                                'border px-1.5 py-0.5 rounded-full text-[12px] leading-none cursor-pointer',
+                                item.mine
+                                  ? 'border-ctrl-accent bg-[rgba(42,107,255,0.16)] text-ctrl-text'
+                                  : 'border-ctrl-border bg-ctrl-bg3 text-ctrl-text2',
+                              )}
+                              onClick={() => toggleReaction(message, item.emoji)}
+                            >
+                              {item.emoji}{item.count > 1 ? ` ${item.count}` : ''}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
+                    {!mine && reactionButton}
                   </div>
+                  </Fragment>
                 )
               })}
               <div ref={bottomRef} />
