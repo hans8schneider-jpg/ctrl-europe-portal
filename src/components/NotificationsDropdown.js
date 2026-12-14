@@ -13,6 +13,8 @@ function notificationPath(notification) {
       return notification.bucket_target ? bucketPath(notification.bucket_target) : '/'
     case 'direct':
       return notification.ref_id ? `/chat/${notification.ref_id}` : '/chat'
+    case 'group':
+      return notification.ref_id ? `/chat/skupina/${notification.ref_id}` : '/chat'
     case 'news':
     case 'event':
     default:

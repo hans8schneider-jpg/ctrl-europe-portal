@@ -140,20 +140,42 @@ export function buildMentionNotification({ authorName, bucket, messageText, targ
   }
 }
 
-export function buildChatNotification({ authorName, bucket, messageText, hasAttachments }) {
-  let body = 'Nová zpráva v chatu'
+function previewMessage(messageText, fallback) {
   if (messageText) {
-    body = messageText.length > 120 ? `${messageText.slice(0, 117)}…` : messageText
-  } else if (hasAttachments) {
-    body = 'Nová zpráva s přílohou'
+    return messageText.length > 120 ? `${messageText.slice(0, 117)}…` : messageText
   }
+  return fallback
+}
 
+export function buildChatNotification({ authorName, bucket, messageText, hasAttachments }) {
   return {
     type: 'chat',
     title: `${authorName} · ${bucket}`,
-    body,
+    body: previewMessage(messageText, hasAttachments ? 'Nová zpráva s přílohou' : 'Nová zpráva v chatu'),
     bucket_target: bucket,
     push_only: true,
+  }
+}
+
+export function buildDirectMessageNotification({ authorName, messageText, recipientId, senderId }) {
+  return {
+    type: 'direct',
+    title: authorName,
+    body: previewMessage(messageText, 'Nová zpráva'),
+    user_target: recipientId,
+    ref_id: senderId,
+    bucket_target: null,
+  }
+}
+
+export function buildGroupMessageNotification({ authorName, groupName, messageText, recipientId, groupId }) {
+  return {
+    type: 'group',
+    title: groupName ? `${authorName} · ${groupName}` : authorName,
+    body: previewMessage(messageText, 'Nová zpráva'),
+    user_target: recipientId,
+    ref_id: groupId,
+    bucket_target: null,
   }
 }
 
