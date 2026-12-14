@@ -92,7 +92,7 @@ function notificationUrl(notification: NotificationRow, portalUrl: string) {
   const base = portalUrl.replace(/\/$/, "");
   const { type, bucket_target: bucketTarget, ref_id: refId } = notification;
 
-  if (type === "direct" && refId) {
+  if ((type === "direct" || type === "reaction") && refId) {
     if (refId.toLowerCase().startsWith("group:")) {
       return `${base}/chat/skupina/${refId.slice("group:".length)}`;
     }

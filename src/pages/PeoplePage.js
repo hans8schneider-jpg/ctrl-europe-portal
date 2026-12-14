@@ -17,6 +17,7 @@ import { createGroupConversation, listMyGroupConversations, updateGroupMembers }
 import {
   buildDirectMessageNotification,
   buildGroupMessageNotification,
+  buildReactionNotification,
   createNotification,
   groupIdFromNotification,
   parseGroupNotificationRef,
@@ -655,7 +656,7 @@ export function PeoplePage() {
         .filter(item => {
           if (item.read) return false
           if (item.type === 'group') return sameId(item.ref_id, groupId)
-          if (item.type !== 'direct') return false
+          if (item.type !== 'direct' && item.type !== 'reaction') return false
           const fromRef = parseGroupNotificationRef(item.ref_id)
           return fromRef ? sameId(fromRef, groupId) : false
         })
@@ -663,7 +664,7 @@ export function PeoplePage() {
       : selected?.id
         ? notifications
           .filter(item => (
-            item.type === 'direct'
+            (item.type === 'direct' || item.type === 'reaction')
             && !item.read
             && !parseGroupNotificationRef(item.ref_id)
             && (sameId(item.created_by, selected.id) || sameId(item.ref_id, selected.id))
@@ -1048,7 +1049,24 @@ export function PeoplePage() {
     const { error: saveError } = await supabase
       .from('chat_message_reactions')
       .upsert(row, { onConflict: 'scope,message_id,user_id' })
-    if (saveError) setError(saveError.message || 'Reakci se nepodařilo uložit.')
+    if (saveError) {
+      setError(saveError.message || 'Reakci se nepodařilo uložit.')
+      return
+    }
+    if (!sameId(message.author_id, profile.id)) {
+      createNotification({
+        ...buildReactionNotification({
+          authorName: profile.name,
+          emoji,
+          messageText: message.text,
+          recipientId: String(message.author_id),
+          reactorId: String(profile.id),
+          groupId: groupId || null,
+          groupName: activeGroup?.name || null,
+        }),
+        created_by: profile.id,
+      }).catch(() => {})
+    }
   }
 
   const removeMessage = async (message) => {
