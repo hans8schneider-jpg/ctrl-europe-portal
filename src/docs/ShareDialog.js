@@ -200,26 +200,26 @@ export function ShareDialog({ id, publicToken, publicRole, onChanged, onClose })
   }
 
   return (
-    <div className="docs-no-print fixed inset-0 z-[300] flex items-end sm:items-center justify-center bg-black/60 p-4" onMouseDown={onClose}>
+    <div className="docs-no-print gdocs-dialog-backdrop" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="share-title"
-        className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-ctrl-panel border border-ctrl-border p-6"
+        className="gdocs-dialog"
         onMouseDown={event => event.stopPropagation()}
       >
         <div className="flex items-center gap-3 mb-5">
-          <h2 id="share-title" className="text-lg font-bold">Sdílení</h2>
-          <button type="button" onClick={onClose} className="ml-auto font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text2 hover:text-ctrl-text">
+          <h2 id="share-title">Sdílení</h2>
+          <button type="button" onClick={onClose} className="ml-auto text-sm text-[#5f6368] hover:text-[#202124]">
             Zavřít
           </button>
         </div>
 
         <div className="mb-6">
-          <div className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text2 mb-2">Veřejný odkaz</div>
+          <div className="text-sm text-[#444746] mb-2">Veřejný odkaz</div>
           {linkOn ? (
             <>
-              <p className="text-sm text-ctrl-text2 mb-3">
+              <p className="text-sm text-[#444746] mb-3">
                 {role === 'edit'
                   ? 'Kdokoli s odkazem může dokument upravovat.'
                   : 'Kdokoli s odkazem může dokument číst.'}
@@ -229,15 +229,15 @@ export function ShareDialog({ id, publicToken, publicRole, onChanged, onClose })
                   ref={urlRef}
                   readOnly
                   value={url}
-                  className="flex-1 min-w-0 bg-ctrl-bg border border-ctrl-border text-ctrl-text px-3 py-2 text-sm outline-none"
+                  className="flex-1 min-w-0 px-3 py-2 text-sm"
                   aria-label="Veřejný odkaz"
                 />
-                <button type="button" onClick={copyUrl} className="shrink-0 border border-ctrl-border px-3 py-2 font-mono text-[10px] tracking-[1px] uppercase text-ctrl-text2 hover:text-ctrl-text">
+                <button type="button" onClick={copyUrl} className="shrink-0 border border-[#dadce0] rounded px-3 py-2 text-sm text-[#1a73e8]">
                   {copied ? 'Zkopírováno' : 'Kopírovat'}
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <label className="font-mono text-[10px] tracking-[1px] uppercase text-ctrl-text2" htmlFor="public-role">
+                <label className="text-sm text-[#444746]" htmlFor="public-role">
                   Přístup odkazem
                 </label>
                 <select
@@ -245,27 +245,27 @@ export function ShareDialog({ id, publicToken, publicRole, onChanged, onClose })
                   value={role}
                   disabled={busy}
                   onChange={event => changePublicRole(event.target.value)}
-                  className="bg-ctrl-bg border border-ctrl-border text-ctrl-text text-sm px-2 py-1.5"
+                  className="text-sm px-2 py-1.5"
                 >
                   <option value="view">Čtení</option>
                   <option value="edit">Úpravy</option>
                 </select>
-                <button type="button" onClick={disableLink} disabled={busy} className="ml-auto font-mono text-[10px] tracking-[1px] uppercase text-ctrl-danger hover:text-ctrl-text disabled:opacity-50">
+                <button type="button" onClick={disableLink} disabled={busy} className="ml-auto text-sm text-[#d93025] disabled:opacity-50">
                   Vypnout odkaz
                 </button>
               </div>
             </>
           ) : (
-            <button type="button" onClick={enableLink} disabled={busy} className="bg-ctrl-accent text-white px-4 py-2 text-[12px] font-bold tracking-[1px] uppercase disabled:opacity-50">
+            <button type="button" onClick={enableLink} disabled={busy} className="gdocs-share disabled:opacity-50">
               Zapnout odkaz
             </button>
           )}
         </div>
 
-        <div className="border-t border-ctrl-border pt-5">
-          <div className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text2 mb-3">Lidé s přístupem</div>
+        <div className="border-t border-[#dadce0] pt-5">
+          <div className="text-sm text-[#444746] mb-3">Lidé s přístupem</div>
           {members.length === 0 ? (
-            <p className="text-sm text-ctrl-text2 mb-4">Zatím dokument s nikým dalším nesdílíš.</p>
+            <p className="text-sm text-[#444746] mb-4">Zatím dokument s nikým dalším nesdílíš.</p>
           ) : (
             <ul className="mb-4 flex flex-col gap-2">
               {members.map(member => (
@@ -275,12 +275,12 @@ export function ShareDialog({ id, publicToken, publicRole, onChanged, onClose })
                     value={member.role === 'edit' ? 'edit' : 'view'}
                     aria-label={`Role pro ${profileName(member)}`}
                     onChange={event => changeMemberRole(member.user_id, event.target.value)}
-                    className="bg-ctrl-bg border border-ctrl-border text-ctrl-text text-sm px-2 py-1.5"
+                    className="text-sm px-2 py-1.5"
                   >
                     <option value="view">Čtení</option>
                     <option value="edit">Úpravy</option>
                   </select>
-                  <button type="button" onClick={() => removeMember(member.user_id)} className="font-mono text-[10px] tracking-[1px] uppercase text-ctrl-text2 hover:text-ctrl-danger">
+                  <button type="button" onClick={() => removeMember(member.user_id)} className="text-sm text-[#5f6368] hover:text-[#d93025]">
                     Odebrat
                   </button>
                 </li>
@@ -288,7 +288,7 @@ export function ShareDialog({ id, publicToken, publicRole, onChanged, onClose })
             </ul>
           )}
 
-          <label className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text2 mb-2 block" htmlFor="member-search">
+          <label className="text-sm text-[#444746] mb-2 block" htmlFor="member-search">
             Přidat člověka
           </label>
           <input
@@ -296,17 +296,17 @@ export function ShareDialog({ id, publicToken, publicRole, onChanged, onClose })
             value={query}
             onChange={event => setQuery(event.target.value)}
             placeholder="Hledat jméno"
-            className="w-full bg-ctrl-bg border border-ctrl-border text-ctrl-text px-3 py-2 text-sm outline-none mb-2 focus:border-ctrl-accent"
+            className="w-full px-3 py-2 text-sm mb-2"
           />
-          <div className="max-h-40 overflow-y-auto border border-ctrl-border mb-3">
+          <div className="max-h-40 overflow-y-auto border border-[#dadce0] rounded mb-3">
             {candidates.length === 0 ? (
-              <p className="px-3 py-2 text-sm text-ctrl-text3">Nikdo k přidání.</p>
+              <p className="px-3 py-2 text-sm text-[#80868b]">Nikdo k přidání.</p>
             ) : candidates.slice(0, 30).map(person => (
               <button
                 key={person.id}
                 type="button"
                 onClick={() => setSelectedId(person.id)}
-                className={`block w-full text-left px-3 py-2 text-sm hover:bg-[rgba(42,107,255,0.08)] ${selectedId === person.id ? 'text-ctrl-accent bg-[rgba(42,107,255,0.1)]' : 'text-ctrl-text'}`}
+                className={`block w-full text-left px-3 py-2 text-sm hover:bg-[#f1f3f4] ${selectedId === person.id ? 'bg-[#d3e3fd]' : ''}`}
               >
                 {person.name || 'Bez jména'}
               </button>
@@ -317,7 +317,7 @@ export function ShareDialog({ id, publicToken, publicRole, onChanged, onClose })
               value={addRole}
               onChange={event => setAddRole(event.target.value)}
               aria-label="Role nového člověka"
-              className="bg-ctrl-bg border border-ctrl-border text-ctrl-text text-sm px-2 py-1.5"
+              className="text-sm px-2 py-1.5"
             >
               <option value="view">Čtení</option>
               <option value="edit">Úpravy</option>
@@ -326,14 +326,14 @@ export function ShareDialog({ id, publicToken, publicRole, onChanged, onClose })
               type="button"
               onClick={addMember}
               disabled={busy || !selectedId}
-              className="bg-ctrl-accent text-white px-4 py-2 text-[12px] font-bold tracking-[1px] uppercase disabled:opacity-50"
+              className="gdocs-share disabled:opacity-50"
             >
               Přidat
             </button>
           </div>
         </div>
 
-        {error && <p className="mt-4 text-sm text-ctrl-danger">{error}</p>}
+        {error && <p className="mt-4 text-sm text-[#d93025]">{error}</p>}
       </div>
     </div>
   )

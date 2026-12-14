@@ -7,8 +7,6 @@ import { useAutosave } from './autosave'
 import { exportDocx } from './exportDocx'
 import { DocToolbar, docsEditorExtensions } from './DocsEditorPage'
 
-const actionCls = 'border border-ctrl-border px-3 py-1.5 font-mono text-[10px] tracking-[1px] uppercase text-ctrl-text2 hover:text-ctrl-text hover:border-ctrl-accent disabled:opacity-50'
-
 export function PublicDocPage() {
   const { token } = useParams()
   const [doc, setDoc] = useState(null)
@@ -130,60 +128,66 @@ export function PublicDocPage() {
     }
   }
 
+  const statusText = conflict
+    ? ''
+    : status === 'saving'
+      ? 'Ukládám…'
+      : status === 'saved'
+        ? 'Uloženo'
+        : status === 'error'
+          ? 'Uložení se nepovedlo.'
+          : ''
+
   return (
-    <div className="docs-print-root min-h-screen bg-ctrl-bg text-ctrl-text">
-      <header className="docs-no-print h-[54px] bg-ctrl-panel border-b border-ctrl-border flex items-center gap-3 px-4 sm:px-6">
-        <span className="font-mono text-[10px] tracking-[3px] uppercase text-ctrl-text2">Sdílený dokument</span>
-        {doc?.public_role === 'edit' && (
-          <span className={`ml-auto font-mono text-[10px] tracking-[2px] uppercase ${status === 'error' ? 'text-ctrl-danger' : 'text-ctrl-text3'}`}>
-            {conflict ? '' : status === 'saving' ? 'Ukládám…' : status === 'saved' ? 'Uloženo' : status === 'error' ? 'Uložení se nepovedlo.' : ''}
-          </span>
+    <div className="docs-print-root gdocs-app">
+      <header className="docs-no-print gdocs-editor-bar">
+        <span className="text-sm text-[#5f6368] px-2">Sdílený dokument</span>
+        {doc?.public_role === 'edit' ? (
+          <input
+            value={title}
+            onChange={onTitle}
+            readOnly={conflict}
+            placeholder="Bez názvu"
+            aria-label="Název dokumentu"
+            className="gdocs-title-input"
+          />
+        ) : (
+          <span className="gdocs-title-input">{title || 'Bez názvu'}</span>
         )}
+        {doc?.public_role === 'edit' && (
+          <span className={`gdocs-status ${status === 'error' ? 'text-[#d93025]' : ''}`}>{statusText}</span>
+        )}
+        <button type="button" className="gdocs-quiet" onClick={download}>DOCX</button>
+        <button type="button" className="gdocs-quiet" onClick={() => window.print()}>PDF</button>
       </header>
 
-      <main className="max-w-[760px] mx-auto px-5 py-8">
-        {loading && <p className="font-mono text-[11px] tracking-[2px] uppercase text-ctrl-text2">Načítám…</p>}
-        {loadError && (
-          <div>
-            <p className="text-ctrl-text2 mb-4">{loadError}</p>
-            <button type="button" onClick={reload} className={actionCls}>Načíst znovu</button>
-          </div>
-        )}
-        {invalid && <p>Odkaz neplatí.</p>}
+      {loading && <p className="px-8 py-16 text-sm text-[#5f6368]">Načítám…</p>}
+      {loadError && (
+        <div className="px-8 py-16">
+          <p className="mb-4">{loadError}</p>
+          <button type="button" onClick={reload} className="text-sm text-[#1a73e8]">Načíst znovu</button>
+        </div>
+      )}
+      {invalid && <p className="px-8 py-16">Odkaz neplatí.</p>}
 
-        {doc && !loading && (
-          <>
-            {conflict && (
-              <div className="docs-no-print mb-4 border border-ctrl-warning text-ctrl-warning px-4 py-3 text-sm">
-                <p>Dokument mezitím změnil někdo jiný.</p>
-                <button type="button" onClick={reload} className="mt-2 font-mono text-[10px] tracking-[1px] uppercase text-ctrl-text hover:text-ctrl-accent">
-                  Načíst znovu
-                </button>
-              </div>
-            )}
-            <div className="docs-no-print flex flex-wrap gap-2 mb-4">
-              <button type="button" onClick={download} className={actionCls}>Stáhnout DOCX</button>
-              <button type="button" onClick={() => window.print()} className={actionCls}>PDF</button>
+      {doc && !loading && (
+        <>
+          {conflict && (
+            <div className="docs-no-print gdocs-banner">
+              <p>Dokument mezitím změnil někdo jiný.</p>
+              <button type="button" onClick={reload}>Načíst znovu</button>
             </div>
-            {actionError && <p className="docs-no-print mb-3 text-sm text-ctrl-danger">{actionError}</p>}
-            {doc.public_role === 'edit' && !conflict && <DocToolbar editor={editor} />}
-            {doc.public_role === 'edit' ? (
-              <input
-                value={title}
-                onChange={onTitle}
-                readOnly={conflict}
-                placeholder="Bez názvu"
-                aria-label="Název dokumentu"
-                className="docs-no-print w-full bg-transparent border-0 border-b border-transparent focus:border-ctrl-border text-[2rem] leading-tight font-bold text-ctrl-text outline-none mb-6 placeholder:text-ctrl-text3"
-              />
-            ) : (
-              <h1 className="docs-no-print text-[2rem] leading-tight font-bold mb-6">{title || 'Bez názvu'}</h1>
-            )}
-            <h1 className="docs-print-title">{title || 'Bez názvu'}</h1>
-            <EditorContent editor={editor} className="docs-editor" />
-          </>
-        )}
-      </main>
+          )}
+          {actionError && <p className="docs-no-print px-4 py-2 text-sm text-[#d93025]">{actionError}</p>}
+          {doc.public_role === 'edit' && !conflict && <DocToolbar editor={editor} />}
+          <div className="gdocs-paper-wrap">
+            <div className="gdocs-paper">
+              <h1 className="docs-print-title">{title || 'Bez názvu'}</h1>
+              <EditorContent editor={editor} className="docs-editor" />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }

@@ -1,36 +1,50 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase'
-import { formatDate } from '../lib/format'
-import { EMPTY_DOC } from './docModel'
+import { EMPTY_DOC, previewText } from './docModel'
+import { DocMark } from './DocMark'
+import { ShareDialog } from './ShareDialog'
 
-function badgeFor(doc, userId) {
-  if (doc.owner_id === userId) return 'Vlastní'
+function openedLabel(ts) {
+  const date = ts ? new Date(ts) : null
+  if (!date || Number.isNaN(date.getTime())) return ''
+  return `Upraveno ${date.getDate()}. ${date.getMonth() + 1}. ${date.getFullYear()}`
+}
+
+function sameId(left, right) {
+  return String(left) === String(right)
+}
+
+function isOwner(doc, userId) {
+  return sameId(doc.owner_id, userId)
+}
+
+function canRename(doc, userId) {
+  if (isOwner(doc, userId)) return true
   const rows = Array.isArray(doc.document_access) ? doc.document_access : []
-  const mine = rows.find(row => row.user_id === userId)
-  if (mine?.role === 'edit') return 'Úpravy'
-  return 'Čtení'
+  return rows.some(row => sameId(row.user_id, userId) && row.role === 'edit')
 }
 
-const badgeCls = {
-  Vlastní: 'text-ctrl-accent border-[rgba(42,107,255,0.45)]',
-  Úpravy: 'text-ctrl-info border-[rgba(0,201,255,0.45)]',
-  Čtení: 'text-ctrl-text3 border-ctrl-border',
-}
-
-export function DocsListPage({ userId }) {
+export function DocsListPage({ userId, query = '' }) {
   const navigate = useNavigate()
   const [docs, setDocs] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
+  const [menuId, setMenuId] = useState(null)
+  const [renameDoc, setRenameDoc] = useState(null)
+  const [renameTitle, setRenameTitle] = useState('')
+  const [renameBusy, setRenameBusy] = useState(false)
+  const [deleteDoc, setDeleteDoc] = useState(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [shareDoc, setShareDoc] = useState(null)
 
   useEffect(() => {
     let cancelled = false
     async function load() {
       const { data, error: loadError } = await supabase
         .from('documents')
-        .select('id, title, updated_at, owner_id, document_access(role, user_id)')
+        .select('id, title, content, updated_at, owner_id, public_token, public_role, document_access(role, user_id)')
         .order('updated_at', { ascending: false })
       if (cancelled) return
       if (loadError) {
@@ -45,6 +59,22 @@ export function DocsListPage({ userId }) {
     load()
     return () => { cancelled = true }
   }, [])
+
+  useEffect(() => {
+    if (!menuId) return undefined
+    function close(event) {
+      if (event.target.closest('[data-doc-menu]')) return
+      setMenuId(null)
+    }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [menuId])
+
+  const visible = useMemo(() => {
+    const needle = query.trim().toLowerCase()
+    if (!needle) return docs
+    return docs.filter(doc => (doc.title || 'Bez názvu').toLowerCase().includes(needle))
+  }, [docs, query])
 
   async function createDoc() {
     setCreating(true)
@@ -66,53 +96,161 @@ export function DocsListPage({ userId }) {
     navigate(`/d/${data.id}`)
   }
 
+  function openRename(doc) {
+    setMenuId(null)
+    setRenameTitle(doc.title || '')
+    setRenameDoc(doc)
+  }
+
+  async function saveRename() {
+    if (!renameDoc) return
+    const title = renameTitle.trim() || 'Bez názvu'
+    setRenameBusy(true)
+    setError('')
+    const { data, error: updateError } = await supabase
+      .from('documents')
+      .update({ title })
+      .eq('id', renameDoc.id)
+      .select('title, updated_at')
+      .maybeSingle()
+    setRenameBusy(false)
+    if (updateError || !data) {
+      setError('Dokument se nepodařilo přejmenovat.')
+      return
+    }
+    setDocs(prev => prev.map(doc => (doc.id === renameDoc.id ? { ...doc, title: data.title, updated_at: data.updated_at } : doc)))
+    setRenameDoc(null)
+  }
+
+  async function confirmDelete() {
+    if (!deleteDoc) return
+    setDeleteBusy(true)
+    setError('')
+    const { error: deleteError } = await supabase.from('documents').delete().eq('id', deleteDoc.id)
+    setDeleteBusy(false)
+    if (deleteError) {
+      setError('Dokument se nepodařilo smazat.')
+      return
+    }
+    setDocs(prev => prev.filter(doc => doc.id !== deleteDoc.id))
+    setDeleteDoc(null)
+  }
+
+  function onShareChanged(row) {
+    if (!shareDoc || !row || !Object.prototype.hasOwnProperty.call(row, 'public_token')) return
+    setDocs(prev => prev.map(doc => (
+      doc.id === shareDoc.id
+        ? { ...doc, public_token: row.public_token, public_role: row.public_role, updated_at: row.updated_at || doc.updated_at }
+        : doc
+    )))
+    setShareDoc(current => (current ? { ...current, public_token: row.public_token, public_role: row.public_role } : current))
+  }
+
   return (
-    <div className="max-w-[760px] mx-auto px-5 py-8">
-      <div className="flex items-center gap-4 mb-6">
-        <h1 className="text-2xl font-bold">Dokumenty</h1>
-        <button
-          type="button"
-          onClick={createDoc}
-          disabled={creating}
-          className="ml-auto bg-ctrl-accent text-white px-4 py-2 text-[12px] font-bold tracking-[1px] uppercase disabled:opacity-50"
-        >
-          {creating ? 'Vytvářím…' : 'Nový dokument'}
-        </button>
-      </div>
+    <div className="gdocs-home">
+      <h2 className="gdocs-section-label">Vytvořit nový dokument</h2>
+      <button type="button" className="gdocs-create" onClick={createDoc} disabled={creating} aria-label="Nový dokument">
+        <span className="gdocs-plus" aria-hidden>
+          <span />
+          <span />
+        </span>
+      </button>
 
-      {loading && <p className="font-mono text-[11px] tracking-[2px] uppercase text-ctrl-text2">Načítám…</p>}
-      {error && <p className="text-sm text-ctrl-danger mb-4">{error}</p>}
+      {error && <p className="mt-4 text-sm text-[#d93025]">{error}</p>}
 
-      {!loading && !error && docs.length === 0 && (
-        <p className="text-ctrl-text2">Zatím tu nemáš žádné dokumenty.</p>
+      <h2 className="gdocs-section-label" style={{ marginTop: 36 }}>Poslední dokumenty</h2>
+      {loading && <p className="text-sm text-[#5f6368]">Načítám…</p>}
+      {!loading && visible.length === 0 && (
+        <p className="text-sm text-[#5f6368]">
+          {docs.length === 0 ? 'Zatím tu nemáš žádné dokumenty.' : 'Nic neodpovídá hledání.'}
+        </p>
       )}
-
-      <div className="flex flex-col gap-2">
-        {docs.map(doc => {
-          const badge = badgeFor(doc, userId)
-          const when = formatDate(doc.updated_at)
+      <div className="gdocs-grid">
+        {visible.map(doc => {
+          const owner = isOwner(doc, userId)
+          const renameAllowed = canRename(doc, userId)
           return (
-            <button
-              key={doc.id}
-              type="button"
-              onClick={() => navigate(`/d/${doc.id}`)}
-              className="w-full text-left px-4 py-3 bg-ctrl-panel border border-ctrl-border hover:border-[rgba(42,107,255,0.45)] transition-colors"
-            >
-              <div className="flex items-center gap-3">
-                <span className="font-semibold truncate">{doc.title || 'Bez názvu'}</span>
-                <span className={`ml-auto shrink-0 font-mono text-[9px] tracking-[1px] uppercase border px-2 py-0.5 ${badgeCls[badge]}`}>
-                  {badge}
-                </span>
-              </div>
-              {when && (
-                <div className="mt-1 font-mono text-[10px] tracking-wide text-ctrl-text3">
-                  Upraveno {when}
+            <div key={doc.id} className="gdocs-card">
+              <button type="button" className="gdocs-card-open" onClick={() => navigate(`/d/${doc.id}`)}>
+                <div className="gdocs-card-sheet">{previewText(doc.content) || ' '}</div>
+                <div className="gdocs-card-meta">
+                  <DocMark />
+                  <div className="min-w-0">
+                    <div className="gdocs-card-title">{doc.title || 'Bez názvu'}</div>
+                    <div className="gdocs-card-when">{openedLabel(doc.updated_at)}</div>
+                  </div>
+                </div>
+              </button>
+              <button
+                type="button"
+                className="gdocs-card-more"
+                data-doc-menu
+                aria-label={`Akce pro ${doc.title || 'Bez názvu'}`}
+                aria-expanded={menuId === doc.id}
+                onClick={() => setMenuId(current => (current === doc.id ? null : doc.id))}
+              >
+                ⋮
+              </button>
+              {menuId === doc.id && (
+                <div className="gdocs-menu-panel gdocs-card-menu" data-doc-menu>
+                  <button type="button" disabled={!renameAllowed} onClick={() => openRename(doc)}>Přejmenovat</button>
+                  <button type="button" disabled={!owner} onClick={() => { setMenuId(null); setShareDoc(doc) }}>Sdílet</button>
+                  <button type="button" disabled={!owner} onClick={() => { setMenuId(null); setDeleteDoc(doc) }}>Smazat</button>
                 </div>
               )}
-            </button>
+            </div>
           )
         })}
       </div>
+
+      {renameDoc && (
+        <div className="gdocs-dialog-backdrop" onMouseDown={() => setRenameDoc(null)}>
+          <div className="gdocs-dialog" role="dialog" aria-labelledby="rename-title" onMouseDown={event => event.stopPropagation()}>
+            <h2 id="rename-title">Přejmenovat</h2>
+            <input
+              className="w-full px-3 py-2 text-sm mt-4"
+              value={renameTitle}
+              autoFocus
+              aria-label="Nový název"
+              onChange={event => setRenameTitle(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter') saveRename()
+              }}
+            />
+            <div className="flex justify-end gap-2 mt-4">
+              <button type="button" className="gdocs-quiet" onClick={() => setRenameDoc(null)}>Zrušit</button>
+              <button type="button" className="gdocs-share" disabled={renameBusy} onClick={saveRename}>
+                {renameBusy ? 'Ukládám…' : 'Uložit'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteDoc && (
+        <div className="gdocs-dialog-backdrop" onMouseDown={() => setDeleteDoc(null)}>
+          <div className="gdocs-dialog" role="dialog" aria-labelledby="delete-title" onMouseDown={event => event.stopPropagation()}>
+            <h2 id="delete-title">Smazat dokument?</h2>
+            <p className="text-sm text-[#444746] mt-3">{deleteDoc.title || 'Bez názvu'} se smaže i pro lidi, se kterými je sdílený.</p>
+            <div className="flex justify-end gap-2 mt-4">
+              <button type="button" className="gdocs-quiet" onClick={() => setDeleteDoc(null)}>Zrušit</button>
+              <button type="button" className="gdocs-share" disabled={deleteBusy} onClick={confirmDelete}>
+                {deleteBusy ? 'Mažu…' : 'Smazat'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {shareDoc && (
+        <ShareDialog
+          id={shareDoc.id}
+          publicToken={shareDoc.public_token}
+          publicRole={shareDoc.public_role}
+          onChanged={onShareChanged}
+          onClose={() => setShareDoc(null)}
+        />
+      )}
     </div>
   )
 }

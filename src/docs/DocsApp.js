@@ -4,6 +4,7 @@ import { clearPasswordRecovery, isPasswordRecoveryPending, supabase } from '../s
 import { LoginPage } from '../pages/LoginPage'
 import { ResetPasswordPage } from '../pages/ResetPasswordPage'
 import { portalOrigin } from './hosts'
+import { DocMark } from './DocMark'
 import { DocsListPage } from './DocsListPage'
 import { DocsEditorPage } from './DocsEditorPage'
 import { PublicDocPage } from './PublicDocPage'
@@ -11,19 +12,27 @@ import './docs.css'
 
 function DocsLoading() {
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen bg-ctrl-bg gap-4">
-      <img src="/ctrl_logo_bez_pozadi.png" alt="CTRL" className="h-20 w-auto" />
-      <div className="font-mono text-[11px] tracking-[3px] text-ctrl-text2 uppercase animate-pulse-slow">Načítám...</div>
+    <div className="gdocs-app flex flex-col items-center justify-center gap-4">
+      <DocMark brand />
+      <div className="text-sm text-[#5f6368]">Načítám…</div>
     </div>
   )
 }
 
-function EditorRoute({ userId }) {
+function initials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
+  if (!parts.length) return '?'
+  return parts.slice(0, 2).map(part => part[0]).join('').toUpperCase()
+}
+
+function EditorRoute({ userId, initials, userName }) {
   const { id } = useParams()
-  return <DocsEditorPage key={id} userId={userId} />
+  return <DocsEditorPage key={id} userId={userId} initials={initials} userName={userName} />
 }
 
 function DocsSession({ session }) {
+  const location = useLocation()
+  const [query, setQuery] = useState('')
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -60,40 +69,41 @@ function DocsSession({ session }) {
 
   if (error || !profile) {
     return (
-      <div className="min-h-screen bg-ctrl-bg text-ctrl-text flex items-center justify-center p-6">
+      <div className="gdocs-app flex items-center justify-center p-6">
         <div className="max-w-md text-center">
           <p className="mb-4">{error || 'Profil se nepodařilo načíst.'}</p>
-          <a href={portalOrigin()} className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-accent">Zpět do portálu</a>
+          <a href={portalOrigin()} className="text-sm text-[#1a73e8]">Zpět do portálu</a>
         </div>
       </div>
     )
   }
 
+  const inEditor = location.pathname.startsWith('/d/')
+
   return (
-    <div className="docs-print-root min-h-screen bg-ctrl-bg text-ctrl-text">
-      <header className="docs-no-print sticky top-0 z-20 h-[54px] bg-ctrl-panel border-b border-ctrl-border flex items-center gap-3 px-4 sm:px-6">
-        <a
-          href={portalOrigin()}
-          className="flex items-center gap-2 shrink-0 text-ctrl-text2 hover:text-ctrl-text"
-          title="Zpět do portálu"
-          aria-label="Zpět do portálu"
-        >
-          <img src="/ctrl_logo_bez_pozadi.png" alt="" className="h-8 w-auto" />
-          <span className="font-mono text-[10px] tracking-[2px] uppercase">Portál</span>
-        </a>
-        <span className="font-mono text-[10px] tracking-[3px] uppercase text-ctrl-text2">Dokumenty</span>
-        <span className="ml-auto truncate text-sm max-w-[40vw]">{profile.name}</span>
-        <button
-          type="button"
-          onClick={logout}
-          className="shrink-0 font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text2 hover:text-ctrl-danger"
-        >
-          Odhlásit
-        </button>
-      </header>
+    <div className="docs-print-root gdocs-app">
+      {!inEditor && (
+        <header className="docs-no-print gdocs-topbar">
+          <div className="gdocs-brand">
+            <DocMark brand />
+            Docs
+          </div>
+          <input
+            className="gdocs-search"
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+            placeholder="Hledat v dokumentech"
+            aria-label="Hledat v dokumentech"
+          />
+          <button type="button" className="gdocs-user" onClick={logout} title="Odhlásit">
+            <span className="truncate max-w-[160px]">{profile.name}</span>
+            <span className="gdocs-avatar" aria-hidden>{initials(profile.name)}</span>
+          </button>
+        </header>
+      )}
       <Routes>
-        <Route path="/" element={<DocsListPage userId={session.user.id} />} />
-        <Route path="/d/:id" element={<EditorRoute userId={session.user.id} />} />
+        <Route path="/" element={<DocsListPage userId={session.user.id} query={query} />} />
+        <Route path="/d/:id" element={<EditorRoute userId={session.user.id} initials={initials(profile.name)} userName={profile.name} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
@@ -152,6 +162,11 @@ function DocsGate() {
 }
 
 export function DocsApp() {
+  useEffect(() => {
+    document.body.classList.add('docs-plain')
+    return () => document.body.classList.remove('docs-plain')
+  }, [])
+
   return (
     <BrowserRouter>
       <DocsGate />
