@@ -4,6 +4,7 @@ import { cn } from '../lib/utils'
 import { formatTime } from '../lib/format'
 import { TextWithLinks } from './TextWithLinks'
 import { bucketPath } from '../lib/bucketSlug'
+import { parseGroupNotificationRef } from '../lib/notifications'
 import { IconBell } from './icons/NavIcons'
 
 function notificationPath(notification) {
@@ -11,8 +12,13 @@ function notificationPath(notification) {
     case 'task':
     case 'mention':
       return notification.bucket_target ? bucketPath(notification.bucket_target) : '/'
-    case 'direct':
+    case 'direct': {
+      const groupId = parseGroupNotificationRef(notification.ref_id)
+      if (groupId) return `/chat/skupina/${groupId}`
       return notification.ref_id ? `/chat/${notification.ref_id}` : '/chat'
+    }
+    case 'group':
+      return notification.ref_id ? `/chat/skupina/${notification.ref_id}` : '/chat'
     case 'document':
       return '/profil'
     case 'news':
