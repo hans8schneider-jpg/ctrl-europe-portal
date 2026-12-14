@@ -15,6 +15,7 @@ import {
   buildDirectMessageNotification,
   buildGroupMessageNotification,
   createNotification,
+  groupIdFromNotification,
   parseGroupNotificationRef,
 } from '../lib/notifications'
 
@@ -432,6 +433,18 @@ export function PeoplePage() {
     for (const partner of partners) map.set(String(partner.otherId).toLowerCase(), partner.unreadCount || 0)
     return map
   }, [partners])
+
+  const unreadByGroupId = useMemo(() => {
+    const map = new Map()
+    for (const item of notifications) {
+      if (item.read) continue
+      const id = groupIdFromNotification(item)
+      if (!id) continue
+      const key = String(id).toLowerCase()
+      map.set(key, (map.get(key) || 0) + 1)
+    }
+    return map
+  }, [notifications])
 
   const sortByRecent = useCallback((list) => (
     [...list].sort((a, b) => {
@@ -1008,11 +1021,13 @@ export function PeoplePage() {
               </div>
               {visibleGroupChats.map(chat => {
                 const active = String(chat.id) === String(groupId)
+                const unread = unreadByGroupId.get(String(chat.id).toLowerCase()) || 0
                 return (
                   <button
                     key={chat.id}
                     type="button"
                     aria-current={active ? 'true' : undefined}
+                    aria-label={unread > 0 ? `${chat.name}, ${unreadLabel(unread)}` : undefined}
                     className={cn(
                       'relative w-full text-left pl-3 pr-7 py-2.5 flex items-center gap-2.5 border-0 cursor-pointer bg-transparent transition-colors duration-150',
                       active
@@ -1039,12 +1054,16 @@ export function PeoplePage() {
                         {groupMemberLine(chat, members, profile.id)}
                       </span>
                     </span>
-                    {active && (
+                    {unread > 0 ? (
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-ctrl-danger text-white text-[9px] font-mono tabular-nums">
+                        {unread > 99 ? '99+' : unread}
+                      </span>
+                    ) : active ? (
                       <span
                         className="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-ctrl-accent shadow-[0_0_8px_2px_rgba(42,107,255,0.9)]"
                         aria-hidden
                       />
-                    )}
+                    ) : null}
                   </button>
                 )
               })}

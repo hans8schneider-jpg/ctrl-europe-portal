@@ -6,6 +6,7 @@ import { applyBucketRows } from '../constants/buckets'
 import {
   fetchNotificationsForUser,
   filterInAppNotifications,
+  groupIdFromNotification,
   markNotificationsRead,
   notificationVisibleToProfile,
 } from '../lib/notifications'
@@ -448,9 +449,16 @@ export function AppDataProvider({ session, children }) {
     return () => { supabase.removeChannel(channel) }
   }, [session?.user?.id, refreshChatInbox])
 
+  const groupChatUnreadTotal = useMemo(
+    () => notifications.reduce((sum, n) => (
+      !n.read && groupIdFromNotification(n) ? sum + 1 : sum
+    ), 0),
+    [notifications],
+  )
+
   const chatUnreadTotal = useMemo(
-    () => chatInbox.reduce((sum, row) => sum + (Number(row.unreadCount) || 0), 0),
-    [chatInbox],
+    () => chatInbox.reduce((sum, row) => sum + (Number(row.unreadCount) || 0), 0) + groupChatUnreadTotal,
+    [chatInbox, groupChatUnreadTotal],
   )
 
   const mentionCountByBucket = useMemo(() => {

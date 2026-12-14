@@ -182,6 +182,13 @@ export function parseGroupNotificationRef(refId) {
   return value.slice(GROUP_NOTIFICATION_REF_PREFIX.length)
 }
 
+export function groupIdFromNotification(notification) {
+  if (!notification) return null
+  if (notification.type === 'group') return notification.ref_id ? String(notification.ref_id) : null
+  if (notification.type === 'direct') return parseGroupNotificationRef(notification.ref_id)
+  return null
+}
+
 export function buildGroupMessageNotification({ authorName, groupName, messageText, recipientId, groupId }) {
   return {
     type: 'direct',
