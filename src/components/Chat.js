@@ -7,10 +7,10 @@ import { ChatUserAvatar } from './ChatUserAvatar'
 import { ChatMessageAttachments } from './ChatMessageAttachments'
 import { MemberModal } from './MemberModal'
 
-import { cn, getInitials, isUserOnline } from '../lib/utils'
+import { autosizeTextarea, cn, getInitials, isUserOnline } from '../lib/utils'
 import { useAppData } from '../context/AppDataContext'
 
-import { formatMessageTimestamp, parseTimestampCandidates } from '../lib/format'
+import { canEditMessage, formatMessageTimestamp } from '../lib/format'
 
 import { isAdmin } from '../lib/permissions'
 import {
@@ -20,18 +20,6 @@ import {
   validateChatAttachment,
 } from '../lib/chatAttachments'
 import { createNotification, buildChatNotification, buildMentionNotification } from '../lib/notifications'
-
-const MESSAGE_EDIT_WINDOW_MS = 10 * 60 * 1000
-
-function canEditMessage(msg) {
-  const candidates = parseTimestampCandidates(msg?.created_at)
-  if (!candidates.length) return false
-  const now = Date.now()
-  return candidates.some(t => {
-    const elapsed = now - t
-    return elapsed >= 0 && elapsed < MESSAGE_EDIT_WINDOW_MS
-  })
-}
 
 function currentUserMentionKey(name) {
   return name.replace(/\s/g, '').toLowerCase()
@@ -270,7 +258,9 @@ export function Chat({ profile, activeBucket }) {
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
 
-
+  useEffect(() => {
+    autosizeTextarea(inputRef.current)
+  }, [input])
 
   useEffect(() => {
     if (openMenuId == null) return
@@ -674,6 +664,18 @@ export function Chat({ profile, activeBucket }) {
                       onChange={e => setEditText(e.target.value)}
                       onKeyDown={e => {
                         if (e.key === 'Escape') cancelEdit()
+                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                          e.preventDefault()
+                          const el = e.target
+                          const start = el.selectionStart ?? editText.length
+                          const end = el.selectionEnd ?? start
+                          const next = `${editText.slice(0, start)}\n${editText.slice(end)}`
+                          setEditText(next)
+                          requestAnimationFrame(() => {
+                            el.selectionStart = el.selectionEnd = start + 1
+                          })
+                          return
+                        }
                         if (e.key === 'Enter' && !e.shiftKey) {
                           e.preventDefault()
                           saveEdit(m)
@@ -701,7 +703,7 @@ export function Chat({ profile, activeBucket }) {
                   </div>
                 ) : m.text ? (
                   <div className={cn(
-                    'text-[13px] leading-normal',
+                    'text-[13px] leading-normal whitespace-pre-wrap break-words',
                     isOwn ? 'text-ctrl-text pr-5' : mentionedMe ? 'text-ctrl-text' : 'text-ctrl-text2'
                   )}>
                     {renderMentionText(m.text, memberNameSet, profile.name, memberByMentionKey, openMemberFromMention)}
@@ -760,7 +762,7 @@ export function Chat({ profile, activeBucket }) {
           {uploadError && (
             <div className="text-ctrl-danger text-[11px] font-mono mb-2">{uploadError}</div>
           )}
-          <div className="flex gap-2 relative">
+          <div className="flex gap-2 relative items-end">
             {mentionCandidates.length > 0 && (
               <div className="absolute bottom-full left-0 right-0 mb-1 bg-ctrl-panel2 border border-ctrl-border shadow-[0_-4px_16px_rgba(0,0,0,0.4)] z-50 max-h-[200px] overflow-y-auto">
                 {mentionCandidates.map(c => (
@@ -796,9 +798,10 @@ export function Chat({ profile, activeBucket }) {
             >
               📎
             </button>
-            <input
+            <textarea
               ref={inputRef}
-              className="flex-1 bg-ctrl-panel border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent"
+              rows={1}
+              className="flex-1 bg-ctrl-panel border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug"
               placeholder="Napiš zprávu… nebo @jméno pro zmínku"
               value={input}
               disabled={uploading}
@@ -806,9 +809,28 @@ export function Chat({ profile, activeBucket }) {
               onKeyDown={e => {
                 if (mentionCandidates.length > 0) {
                   if (e.key === 'Escape') { e.preventDefault(); setMentionSearch(null); return }
-                  if (e.key === 'Enter') { e.preventDefault(); selectMention(mentionCandidates[0]); return }
+                  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                    e.preventDefault()
+                    selectMention(mentionCandidates[0])
+                    return
+                  }
                 }
-                if (e.key === 'Enter' && !e.shiftKey) sendMessage()
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault()
+                  const el = e.target
+                  const start = el.selectionStart ?? input.length
+                  const end = el.selectionEnd ?? start
+                  const next = `${input.slice(0, start)}\n${input.slice(end)}`
+                  handleInputChange({ target: { value: next, selectionStart: start + 1 } })
+                  requestAnimationFrame(() => {
+                    el.selectionStart = el.selectionEnd = start + 1
+                  })
+                  return
+                }
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  sendMessage()
+                }
               }}
             />
             <button

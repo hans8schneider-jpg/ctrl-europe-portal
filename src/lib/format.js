@@ -75,6 +75,19 @@ export const formatDate = (ts) => {
   return `${d.getDate()}. ${d.getMonth() + 1}. · ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+/** Okno pro úpravu vlastní zprávy (stejné jako RLS: 10 minut). */
+export const MESSAGE_EDIT_WINDOW_MS = 10 * 60 * 1000
+
+export function canEditMessage(msg) {
+  const candidates = parseTimestampCandidates(msg?.created_at)
+  if (!candidates.length) return false
+  const now = Date.now()
+  return candidates.some(t => {
+    const elapsed = now - t
+    return elapsed >= 0 && elapsed < MESSAGE_EDIT_WINDOW_MS
+  })
+}
+
 /** Čas u zprávy v chatu — po úpravě zobrazí „upraveno v …“. */
 export function formatMessageTimestamp(message) {
   if (message?.updated_at) {

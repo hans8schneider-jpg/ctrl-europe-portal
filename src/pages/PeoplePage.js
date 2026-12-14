@@ -6,8 +6,8 @@ import { useAppData } from '../context/AppDataContext'
 import { Sec } from '../components/ui/Sec'
 import { ChatUserAvatar } from '../components/ChatUserAvatar'
 import { ChatPersonCard } from '../components/ChatPersonCard'
-import { cn, getInitials, isUserOnline } from '../lib/utils'
-import { formatMessageTimestamp } from '../lib/format'
+import { autosizeTextarea, cn, getInitials, isUserOnline } from '../lib/utils'
+import { canEditMessage, formatMessageTimestamp } from '../lib/format'
 import { bucketDotCls } from '../constants/buckets'
 import { ensureDirectConversation, fetchPartnerReadAt, findDirectConversation, markDirectConversationRead } from '../lib/directChat'
 import { createGroupConversation, listMyGroupConversations, updateGroupMembers } from '../lib/groupChat'
@@ -400,11 +400,17 @@ export function PeoplePage() {
   const [memberBusyId, setMemberBusyId] = useState(null)
   const [memberError, setMemberError] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [openMenuId, setOpenMenuId] = useState(null)
+  const [editingId, setEditingId] = useState(null)
+  const [editText, setEditText] = useState('')
+  const [editSaving, setEditSaving] = useState(false)
+  const [editError, setEditError] = useState(null)
   const [profilePerson, setProfilePerson] = useState(null)
   const [reactions, setReactions] = useState([])
   const [reactionPickerId, setReactionPickerId] = useState(null)
   const [partnerReadAt, setPartnerReadAt] = useState(null)
   const bottomRef = useRef(null)
+  const composerRef = useRef(null)
   const partnersRef = useRef(partners)
   partnersRef.current = partners
 
@@ -704,6 +710,20 @@ export function PeoplePage() {
       .on(
         'postgres_changes',
         {
+          event: 'UPDATE',
+          schema: 'public',
+          table,
+          filter: `conversation_id=eq.${threadId}`,
+        },
+        payload => {
+          setMessages(prev => prev.map(m => (
+            m.id === payload.new.id ? { ...m, ...payload.new } : m
+          )))
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
           event: 'DELETE',
           schema: 'public',
           table,
@@ -719,6 +739,10 @@ export function PeoplePage() {
 
   useEffect(() => {
     setConfirmDeleteId(null)
+    setOpenMenuId(null)
+    setEditingId(null)
+    setEditText('')
+    setEditError(null)
     setReactionPickerId(null)
   }, [selected?.id, groupId])
 
@@ -779,18 +803,24 @@ export function PeoplePage() {
   }, [groupId, conversationId])
 
   useEffect(() => {
-    if (!reactionPickerId) return undefined
+    if (!reactionPickerId && openMenuId == null) return undefined
     const close = (event) => {
       if (event.target.closest?.('[data-reaction-root]')) return
+      if (event.target.closest?.('[data-chat-message-actions]')) return
       setReactionPickerId(null)
+      setOpenMenuId(null)
     }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
-  }, [reactionPickerId])
+  }, [reactionPickerId, openMenuId])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, selected?.id, groupId])
+
+  useEffect(() => {
+    autosizeTextarea(composerRef.current)
+  }, [input])
 
   const togglePick = (id) => {
     const key = String(id)
@@ -962,12 +992,61 @@ export function PeoplePage() {
 
   const removeMessage = async (message) => {
     setConfirmDeleteId(null)
+    setOpenMenuId(null)
     const { error: deleteError } = await supabase
       .from(groupId ? 'group_messages' : 'direct_messages')
       .delete()
       .eq('id', message.id)
       .eq('author_id', profile.id)
     if (deleteError) setError(deleteError.message || 'Zprávu se nepodařilo smazat.')
+  }
+
+  const startEdit = (message) => {
+    if (!canEditMessage(message)) return
+    setEditError(null)
+    setEditingId(message.id)
+    setEditText(message.text || '')
+    setOpenMenuId(null)
+    setConfirmDeleteId(null)
+    setReactionPickerId(null)
+  }
+
+  const cancelEdit = () => {
+    setEditingId(null)
+    setEditText('')
+    setEditError(null)
+  }
+
+  const saveEdit = async (message) => {
+    if (!canEditMessage(message) || editSaving) return
+    const text = editText.trim()
+    if (!text) return
+
+    setEditSaving(true)
+    setEditError(null)
+    const updatedAt = new Date().toISOString()
+    const { data, error: saveError } = await supabase
+      .from(groupId ? 'group_messages' : 'direct_messages')
+      .update({ text, updated_at: updatedAt })
+      .eq('id', message.id)
+      .eq('author_id', profile.id)
+      .select('id, text, updated_at')
+      .maybeSingle()
+    setEditSaving(false)
+
+    if (saveError || !data) {
+      setEditError(
+        saveError?.message?.includes('policy')
+          ? 'Úpravu zablokovalo oprávnění v databázi.'
+          : 'Úpravu se nepodařilo uložit.'
+      )
+      return
+    }
+
+    setMessages(prev => prev.map(m => (
+      m.id === message.id ? { ...m, text: data.text, updated_at: data.updated_at } : m
+    )))
+    cancelEdit()
   }
 
   return (
@@ -1279,6 +1358,9 @@ export function PeoplePage() {
               {messages.map(message => {
                 const mine = String(message.author_id) === String(profile.id)
                 const confirming = confirmDeleteId === message.id
+                const menuOpen = openMenuId === message.id
+                const editing = editingId === message.id
+                const editable = canEditMessage(message)
                 const messageReactions = groupedReactions(reactions, message.id, profile.id)
                 const pickerOpen = reactionPickerId === message.id
                 const reactionButton = (
@@ -1292,32 +1374,75 @@ export function PeoplePage() {
                         ? 'opacity-100 pointer-events-auto text-ctrl-text'
                         : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
                     )}
-                    onClick={() => setReactionPickerId(current => current === message.id ? null : message.id)}
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setReactionPickerId(current => current === message.id ? null : message.id)
+                    }}
                   >
                     ☺
                   </button>
                 )
                 return (
                   <div key={message.id} data-reaction-root className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
-                    {mine && (
-                      <button
-                        type="button"
-                        aria-label="Možnost smazat zprávu"
-                        aria-expanded={confirming}
-                        className={cn(
-                          'mb-1 shrink-0 w-7 h-7 rounded-full border-0 bg-transparent text-ctrl-text3 text-[16px] leading-none cursor-pointer transition-opacity flex items-center justify-center',
-                          confirming
-                            ? 'opacity-100 pointer-events-auto text-ctrl-text'
-                            : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
-                        )}
-                        onClick={() => setConfirmDeleteId(current => current === message.id ? null : message.id)}
+                    {mine && !editing && (
+                      <div
+                        className="relative mb-1 shrink-0"
+                        data-chat-message-actions
+                        onMouseDown={e => e.stopPropagation()}
                       >
-                        ···
-                      </button>
+                        <button
+                          type="button"
+                          aria-label="Akce se zprávou"
+                          aria-expanded={menuOpen || confirming}
+                          className={cn(
+                            'w-7 h-7 rounded-full border-0 bg-transparent text-ctrl-text3 text-[16px] leading-none cursor-pointer transition-opacity flex items-center justify-center',
+                            menuOpen || confirming
+                              ? 'opacity-100 pointer-events-auto text-ctrl-text'
+                              : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
+                          )}
+                          onClick={() => {
+                            setConfirmDeleteId(null)
+                            setReactionPickerId(null)
+                            setOpenMenuId(current => current === message.id ? null : message.id)
+                          }}
+                        >
+                          ···
+                        </button>
+                        {menuOpen && (
+                          <div className="absolute bottom-full right-0 mb-1 z-20 min-w-[120px] bg-ctrl-panel2 border border-ctrl-border shadow-[0_8px_24px_rgba(0,0,0,0.5)] rounded-md overflow-hidden">
+                            <button
+                              type="button"
+                              className={cn(
+                                'w-full text-left py-2 px-3 text-[11px] font-mono transition-colors duration-200',
+                                editable
+                                  ? 'text-ctrl-text hover:bg-ctrl-panel'
+                                  : 'text-ctrl-text3 cursor-not-allowed opacity-50'
+                              )}
+                              title={editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání'}
+                              disabled={!editable}
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => startEdit(message)}
+                            >
+                              Upravit
+                            </button>
+                            <button
+                              type="button"
+                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-danger hover:bg-[rgba(255,51,102,0.1)] transition-colors duration-200"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => {
+                                setOpenMenuId(null)
+                                setConfirmDeleteId(message.id)
+                              }}
+                            >
+                              Smazat
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
-                    {mine && reactionButton}
+                    {mine && !editing && reactionButton}
                     <div className="max-w-[min(85%,26rem)]">
-                      {pickerOpen && (
+                      {pickerOpen && !editing && (
                         <div className={cn('mb-1 flex gap-1', mine ? 'justify-end' : 'justify-start')}>
                           {MESSAGE_REACTIONS.map(emoji => {
                             const active = messageReactions.some(item => item.emoji === emoji && item.mine)
@@ -1359,16 +1484,72 @@ export function PeoplePage() {
                             {authorName(members, message.author_id)}
                           </button>
                         )}
-                        <div className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">{linkify(message.text, mine)}</div>
-                        <div className={cn(
-                          'mt-1 flex items-center gap-1 font-mono text-[9px]',
-                          mine ? 'justify-end text-white/70' : 'text-ctrl-text3',
-                        )}>
-                          <span>{formatMessageTimestamp(message)}</span>
-                          {mine && !activeGroup && (
-                            <ReadMarks seen={messageWasSeen(message, partnerReadAt)} />
-                          )}
-                        </div>
+                        {editing ? (
+                          <div onClick={e => e.stopPropagation()}>
+                            {editError && (
+                              <div className="text-white/90 text-[10px] font-mono mb-2 bg-[rgba(255,51,102,0.35)] px-2 py-1 rounded">
+                                {editError}
+                              </div>
+                            )}
+                            <textarea
+                              className="w-full min-h-[60px] bg-white/15 border border-white/30 text-white py-2 px-2.5 text-[16px] lg:text-[13px] font-sans outline-none resize-y focus:border-white placeholder:text-white/50"
+                              value={editText}
+                              disabled={editSaving}
+                              autoFocus
+                              onChange={e => setEditText(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === 'Escape') cancelEdit()
+                                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                                  e.preventDefault()
+                                  const el = e.target
+                                  const start = el.selectionStart ?? editText.length
+                                  const end = el.selectionEnd ?? start
+                                  const next = `${editText.slice(0, start)}\n${editText.slice(end)}`
+                                  setEditText(next)
+                                  requestAnimationFrame(() => {
+                                    el.selectionStart = el.selectionEnd = start + 1
+                                  })
+                                  return
+                                }
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                  e.preventDefault()
+                                  saveEdit(message)
+                                }
+                              }}
+                            />
+                            <div className="flex gap-2 mt-2 justify-end">
+                              <button
+                                type="button"
+                                className="text-[10px] font-mono text-white/70 hover:text-white transition-colors"
+                                disabled={editSaving}
+                                onClick={cancelEdit}
+                              >
+                                Zrušit
+                              </button>
+                              <button
+                                type="button"
+                                className="text-[10px] font-mono text-white hover:text-white/90 transition-colors disabled:opacity-50"
+                                disabled={editSaving || !editable || !editText.trim()}
+                                onClick={() => saveEdit(message)}
+                              >
+                                {editSaving ? '…' : 'Uložit'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">{linkify(message.text, mine)}</div>
+                        )}
+                        {!editing && (
+                          <div className={cn(
+                            'mt-1 flex items-center gap-1 font-mono text-[9px]',
+                            mine ? 'justify-end text-white/70' : 'text-ctrl-text3',
+                          )}>
+                            <span>{formatMessageTimestamp(message)}</span>
+                            {mine && !activeGroup && (
+                              <ReadMarks seen={messageWasSeen(message, partnerReadAt)} />
+                            )}
+                          </div>
+                        )}
                       </div>
                       {confirming && (
                         <div className="mt-1.5 flex items-center justify-end gap-2">
@@ -1389,7 +1570,7 @@ export function PeoplePage() {
                           </button>
                         </div>
                       )}
-                      {messageReactions.length > 0 && (
+                      {messageReactions.length > 0 && !editing && (
                         <div className={cn('mt-1 flex flex-wrap gap-1', mine ? 'justify-end' : 'justify-start')}>
                           {messageReactions.map(item => (
                             <button
@@ -1419,14 +1600,28 @@ export function PeoplePage() {
 
             <div className="shrink-0 px-4 py-3 border-t border-ctrl-border">
               {error && <div className="text-ctrl-danger text-[11px] font-mono mb-2">{error}</div>}
-              <div className="flex gap-2">
-                <input
-                  className="flex-1 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none rounded-xl focus:border-ctrl-accent"
+              <div className="flex gap-2 items-end">
+                <textarea
+                  ref={composerRef}
+                  rows={1}
+                  className="flex-1 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none rounded-xl focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug"
                   placeholder={selected ? `Napsat ${selected.name.split(' ')[0]}…` : `Napsat do ${activeGroup.name}…`}
                   value={input}
                   disabled={sending}
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={e => {
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault()
+                      const el = e.target
+                      const start = el.selectionStart ?? input.length
+                      const end = el.selectionEnd ?? start
+                      const next = `${input.slice(0, start)}\n${input.slice(end)}`
+                      setInput(next)
+                      requestAnimationFrame(() => {
+                        el.selectionStart = el.selectionEnd = start + 1
+                      })
+                      return
+                    }
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault()
                       send()
