@@ -168,13 +168,27 @@ export function buildDirectMessageNotification({ authorName, messageText, recipi
   }
 }
 
+// DB check constraint allows type "direct", not "group".
+// Group chats reuse direct + ref_id "group:<conversationId>".
+export const GROUP_NOTIFICATION_REF_PREFIX = 'group:'
+
+export function groupNotificationRef(groupId) {
+  return `${GROUP_NOTIFICATION_REF_PREFIX}${groupId}`
+}
+
+export function parseGroupNotificationRef(refId) {
+  const value = String(refId || '')
+  if (!value.toLowerCase().startsWith(GROUP_NOTIFICATION_REF_PREFIX)) return null
+  return value.slice(GROUP_NOTIFICATION_REF_PREFIX.length)
+}
+
 export function buildGroupMessageNotification({ authorName, groupName, messageText, recipientId, groupId }) {
   return {
-    type: 'group',
+    type: 'direct',
     title: groupName ? `${authorName} · ${groupName}` : authorName,
     body: previewMessage(messageText, 'Nová zpráva'),
     user_target: recipientId,
-    ref_id: groupId,
+    ref_id: groupNotificationRef(groupId),
     bucket_target: null,
   }
 }

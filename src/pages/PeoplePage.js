@@ -15,6 +15,7 @@ import {
   buildDirectMessageNotification,
   buildGroupMessageNotification,
   createNotification,
+  parseGroupNotificationRef,
 } from '../lib/notifications'
 
 const GROUP_ORDER = [
@@ -623,13 +624,20 @@ export function PeoplePage() {
   useEffect(() => {
     const ids = groupId
       ? notifications
-        .filter(item => item.type === 'group' && !item.read && sameId(item.ref_id, groupId))
+        .filter(item => {
+          if (item.read) return false
+          if (item.type === 'group') return sameId(item.ref_id, groupId)
+          if (item.type !== 'direct') return false
+          const fromRef = parseGroupNotificationRef(item.ref_id)
+          return fromRef ? sameId(fromRef, groupId) : false
+        })
         .map(item => item.id)
       : selected?.id
         ? notifications
           .filter(item => (
             item.type === 'direct'
             && !item.read
+            && !parseGroupNotificationRef(item.ref_id)
             && (sameId(item.created_by, selected.id) || sameId(item.ref_id, selected.id))
           ))
           .map(item => item.id)
