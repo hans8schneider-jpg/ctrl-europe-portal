@@ -96,6 +96,10 @@ function notificationUrl(notification: NotificationRow, portalUrl: string) {
     return `${base}/chat/${refId}`;
   }
 
+  if (type === "work_report" || type === "work_report_reminder") {
+    return `${base}/reporty`;
+  }
+
   if ((type === "task" || type === "mention" || type === "chat") && bucketTarget) {
     return `${base}/bunka/${bucketToSlug(bucketTarget)}`;
   }

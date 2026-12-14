@@ -42,13 +42,57 @@ export function shouldShowReportReminder({ now = new Date(), lastReportAt, ackCy
   return { show: true, cycleKey: cycle };
 }
 
+export function cycleStartDate(cycleKey = currentReportCycleKey()) {
+  const [y, m, d] = cycleKey.split("-").map(Number);
+  return new Date(y, m - 1, d, 0, 0, 0, 0);
+}
+
+/** True if author already sent a report in the current biweekly cycle. */
+export function hasReportForCurrentCycle(reports, now = new Date()) {
+  const cycleStart = cycleStartDate(currentReportCycleKey(now));
+  return (reports || []).some((r) => {
+    const created = new Date(r.created_at);
+    return Number.isFinite(created.getTime()) && created >= cycleStart;
+  });
+}
+
+export function latestCycleReport(reports, now = new Date()) {
+  const cycleStart = cycleStartDate(currentReportCycleKey(now));
+  return (reports || []).find((r) => {
+    const created = new Date(r.created_at);
+    return Number.isFinite(created.getTime()) && created >= cycleStart;
+  }) || null;
+}
+
 export function defaultPeriodFrom(lastReportAt, now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
   if (lastReportAt) {
     const d = new Date(lastReportAt);
     d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
+    const from = d.toISOString().slice(0, 10);
+    // Avoid inverted range when last report was today / in the future relative to "to"
+    if (from > today) return today;
+    return from;
   }
   const d = new Date(now);
   d.setDate(d.getDate() - 14);
   return d.toISOString().slice(0, 10);
+}
+
+export function formatCycleDateCs(cycleKey = currentReportCycleKey()) {
+  const start = cycleStartDate(cycleKey);
+  return start.toLocaleDateString("cs-CZ", {
+    weekday: "long",
+    day: "numeric",
+    month: "numeric",
+    year: "numeric",
+  });
+}
+
+/** Next even-week Friday strictly after the current cycle start. */
+export function nextReportCycleKey(now = new Date()) {
+  const start = cycleStartDate(currentReportCycleKey(now));
+  const d = new Date(start);
+  d.setDate(d.getDate() + 14);
+  return currentReportCycleKey(d);
 }
