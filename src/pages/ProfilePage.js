@@ -407,7 +407,10 @@ export function ProfilePage() {
 
           <NotificationSettings profile={profile} />
 
-          <AssociationDocuments className={cn(panelCls, "p-5")} />
+          <AssociationDocuments
+            className={cn(panelCls, "p-5")}
+            profile={profile}
+          />
 
           <div className={cn(panelCls, "p-5")}>
             <div className="flex flex-wrap items-start justify-between gap-3">

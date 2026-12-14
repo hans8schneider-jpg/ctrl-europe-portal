@@ -249,5 +249,27 @@ Deno.serve(async (req) => {
     }
   }
 
+  // Auto-assign new members to document templates that opt in
+  try {
+    const { data: autoTpls } = await supabase
+      .from("document_templates")
+      .select("id, audience_member_ids, audience_type")
+      .eq("active", true)
+      .eq("auto_assign_new_members", true);
+    for (const tpl of autoTpls || []) {
+      const ids = Array.isArray(tpl.audience_member_ids) ? [...tpl.audience_member_ids] : [];
+      if (!ids.includes(userId)) ids.push(userId);
+      await supabase
+        .from("document_templates")
+        .update({
+          audience_type: tpl.audience_type === "all" ? "members" : tpl.audience_type,
+          audience_member_ids: ids,
+        })
+        .eq("id", tpl.id);
+    }
+  } catch (autoErr) {
+    console.error("document_auto_assign_failed", autoErr);
+  }
+
   return json(200, { created: true, username, name }, origin);
 });

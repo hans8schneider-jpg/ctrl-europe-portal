@@ -18,6 +18,7 @@ import { MobileBottomNav } from "../MobileBottomNav";
 import { MyTasksNav } from "../MyTasksNav";
 import { NotificationsDropdown } from "../NotificationsDropdown";
 import { ReportModal } from "../ReportModal";
+import { WorkReportReminderModal } from "../WorkReportReminderModal";
 import {
   IconAdmin,
   IconArrowLeft,
@@ -26,7 +27,9 @@ import {
   IconChat,
   IconProfile,
   IconReport,
+  IconTasks,
 } from "../icons/NavIcons";
+import { shouldShowReportReminder } from "../../lib/workReports";
 
 function IconNewsletter({ className = "w-[18px] h-[18px] shrink-0" }) {
   return (
@@ -51,6 +54,7 @@ const NAV_MAIN = [
   { path: "/", label: "Nástěnka", Icon: IconDashboard, end: true },
   { path: "/bunky", label: "Buňky", Icon: IconCells },
   { path: "/chat", label: "Chat", Icon: IconChat },
+  { path: "/reporty", label: "Reporty", Icon: IconTasks },
   { path: "/profil", label: "Profil", Icon: IconProfile },
 ];
 
@@ -69,6 +73,7 @@ const PAGE_TITLES = {
   "/bunky": "Buňky",
   "/chat": "Chat",
   "/moje-ukoly": "Moje úkoly",
+  "/reporty": "Pracovní reporty",
   "/profil": "Profil",
   "/admin": "Admin",
   "/newsletter": "Newsletter",
@@ -91,8 +96,60 @@ export function AppLayout() {
   } = useAppData();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [workReportReminder, setWorkReportReminder] = useState(null);
   const profileMenuRef = useRef(null);
   const isFirstPath = useRef(true);
+
+  useEffect(() => {
+    if (!profile?.id) return;
+    let cancelled = false;
+    (async () => {
+      const [{ data: lastReports }, { data: acks }] = await Promise.all([
+        supabase
+          .from("work_reports")
+          .select("created_at")
+          .eq("author_id", profile.id)
+          .order("created_at", { ascending: false })
+          .limit(1),
+        supabase
+          .from("work_report_reminder_acks")
+          .select("cycle_key")
+          .eq("profile_id", profile.id),
+      ]);
+      if (cancelled) return;
+      const lastReportAt = lastReports?.[0]?.created_at || null;
+      const ackKeys = new Set((acks || []).map((a) => a.cycle_key));
+      const check = shouldShowReportReminder({ lastReportAt });
+      if (check.show && !ackKeys.has(check.cycleKey)) {
+        setWorkReportReminder(check.cycleKey);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id]);
+
+  const dismissWorkReportReminder = async () => {
+    const cycleKey = workReportReminder;
+    setWorkReportReminder(null);
+    if (!cycleKey || !profile?.id) return;
+    await supabase.from("work_report_reminder_acks").upsert({
+      profile_id: profile.id,
+      cycle_key: cycleKey,
+      shown_at: new Date().toISOString(),
+    });
+    // also leave a notification
+    await supabase.from("notifications").insert([
+      {
+        user_target: profile.id,
+        type: "work_report_reminder",
+        title: "Připomínka: pracovní report",
+        body: "Je čas poslat report za aktuální cyklus.",
+        created_by: profile.id,
+        ref_id: cycleKey,
+      },
+    ]);
+  };
 
   useEffect(() => {
     if (!profile) return;
@@ -468,6 +525,13 @@ export function AppLayout() {
         <ReportModal
           profile={profile}
           onClose={() => setReportModalOpen(false)}
+        />
+      )}
+
+      {workReportReminder && (
+        <WorkReportReminderModal
+          cycleKey={workReportReminder}
+          onDismiss={dismissWorkReportReminder}
         />
       )}
     </div>
