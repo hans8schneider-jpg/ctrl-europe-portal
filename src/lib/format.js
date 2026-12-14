@@ -96,3 +96,50 @@ export function formatMessageTimestamp(message) {
   }
   return formatDate(message?.created_at)
 }
+
+const CHAT_WEEKDAYS = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota']
+
+function startOfLocalDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+}
+
+function messageDate(ts) {
+  const ms = parseTimestamp(ts)
+  if (ms == null) return null
+  const date = new Date(ms)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+export function formatMessageClock(ts) {
+  const date = messageDate(ts)
+  if (!date) return ''
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+export function messageDayKey(ts) {
+  const date = messageDate(ts)
+  if (!date) return ''
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+}
+
+export function formatChatDayLabel(ts) {
+  const date = messageDate(ts)
+  if (!date) return ''
+  const diffDays = Math.round((startOfLocalDay(new Date()) - startOfLocalDay(date)) / 86400000)
+  if (diffDays === 0) return 'Dnes'
+  if (diffDays === 1) return 'Včera'
+  const weekday = CHAT_WEEKDAYS[date.getDay()]
+  const label = `${weekday} ${date.getDate()}. ${date.getMonth() + 1}.`
+  const titled = label.charAt(0).toUpperCase() + label.slice(1)
+  if (date.getFullYear() !== new Date().getFullYear()) return `${titled} ${date.getFullYear()}`
+  return titled
+}
+
+/** Jen čas v bublině; datum je v denním nadpisu. */
+export function formatMessageTimeLabel(message) {
+  if (message?.updated_at) {
+    const clock = formatMessageClock(message.updated_at)
+    return clock ? `upraveno ${clock}` : ''
+  }
+  return formatMessageClock(message?.created_at)
+}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { Fragment, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 
 import { supabase } from '../supabase'
 
@@ -10,7 +10,9 @@ import { MemberModal } from './MemberModal'
 import { autosizeTextarea, cn, getInitials, isUserOnline } from '../lib/utils'
 import { useAppData } from '../context/AppDataContext'
 
-import { canEditMessage, formatMessageTimestamp } from '../lib/format'
+import { canEditMessage, formatChatDayLabel, formatMessageTimeLabel, messageDayKey } from '../lib/format'
+import { buildReplySnapshot } from '../lib/messageReply'
+import { MessageReplyQuote, ReplyComposerBanner } from './MessageReplyQuote'
 
 import { isAdmin } from '../lib/permissions'
 import {
@@ -116,6 +118,7 @@ export function Chat({ profile, activeBucket }) {
   const [editText, setEditText] = useState('')
   const [editSaving, setEditSaving] = useState(false)
   const [editError, setEditError] = useState(null)
+  const [replyingTo, setReplyingTo] = useState(null)
 
   const [mentionSearch, setMentionSearch] = useState(null)
   const [pendingMentions, setPendingMentions] = useState([])
@@ -148,11 +151,16 @@ export function Chat({ profile, activeBucket }) {
     const vsichni = { id: '__vsichni__', name: 'všichni' }
     const matched = members
       .filter(m => String(m.id) !== String(profile.id))
+      .filter(m => {
+        const memberships = m.memberships ?? []
+        if (memberships.length) return memberships.some(mm => mm.bucket === bucket)
+        return m.bucket === bucket
+      })
       .filter(m => !q || m.name.toLowerCase().includes(q) || m.name.replace(/\s/g, '').toLowerCase().includes(q))
       .map(m => ({ id: m.id, name: m.name }))
     const showVsichni = !q || 'všichni'.startsWith(q)
     return [...(showVsichni ? [vsichni] : []), ...matched].slice(0, 8)
-  }, [mentionSearch, members, profile.id])
+  }, [mentionSearch, members, profile.id, bucket])
 
 
 
@@ -216,6 +224,11 @@ export function Chat({ profile, activeBucket }) {
     return () => { supabase.removeChannel(channel) }
 
   }, [loadMessages, bucket])
+
+  useEffect(() => {
+    setReplyingTo(null)
+    setOpenMenuId(null)
+  }, [bucket])
 
   useEffect(() => {
     const map = {}
@@ -342,6 +355,18 @@ export function Chat({ profile, activeBucket }) {
     }, 0)
   }
 
+  const startReply = (msg) => {
+    if (!canWrite) return
+    const name = String(msg.author_id).toLowerCase() === String(profile.id).toLowerCase()
+      ? 'Ty'
+      : (msg.author_name || 'Neznámý')
+    const snapshot = buildReplySnapshot(msg, name)
+    if (!snapshot) return
+    setReplyingTo(snapshot)
+    setOpenMenuId(null)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }
+
   const sendMessage = async () => {
     if (!canWrite || uploading) return
     const text = input.trim()
@@ -351,6 +376,11 @@ export function Chat({ profile, activeBucket }) {
     setUploadError(null)
     let attachments = []
     const mentionsSnapshot = [...pendingMentions]
+    const replyFields = replyingTo ? {
+      reply_to_id: replyingTo.reply_to_id,
+      reply_to_author_name: replyingTo.reply_to_author_name,
+      reply_to_snippet: replyingTo.reply_to_snippet,
+    } : {}
     try {
       if (pendingFiles.length) {
         attachments = await uploadChatAttachments(supabase, bucket, profile.id, pendingFiles)
@@ -363,11 +393,13 @@ export function Chat({ profile, activeBucket }) {
         author_initials: getInitials(profile.name),
         bucket,
         pinned: false,
+        ...replyFields,
       }])
       if (error) throw error
       setInput('')
       setPendingFiles([])
       setPendingMentions([])
+      setReplyingTo(null)
 
       await Promise.allSettled([
         createNotification({
@@ -516,13 +548,20 @@ export function Chat({ profile, activeBucket }) {
           const editable = isOwn && canEditMessage(m)
           const { status, isOnline } = getAuthorPresence(m.author_id)
           const dropdownOpensDown = idx < 3
+          const previous = messages[idx - 1]
+          const showDay = messageDayKey(m.created_at) !== messageDayKey(previous?.created_at)
 
           return (
-
+            <Fragment key={m.id}>
+            {showDay && (
+              <div className="flex justify-center pt-1 pb-0.5 w-full">
+                <span className="font-mono text-[10px] tracking-wide text-ctrl-text3">
+                  {formatChatDayLabel(m.created_at)}
+                </span>
+              </div>
+            )}
             <div
-
-              key={m.id}
-
+              id={`msg-${m.id}`}
               className={cn(
 
                 'flex gap-2.5 items-end animate-fade-in group w-full',
@@ -558,7 +597,7 @@ export function Chat({ profile, activeBucket }) {
 
               >
 
-                {isOwn && editingId !== m.id && (
+                {editingId !== m.id && canWrite && (
 
                   <div
                     className="absolute top-1 right-1"
@@ -575,10 +614,10 @@ export function Chat({ profile, activeBucket }) {
                         'w-5 h-5 flex items-center justify-center text-[15px] leading-none cursor-pointer rounded-sm transition-all duration-200',
 
                         openMenuId === m.id
-
-                          ? 'text-white bg-white/20'
-
-                          : 'text-white hover:text-white hover:bg-white/15 [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]'
+                          ? (isOwn ? 'text-white bg-white/20' : 'text-ctrl-text bg-ctrl-panel2')
+                          : (isOwn
+                            ? 'text-white hover:text-white hover:bg-white/15 [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]'
+                            : 'text-ctrl-text3 hover:text-ctrl-text hover:bg-ctrl-panel2 opacity-0 group-hover:opacity-100 max-[900px]:opacity-70')
 
                       )}
 
@@ -598,34 +637,41 @@ export function Chat({ profile, activeBucket }) {
 
                         <button
                           type="button"
-                          className={cn(
-                            'w-full text-left py-2 px-3 text-[11px] font-mono transition-colors duration-200',
-                            editable
-                              ? 'text-ctrl-text hover:bg-ctrl-panel'
-                              : 'text-ctrl-text3 cursor-not-allowed opacity-50'
-                          )}
-                          title={editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání'}
-                          disabled={!editable}
+                          className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
                           onMouseDown={e => e.stopPropagation()}
-                          onClick={() => startEdit(m)}
+                          onClick={() => startReply(m)}
                         >
-                          Upravit
+                          Odpovědět
                         </button>
 
-                        <button
+                        {isOwn && (
+                          <>
+                            <button
+                              type="button"
+                              className={cn(
+                                'w-full text-left py-2 px-3 text-[11px] font-mono transition-colors duration-200',
+                                editable
+                                  ? 'text-ctrl-text hover:bg-ctrl-panel'
+                                  : 'text-ctrl-text3 cursor-not-allowed opacity-50'
+                              )}
+                              title={editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání'}
+                              disabled={!editable}
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => startEdit(m)}
+                            >
+                              Upravit
+                            </button>
 
-                          type="button"
-
-                          className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-danger hover:bg-[rgba(255,51,102,0.1)] transition-colors duration-200"
-
-                          onMouseDown={e => e.stopPropagation()}
-                          onClick={() => deleteMessage(m)}
-
-                        >
-
-                          Smazat
-
-                        </button>
+                            <button
+                              type="button"
+                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-danger hover:bg-[rgba(255,51,102,0.1)] transition-colors duration-200"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => deleteMessage(m)}
+                            >
+                              Smazat
+                            </button>
+                          </>
+                        )}
 
                       </div>
 
@@ -637,7 +683,7 @@ export function Chat({ profile, activeBucket }) {
 
                 {!isOwn && (
 
-                  <div className="font-mono text-[9px] tracking-wide uppercase mb-0.5 flex items-center gap-1.5 text-ctrl-text2">
+                  <div className="font-mono text-[9px] tracking-wide uppercase mb-0.5 flex items-center gap-1.5 text-ctrl-text2 pr-5">
 
                     {m.author_name}
 
@@ -649,6 +695,20 @@ export function Chat({ profile, activeBucket }) {
 
                   </div>
 
+                )}
+
+                {editingId !== m.id && (
+                  <MessageReplyQuote
+                    message={m}
+                    mine={isOwn}
+                    onClick={() => {
+                      if (!m.reply_to_id) return
+                      document.getElementById(`msg-${m.reply_to_id}`)?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                      })
+                    }}
+                  />
                 )}
 
                 {editingId === m.id ? (
@@ -712,7 +772,7 @@ export function Chat({ profile, activeBucket }) {
                 <ChatMessageAttachments attachments={m.attachments} isOwn={isOwn} />
 
                 <div className={cn('font-mono text-[9px] text-ctrl-text2 mt-1', isOwn && 'text-right')}>
-                  {formatMessageTimestamp(m)}
+                  {formatMessageTimeLabel(m)}
                 </div>
 
               </div>
@@ -728,6 +788,7 @@ export function Chat({ profile, activeBucket }) {
               )}
 
             </div>
+            </Fragment>
 
           )
 
@@ -762,6 +823,7 @@ export function Chat({ profile, activeBucket }) {
           {uploadError && (
             <div className="text-ctrl-danger text-[11px] font-mono mb-2">{uploadError}</div>
           )}
+          <ReplyComposerBanner reply={replyingTo} onCancel={() => setReplyingTo(null)} />
           <div className="flex gap-2 relative items-end">
             {mentionCandidates.length > 0 && (
               <div className="absolute bottom-full left-0 right-0 mb-1 bg-ctrl-panel2 border border-ctrl-border shadow-[0_-4px_16px_rgba(0,0,0,0.4)] z-50 max-h-[200px] overflow-y-auto">
