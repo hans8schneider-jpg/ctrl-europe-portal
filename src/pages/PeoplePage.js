@@ -10,6 +10,7 @@ import { autosizeTextarea, cn, getInitials, isUserOnline } from '../lib/utils'
 import { canEditMessage, formatChatDayLabel, formatMessageTimeLabel, messageDayKey } from '../lib/format'
 import { buildReplySnapshot } from '../lib/messageReply'
 import { MessageReplyQuote, ReplyComposerBanner } from '../components/MessageReplyQuote'
+import { PinnedMessageBanner } from '../components/PinnedMessageBanner'
 import { bucketDotCls } from '../constants/buckets'
 import { ensureDirectConversation, fetchPartnerReadAt, findDirectConversation, markDirectConversationRead } from '../lib/directChat'
 import { createGroupConversation, listMyGroupConversations, updateGroupMembers } from '../lib/groupChat'
@@ -408,6 +409,7 @@ export function PeoplePage() {
   const [editSaving, setEditSaving] = useState(false)
   const [editError, setEditError] = useState(null)
   const [replyingTo, setReplyingTo] = useState(null)
+  const [pinnedMsg, setPinnedMsg] = useState(null)
   const [profilePerson, setProfilePerson] = useState(null)
   const [reactions, setReactions] = useState([])
   const [reactionPickerId, setReactionPickerId] = useState(null)
@@ -516,6 +518,7 @@ export function PeoplePage() {
     setLoadingThread(true)
     setError(null)
     setMessages([])
+    setPinnedMsg(null)
     setConversationId(null)
     try {
       const id = await findDirectConversation(supabase, profile.id, otherId)
@@ -529,6 +532,7 @@ export function PeoplePage() {
         .limit(200)
       if (loadError) throw loadError
       setMessages(data || [])
+      setPinnedMsg((data || []).find(m => m.pinned) || null)
     } catch (e) {
       setError(e?.message || 'Zprávy se nepodařilo načíst.')
     } finally {
@@ -540,6 +544,7 @@ export function PeoplePage() {
     setLoadingThread(true)
     setError(null)
     setMessages([])
+    setPinnedMsg(null)
     setConversationId(id)
     try {
       const { data, error: loadError } = await supabase
@@ -550,6 +555,7 @@ export function PeoplePage() {
         .limit(200)
       if (loadError) throw loadError
       setMessages(data || [])
+      setPinnedMsg((data || []).find(m => m.pinned) || null)
     } catch (e) {
       setError(e?.message || 'Zprávy se nepodařilo načíst.')
     } finally {
@@ -719,9 +725,17 @@ export function PeoplePage() {
           filter: `conversation_id=eq.${threadId}`,
         },
         payload => {
-          setMessages(prev => prev.map(m => (
-            m.id === payload.new.id ? { ...m, ...payload.new } : m
-          )))
+          const updated = payload.new
+          setMessages(prev => prev.map(m => {
+            if (m.id === updated.id) return { ...m, ...updated }
+            if (updated.pinned && m.pinned) return { ...m, pinned: false, pinned_by: null }
+            return m
+          }))
+          setPinnedMsg(prev => {
+            if (updated.pinned) return updated
+            if (prev?.id === updated.id) return null
+            return prev
+          })
         },
       )
       .on(
@@ -734,6 +748,7 @@ export function PeoplePage() {
         },
         payload => {
           setMessages(prev => prev.filter(m => m.id !== payload.old.id))
+          setPinnedMsg(prev => (prev?.id === payload.old.id ? null : prev))
         },
       )
       .subscribe()
@@ -747,6 +762,7 @@ export function PeoplePage() {
     setEditText('')
     setEditError(null)
     setReplyingTo(null)
+    setPinnedMsg(null)
     setReactionPickerId(null)
   }, [selected?.id, groupId])
 
@@ -900,6 +916,26 @@ export function PeoplePage() {
     setConfirmDeleteId(null)
     setReactionPickerId(null)
     requestAnimationFrame(() => composerRef.current?.focus())
+  }
+
+  const pinMessage = async (message, pin = true) => {
+    setOpenMenuId(null)
+    const scope = groupId ? 'group' : 'direct'
+    const { error: pinError } = await supabase.rpc('pin_people_message', {
+      p_scope: scope,
+      p_message_id: message.id,
+      p_pin: pin,
+    })
+    if (pinError) {
+      setError(pinError.message || 'Připnutí se nepodařilo.')
+      return
+    }
+    setMessages(prev => prev.map(m => ({
+      ...m,
+      pinned: pin && m.id === message.id,
+      pinned_by: pin && m.id === message.id ? profile.id : null,
+    })))
+    setPinnedMsg(pin ? { ...message, pinned: true, pinned_by: profile.id } : null)
   }
 
   const send = async () => {
@@ -1371,6 +1407,24 @@ export function PeoplePage() {
               )}
             </div>
 
+            {pinnedMsg && (
+              <div className="shrink-0 px-5 pt-2">
+                <PinnedMessageBanner
+                  authorName={
+                    sameId(pinnedMsg.author_id, profile.id)
+                      ? 'Ty'
+                      : authorName(members, pinnedMsg.author_id)
+                  }
+                  text={pinnedMsg.text}
+                  onOpen={() => document.getElementById(`msg-${pinnedMsg.id}`)?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center',
+                  })}
+                  onUnpin={() => pinMessage(pinnedMsg, false)}
+                />
+              </div>
+            )}
+
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 py-4 flex flex-col gap-2.5">
               {loadingThread && <div className="text-ctrl-text2 text-[13px]">Načítám zprávy...</div>}
               {!loadingThread && messages.length === 0 && (
@@ -1490,6 +1544,14 @@ export function PeoplePage() {
                               onClick={() => startReply(message)}
                             >
                               Odpovědět
+                            </button>
+                            <button
+                              type="button"
+                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => pinMessage(message, !message.pinned)}
+                            >
+                              {message.pinned ? 'Odepnout' : 'Připnout'}
                             </button>
                             <button
                               type="button"
@@ -1694,6 +1756,14 @@ export function PeoplePage() {
                               onClick={() => startReply(message)}
                             >
                               Odpovědět
+                            </button>
+                            <button
+                              type="button"
+                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => pinMessage(message, !message.pinned)}
+                            >
+                              {message.pinned ? 'Odepnout' : 'Připnout'}
                             </button>
                           </div>
                         )}

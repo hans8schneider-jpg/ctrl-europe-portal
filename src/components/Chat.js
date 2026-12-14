@@ -13,8 +13,8 @@ import { useAppData } from '../context/AppDataContext'
 import { canEditMessage, formatChatDayLabel, formatMessageTimeLabel, messageDayKey } from '../lib/format'
 import { buildReplySnapshot } from '../lib/messageReply'
 import { MessageReplyQuote, ReplyComposerBanner } from './MessageReplyQuote'
+import { PinnedMessageBanner } from './PinnedMessageBanner'
 
-import { isAdmin } from '../lib/permissions'
 import {
   MAX_ATTACHMENTS_PER_MESSAGE,
   removeChatAttachments,
@@ -171,13 +171,8 @@ export function Chat({ profile, activeBucket }) {
       .eq('bucket', bucket).order('created_at', { ascending: true }).limit(100)
 
     if (data) {
-
-      setMessages(data.filter(m => !m.pinned))
-
-      const pinned = data.find(m => m.pinned)
-
-      if (pinned) setPinnedMsg(pinned)
-
+      setMessages(data)
+      setPinnedMsg(data.find(m => m.pinned) || null)
     }
 
     setLoading(false)
@@ -193,22 +188,29 @@ export function Chat({ profile, activeBucket }) {
     const channel = supabase.channel(`chat-${bucket}`, { config: { broadcast: { self: true } } })
 
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `bucket=eq.${bucket}` }, payload => {
-
+        setMessages(prev => {
+          if (prev.some(m => m.id === payload.new.id)) return prev
+          return [...prev, payload.new]
+        })
         if (payload.new.pinned) setPinnedMsg(payload.new)
-
-        else setMessages(prev => [...prev, payload.new])
-
       })
 
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `bucket=eq.${bucket}` }, payload => {
         const updated = payload.new
         if (!updated?.id) return
-        if (updated.pinned) {
-          setPinnedMsg(updated)
-          setMessages(prev => prev.filter(m => m.id !== updated.id))
-        } else {
-          setMessages(prev => prev.map(m => (m.id === updated.id ? { ...m, ...updated } : m)))
-        }
+        setMessages(prev => {
+          const next = prev.map(m => {
+            if (m.id === updated.id) return { ...m, ...updated }
+            if (updated.pinned && m.pinned) return { ...m, pinned: false, pinned_by: null }
+            return m
+          })
+          return next
+        })
+        setPinnedMsg(prev => {
+          if (updated.pinned) return updated
+          if (prev?.id === updated.id) return null
+          return prev
+        })
       })
 
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages', filter: `bucket=eq.${bucket}` }, payload => {
@@ -433,16 +435,23 @@ export function Chat({ profile, activeBucket }) {
 
 
 
-  const pinMessage = async (msg) => {
-
-    if (!isAdmin(profile.layer)) return
-
-    await supabase.from('messages').update({ pinned: true, pinned_by: profile.id }).eq('id', msg.id)
-
-    setPinnedMsg(msg)
-
-    setMessages(prev => prev.filter(m => m.id !== msg.id))
-
+  const pinMessage = async (msg, pin = true) => {
+    if (!canWrite) return
+    setOpenMenuId(null)
+    const { error } = await supabase.rpc('pin_bucket_message', {
+      p_message_id: msg.id,
+      p_pin: pin,
+    })
+    if (error) {
+      setUploadError(error.message || 'Připnutí se nepodařilo.')
+      return
+    }
+    setMessages(prev => prev.map(m => ({
+      ...m,
+      pinned: pin && m.id === msg.id,
+      pinned_by: pin && m.id === msg.id ? profile.id : null,
+    })))
+    setPinnedMsg(pin ? { ...msg, pinned: true, pinned_by: profile.id } : null)
   }
 
 
@@ -524,18 +533,13 @@ export function Chat({ profile, activeBucket }) {
       <Sec>CHAT · {bucket.toUpperCase()}</Sec>
 
       {pinnedMsg && (
-
-        <div className="border border-[rgba(42,107,255,0.2)] py-2.5 px-3.5 mb-3 flex items-start gap-2.5 bg-[rgba(42,107,255,0.08)]">
-
-          <div className="text-ctrl-accent text-xs shrink-0 mt-px">📌</div>
-
-          <div className="text-xs text-ctrl-text2 flex-1">
-            <strong>{pinnedMsg.author_name}:</strong> {pinnedMsg.text}
-            <ChatMessageAttachments attachments={pinnedMsg.attachments} />
-          </div>
-
-        </div>
-
+        <PinnedMessageBanner
+          authorName={pinnedMsg.author_name}
+          text={pinnedMsg.text || (pinnedMsg.attachments?.length ? '📎 Příloha' : '')}
+          canUnpin={canWrite}
+          onOpen={() => document.getElementById(`msg-${pinnedMsg.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+          onUnpin={() => pinMessage(pinnedMsg, false)}
+        />
       )}
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain flex flex-col gap-3 pb-3">
@@ -644,6 +648,15 @@ export function Chat({ profile, activeBucket }) {
                           Odpovědět
                         </button>
 
+                        <button
+                          type="button"
+                          className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                          onMouseDown={e => e.stopPropagation()}
+                          onClick={() => pinMessage(m, !m.pinned)}
+                        >
+                          {m.pinned ? 'Odepnout' : 'Připnout'}
+                        </button>
+
                         {isOwn && (
                           <>
                             <button
@@ -686,12 +699,6 @@ export function Chat({ profile, activeBucket }) {
                   <div className="font-mono text-[9px] tracking-wide uppercase mb-0.5 flex items-center gap-1.5 text-ctrl-text2 pr-5">
 
                     {m.author_name}
-
-                    {isAdmin(profile.layer) && (
-
-                      <span className="text-[9px] text-ctrl-text3 cursor-pointer opacity-0 transition-opacity duration-200 group-hover:opacity-100 hover:text-ctrl-accent" onClick={() => pinMessage(m)}>📌 připnout</span>
-
-                    )}
 
                   </div>
 
