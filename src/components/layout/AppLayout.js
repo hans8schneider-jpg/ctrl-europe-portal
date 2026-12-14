@@ -18,6 +18,7 @@ import { MobileBottomNav } from "../MobileBottomNav";
 import { MyTasksNav } from "../MyTasksNav";
 import { NotificationsDropdown } from "../NotificationsDropdown";
 import { ReportModal } from "../ReportModal";
+import { docsOrigin } from "../../docs/hosts";
 import {
   IconAdmin,
   IconArrowLeft,
@@ -27,6 +28,26 @@ import {
   IconProfile,
   IconReport,
 } from "../icons/NavIcons";
+
+function IconDocs({ className = "w-[18px] h-[18px] shrink-0" }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <path d="M8 13h8M8 17h5" />
+    </svg>
+  );
+}
 
 function IconNewsletter({ className = "w-[18px] h-[18px] shrink-0" }) {
   return (
@@ -264,6 +285,10 @@ export function AppLayout() {
               )}
             </NavLink>
           ))}
+          <a href={docsOrigin()} className={navLinkCls({ isActive: false })}>
+            <IconDocs />
+            <span>Dokumenty</span>
+          </a>
 
           {adminNav.length > 0 && (
             <>
@@ -437,6 +462,12 @@ export function AppLayout() {
             [CTRL] · {headerTitle}
           </span>
           <div className="ml-auto flex items-center gap-2 shrink-0 pl-3">
+            <a
+              href={docsOrigin()}
+              className="inline-flex items-center min-[901px]:hidden font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text2 hover:text-ctrl-accent"
+            >
+              Dokumenty
+            </a>
             {admin && (
               <span className="text-[9px] py-0.5 px-2 font-mono tracking-wide bg-ctrl-danger text-white">
                 ADMIN

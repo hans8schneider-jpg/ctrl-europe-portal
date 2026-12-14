@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
@@ -7,7 +7,7 @@ import { Sec } from '../components/ui/Sec'
 import { ChatUserAvatar } from '../components/ChatUserAvatar'
 import { ChatPersonCard } from '../components/ChatPersonCard'
 import { cn, getInitials, isUserOnline } from '../lib/utils'
-import { formatMessageTimestamp } from '../lib/format'
+import { formatChatDayLabel, formatMessageTimeLabel, messageDayKey } from '../lib/format'
 import { bucketDotCls } from '../constants/buckets'
 import { ensureDirectConversation, fetchPartnerReadAt, findDirectConversation, markDirectConversationRead } from '../lib/directChat'
 import { createGroupConversation, listMyGroupConversations, updateGroupMembers } from '../lib/groupChat'
@@ -56,6 +56,30 @@ function teamNames(member) {
   return member.bucket && member.bucket !== 'all' ? [member.bucket] : []
 }
 
+const MESSAGE_REACTIONS = ['👍', '👎', '❤️', '😂', '😢']
+
+function messageWasSeen(message, partnerReadAt) {
+  if (!partnerReadAt || !message?.created_at) return false
+  return new Date(message.created_at).getTime() <= new Date(partnerReadAt).getTime()
+}
+
+function ReadMarks({ seen }) {
+  return (
+    <span
+      className={cn('inline-flex shrink-0', seen ? 'text-white' : 'text-white/45')}
+      title={seen ? 'Zobrazeno' : 'Odesláno'}
+      aria-label={seen ? 'Zobrazeno' : 'Odesláno'}
+    >
+      <svg viewBox="0 0 22 12" className="w-[16px] h-[10px]" fill="none" aria-hidden>
+        <path d="M1 6.4 4.1 9.6 10 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        {seen && (
+          <path d="M7.2 6.4 10.3 9.6 16.2 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+      </svg>
+    </span>
+  )
+}
+
 function peopleCount(count) {
   if (count === 1) return '1 člověk'
   if (count >= 2 && count <= 4) return `${count} lidi`
@@ -99,30 +123,6 @@ function groupByTeam(list) {
     if (!GROUP_ORDER.includes(name)) ordered.push([name, team])
   }
   return ordered
-}
-
-const MESSAGE_REACTIONS = ['👍', '👎', '❤️', '😂', '😢']
-
-function messageWasSeen(message, partnerReadAt) {
-  if (!partnerReadAt || !message?.created_at) return false
-  return new Date(message.created_at).getTime() <= new Date(partnerReadAt).getTime()
-}
-
-function ReadMarks({ seen }) {
-  return (
-    <span
-      className={cn('inline-flex shrink-0', seen ? 'text-white' : 'text-white/45')}
-      title={seen ? 'Zobrazeno' : 'Odesláno'}
-      aria-label={seen ? 'Zobrazeno' : 'Odesláno'}
-    >
-      <svg viewBox="0 0 22 12" className="w-[16px] h-[10px]" fill="none" aria-hidden>
-        <path d="M1 6.4 4.1 9.6 10 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-        {seen && (
-          <path d="M7.2 6.4 10.3 9.6 16.2 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-        )}
-      </svg>
-    </span>
-  )
 }
 
 function sameId(left, right) {
@@ -1276,9 +1276,11 @@ export function PeoplePage() {
                     : 'Ještě si nepíšete. Zprávu uvidíte jen vy dva.'}
                 </div>
               )}
-              {messages.map(message => {
+              {messages.map((message, index) => {
                 const mine = String(message.author_id) === String(profile.id)
                 const confirming = confirmDeleteId === message.id
+                const previous = messages[index - 1]
+                const showDay = messageDayKey(message.created_at) !== messageDayKey(previous?.created_at)
                 const messageReactions = groupedReactions(reactions, message.id, profile.id)
                 const pickerOpen = reactionPickerId === message.id
                 const reactionButton = (
@@ -1298,7 +1300,15 @@ export function PeoplePage() {
                   </button>
                 )
                 return (
-                  <div key={message.id} data-reaction-root className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
+                  <Fragment key={message.id}>
+                  {showDay && (
+                    <div className="flex justify-center pt-1">
+                      <span className="font-mono text-[10px] tracking-wide text-ctrl-text3">
+                        {formatChatDayLabel(message.created_at)}
+                      </span>
+                    </div>
+                  )}
+                  <div data-reaction-root className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
                     {mine && (
                       <button
                         type="button"
@@ -1364,7 +1374,7 @@ export function PeoplePage() {
                           'mt-1 flex items-center gap-1 font-mono text-[9px]',
                           mine ? 'justify-end text-white/70' : 'text-ctrl-text3',
                         )}>
-                          <span>{formatMessageTimestamp(message)}</span>
+                          <span>{formatMessageTimeLabel(message)}</span>
                           {mine && !activeGroup && (
                             <ReadMarks seen={messageWasSeen(message, partnerReadAt)} />
                           )}
@@ -1412,6 +1422,7 @@ export function PeoplePage() {
                     </div>
                     {!mine && reactionButton}
                   </div>
+                  </Fragment>
                 )
               })}
               <div ref={bottomRef} />

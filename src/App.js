@@ -17,6 +17,8 @@ import { PeoplePage } from './pages/PeoplePage'
 import { FirstLoginOnboarding } from './components/FirstLoginOnboarding'
 import { canAccessAdminPanel } from './lib/permissions'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { isDocsHost } from './docs/hosts'
+import { DocsApp } from './docs/DocsApp'
 
 const MAINTENANCE_MODE = false
 
@@ -136,5 +138,6 @@ function PortalGate({ session, authLoading, recovery, onRecoveryDone }) {
 
 export default function App() {
   if (MAINTENANCE_MODE) return <MaintenancePage />
+  if (isDocsHost()) return <DocsApp />
   return <PortalApp />
 }

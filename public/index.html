@@ -24,6 +24,15 @@
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/ctrl-logo.jpg" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
     <title>CTRL Europe Portal</title>
+    <script>
+      if (/^docs\./.test(location.hostname)) {
+        document.title = 'CTRL Docs';
+        document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function (l) {
+          l.href = '/docs-logo.svg';
+          l.type = 'image/svg+xml';
+        });
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
