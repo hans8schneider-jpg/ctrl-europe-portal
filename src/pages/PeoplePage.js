@@ -125,30 +125,6 @@ function groupByTeam(list) {
   return ordered
 }
 
-const MESSAGE_REACTIONS = ['👍', '👎', '❤️', '😂', '😢']
-
-function messageWasSeen(message, partnerReadAt) {
-  if (!partnerReadAt || !message?.created_at) return false
-  return new Date(message.created_at).getTime() <= new Date(partnerReadAt).getTime()
-}
-
-function ReadMarks({ seen }) {
-  return (
-    <span
-      className={cn('inline-flex shrink-0', seen ? 'text-white' : 'text-white/45')}
-      title={seen ? 'Zobrazeno' : 'Odesláno'}
-      aria-label={seen ? 'Zobrazeno' : 'Odesláno'}
-    >
-      <svg viewBox="0 0 22 12" className="w-[16px] h-[10px]" fill="none" aria-hidden>
-        <path d="M1 6.4 4.1 9.6 10 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-        {seen && (
-          <path d="M7.2 6.4 10.3 9.6 16.2 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-        )}
-      </svg>
-    </span>
-  )
-}
-
 function sameId(left, right) {
   return String(left).toLowerCase() === String(right).toLowerCase()
 }
