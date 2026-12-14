@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { cn, getInitials } from '../lib/utils'
+import { cn, getInitials, isUserOnline } from '../lib/utils'
 import { bucketBarCls, bucketLeaderRingCls, bucketMemberAvCls, bucketOrganBadgeCls, bucketStatTextCls, SPECIAL_BUCKETS } from '../constants/buckets'
 import { bucketPath } from '../lib/bucketSlug'
 import { getSidebarBucketSections } from '../lib/permissions'
@@ -54,11 +54,17 @@ export function BucketsPage() {
     () => getSidebarBucketSections(profile),
     [profile, bucketCatalogVersion],
   )
-  const bucketSections = [
+  const [query, setQuery] = useState('')
+  const normalize = v => v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  const q = normalize(query.trim())
+  const allSections = [
     { key: 'team', label: 'Týmové buňky', buckets: team },
     { key: 'organs', label: 'Orgány', buckets: organs },
     { key: 'others', label: 'Ostatní', buckets: others },
   ].filter(s => s.buckets.length > 0)
+  const bucketSections = allSections
+    .map(s => ({ ...s, buckets: q ? s.buckets.filter(b => normalize(b).includes(q)) : s.buckets }))
+    .filter(s => s.buckets.length > 0)
   const [selectedMember, setSelectedMember] = useState(null)
   const [openMenuBucket, setOpenMenuBucket] = useState(null)
   const [menuLayout, setMenuLayout] = useState(null)
@@ -125,14 +131,52 @@ export function BucketsPage() {
   return (
     <div className="animate-fade-in">
       <Sec>BUŇKY PROJEKTU</Sec>
+      <div className="relative mb-5 max-w-[420px] max-[640px]:max-w-none">
+        <svg
+          className="absolute left-3 top-1/2 -translate-y-1/2 text-ctrl-text3 pointer-events-none"
+          width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden
+        >
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          type="search"
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Escape') setQuery('')
+            if (e.key === 'Enter' && bucketSections.length > 0 && bucketSections[0].buckets.length === 1 && q) {
+              onSelectBucket(bucketSections[0].buckets[0])
+            }
+          }}
+          placeholder="Hledat buňku podle názvu…"
+          aria-label="Hledat buňku"
+          className="w-full bg-ctrl-panel border border-ctrl-border text-ctrl-text py-2.5 pl-9 pr-9 text-[13px] font-sans outline-none transition-all duration-200 placeholder:text-ctrl-text3 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)] [&::-webkit-search-cancel-button]:hidden"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery('')}
+            aria-label="Smazat hledání"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center text-ctrl-text3 hover:text-ctrl-text cursor-pointer"
+          >
+            ✕
+          </button>
+        )}
+      </div>
+      {q && bucketSections.length === 0 && (
+        <div className="py-10 px-6 text-center border border-dashed border-ctrl-border">
+          <p className="text-[13px] text-ctrl-text2">Žádná buňka neodpovídá „{query.trim()}“.</p>
+        </div>
+      )}
       {bucketSections.map(section => (
         <div key={section.key} className="mb-6 last:mb-5">
-          {bucketSections.length > 1 && (
+          {allSections.length > 1 && (
             <div className="font-mono text-[9px] tracking-[3px] text-ctrl-text3 uppercase mb-3">
               {section.label}
             </div>
           )}
-          <div className="grid grid-cols-3 gap-3 max-[900px]:grid-cols-2 max-[900px]:gap-2">
+          <div className="grid grid-cols-3 gap-3 max-[1100px]:grid-cols-2 max-[640px]:grid-cols-1 max-[640px]:gap-2.5">
         {section.buckets.map(bucket => {
           const bucketTasks = tasks.filter(
             t =>
@@ -142,12 +186,15 @@ export function BucketsPage() {
           )
           const bucketMembers = members.filter(m => (m.memberships ?? []).some(mm => mm.bucket === bucket))
           const isSpecial = SPECIAL_BUCKETS.includes(bucket)
+          const leaders = bucketMembers.filter(m => isBucketLeader(m, bucket))
+          const previewMembers = sortBucketMembers(bucketMembers, bucket).slice(0, 5)
+          const onlineCount = bucketMembers.filter(m => isUserOnline(m.last_seen)).length
           const menuOpen = openMenuBucket === bucket
 
           return (
             <div
               key={bucket}
-              className="group p-5 cursor-pointer bg-ctrl-panel border border-ctrl-border relative overflow-visible transition-all duration-[250ms] hover:-translate-y-[3px] hover:border-ctrl-border2 hover:shadow-[0_12px_40px_rgba(0,0,0,0.5)] max-[900px]:p-4"
+              className="group p-5 cursor-pointer bg-ctrl-panel border border-ctrl-border relative overflow-visible transition-all duration-[250ms] hover:-translate-y-[2px] hover:border-ctrl-border2 hover:shadow-[0_12px_40px_rgba(0,0,0,0.5)] max-[900px]:p-4"
               onClick={() => onSelectBucket(bucket)}
             >
               <div className={cn('absolute top-0 left-0 right-0 h-[3px] pointer-events-none', bucketBarCls(bucket))} />
@@ -170,34 +217,71 @@ export function BucketsPage() {
                 </button>
               </div>
 
-              <div className="pr-8 mb-3">
-                <div className="flex items-start gap-2 flex-wrap">
-                  <div className="text-[18px] font-bold leading-tight">{bucket}</div>
+              <div className="pr-8">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="text-[19px] font-bold leading-tight break-words [overflow-wrap:anywhere]">{bucket}</div>
                   {isSpecial && (
-                    <span className={cn('font-mono text-[8px] py-0.5 px-1.5 tracking-wide uppercase shrink-0', bucketOrganBadgeCls(bucket))}>
+                    <span className={cn('font-mono text-[9px] py-0.5 px-1.5 tracking-wide uppercase shrink-0', bucketOrganBadgeCls(bucket))}>
                       ORGÁN
                     </span>
                   )}
                 </div>
+                <div className="mt-1 text-[12px] text-ctrl-text2 truncate">
+                  {leaders.length > 0 ? (
+                    <>
+                      <span className="text-ctrl-text3">Vedoucí: </span>
+                      {leaders.map(l => l.name).join(', ')}
+                    </>
+                  ) : (
+                    <span className="text-ctrl-text3 italic">Bez vedoucího</span>
+                  )}
+                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div className="py-2.5 px-3 bg-ctrl-bg2/60 border border-ctrl-border/80">
-                  <div className={cn('font-mono text-2xl font-bold leading-none tabular-nums max-[900px]:text-xl', bucketStatTextCls(bucket))}>
+              <div className="grid grid-cols-2 gap-2.5 mt-5">
+                <div className="py-3 px-3.5 bg-ctrl-bg2/60 border border-ctrl-border/80 rounded-sm">
+                  <div className={cn('font-mono text-[30px] font-bold leading-none tabular-nums', bucketTasks.length > 0 ? bucketStatTextCls(bucket) : 'text-ctrl-text3')}>
                     {bucketTasks.length}
                   </div>
-                  <div className="font-mono text-[8px] tracking-[1.5px] uppercase text-ctrl-text3 mt-1">Úkoly</div>
+                  <div className="text-[12px] text-ctrl-text2 mt-1.5">Otevřené úkoly</div>
                 </div>
-                <div className="py-2.5 px-3 bg-ctrl-bg2/60 border border-ctrl-border/80">
-                  <div className="font-mono text-2xl font-bold leading-none tabular-nums text-ctrl-text max-[900px]:text-xl">
+                <div className="py-3 px-3.5 bg-ctrl-bg2/60 border border-ctrl-border/80 rounded-sm">
+                  <div className="font-mono text-[30px] font-bold leading-none tabular-nums text-ctrl-text">
                     {bucketMembers.length}
                   </div>
-                  <div className="font-mono text-[8px] tracking-[1.5px] uppercase text-ctrl-text3 mt-1">Členové</div>
+                  <div className="text-[12px] text-ctrl-text2 mt-1.5">
+                    {bucketMembers.length === 1 ? 'Člen' : bucketMembers.length >= 2 && bucketMembers.length <= 4 ? 'Členové' : 'Členů'}
+                    {onlineCount > 0 && (
+                      <span className="ml-1.5 text-ctrl-success">· {onlineCount} online</span>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <div className="mt-3 font-mono text-[9px] tracking-[1.5px] uppercase text-ctrl-text3 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                Otevřít →
+              <div className="flex items-center justify-between mt-4 min-h-[28px]">
+                <div className="flex items-center gap-1.5">
+                  {previewMembers.map(m => (
+                    <span
+                      key={m.id}
+                      title={m.name}
+                      className={cn(
+                        'w-7 h-7 shrink-0 box-border flex items-center justify-center text-[9px] font-bold font-mono',
+                        bucketMemberAvCls(bucket)
+                      )}
+                    >
+                      {getInitials(m.name)}
+                    </span>
+                  ))}
+                  {bucketMembers.length > previewMembers.length && (
+                    <span className="ml-1 font-mono text-[11px] text-ctrl-text3 tabular-nums">
+                      +{bucketMembers.length - previewMembers.length}
+                    </span>
+                  )}
+                </div>
+                <span className="flex items-center gap-1.5 text-[12px] font-semibold text-ctrl-text3 transition-colors duration-200 group-hover:text-ctrl-accent">
+                  Otevřít
+                  <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
+                </span>
               </div>
             </div>
           )
