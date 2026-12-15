@@ -15,7 +15,7 @@ const DOCUMENTS = [
   {
     id: "stanovy",
     name: "Stanovy spolku",
-    desc: "Úplné znění stanov CTRL Europe, z. s.",
+    desc: "Úplné znění schválené členskou schůzí 9. 12. 2026",
     category: "zakladni",
     file: "Stanovy_CTRL_Europe_nove_zneni.pdf",
     tags: ["stanovy", "základní", "spolek"],
