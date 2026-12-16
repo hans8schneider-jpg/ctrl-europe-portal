@@ -17,6 +17,8 @@ import { PeoplePage } from './pages/PeoplePage'
 import { FirstLoginOnboarding } from './components/FirstLoginOnboarding'
 import { canAccessAdminPanel } from './lib/permissions'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { PublicDocumentPage } from './pages/PublicDocumentPage'
+import { WorkReportsPage } from './pages/WorkReportsPage'
 
 const MAINTENANCE_MODE = false
 
@@ -64,6 +66,7 @@ function AuthenticatedApp() {
         <Route path="moje-ukoly" element={<MyTasksPage />} />
         <Route path="bunka/:slug" element={<BucketPage />} />
         <Route path="profil" element={<ProfilePage />} />
+        <Route path="reporty" element={<WorkReportsPage />} />
         <Route path="admin" element={<AdminRoute />} />
         <Route path="uzivatele" element={<Navigate to="/admin" replace />} />
         <Route path="newsletter" element={<NewsletterRoute />} />
@@ -114,7 +117,19 @@ function LegacyChatRedirect() {
 
 function PortalGate({ session, authLoading, recovery, onRecoveryDone }) {
   const navigate = useNavigate()
-  const onReset = window.location.pathname === '/obnovit-heslo'
+  const pathname = window.location.pathname
+  const onReset = pathname === '/obnovit-heslo'
+  const onPublicDoc = pathname.startsWith('/dokument/')
+
+  if (onPublicDoc) {
+    return (
+      <Routes>
+        <Route path="/dokument/:token" element={<PublicDocumentPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    )
+  }
+
   if (onReset || recovery) {
     return (
       <ResetPasswordPage

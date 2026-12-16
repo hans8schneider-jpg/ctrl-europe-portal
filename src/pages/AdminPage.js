@@ -11,6 +11,7 @@ import { ROLE_LABELS, roleBadgeCls } from "../constants/roles";
 import { lastSeenCls } from "../constants/styles";
 import { Sec } from "../components/ui/Sec";
 import { AdminBucketsPanel } from "../components/AdminBucketsPanel";
+import { AdminDocumentsPanel } from "../components/AdminDocumentsPanel";
 import { AdminMembersPanel } from "../components/AdminMembersPanel";
 import { MemberModal } from "../components/MemberModal";
 import {
@@ -269,6 +270,15 @@ export function AdminPage() {
         <div
           className={cn(
             "py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[9px] max-[900px]:tracking-[1px] whitespace-nowrap",
+            activeTab === "documents" && "text-ctrl-accent border-b-ctrl-accent",
+          )}
+          onClick={() => setActiveTab("documents")}
+        >
+          DOKUMENTY
+        </div>
+        <div
+          className={cn(
+            "py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[9px] max-[900px]:tracking-[1px] whitespace-nowrap",
             activeTab === "stats" && "text-ctrl-accent border-b-ctrl-accent",
           )}
           onClick={() => setActiveTab("stats")}
@@ -282,11 +292,15 @@ export function AdminPage() {
           )}
           onClick={() => setActiveTab("reports")}
         >
-          REPORTY
+          CHYBY
         </div>
       </div>
 
       {activeTab === "members" && <AdminMembersPanel />}
+
+      {activeTab === "documents" && (
+        <AdminDocumentsPanel profile={profile} />
+      )}
 
       {activeTab === "stats" && (
         <div>
@@ -665,12 +679,12 @@ export function AdminPage() {
         <div>
           {reportsLoading && (
             <p className="font-mono text-[11px] text-ctrl-text2 tracking-wide">
-              Načítám reporty...
+              Načítám hlášení...
             </p>
           )}
           {!reportsLoading && reports.length === 0 && (
             <p className="text-[13px] text-ctrl-text2">
-              Zatím žádné reporty od členů.
+              Zatím žádná hlášení od členů.
             </p>
           )}
           {!reportsLoading &&

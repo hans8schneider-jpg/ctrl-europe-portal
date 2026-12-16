@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { Sec } from '../components/ui/Sec'
 import { EventModal } from '../components/EventModal'
@@ -12,11 +13,15 @@ import { canViewerSeeTask } from '../lib/tasks'
 import { getMyAssignedOpenTasks } from '../lib/tasks'
 import { newsDotCls } from '../constants/styles'
 import { useAppData } from '../context/AppDataContext'
+import { cycleStartDate, currentReportCycleKey, formatCycleDateCs } from '../lib/workReports'
 
 const NEWS_PREVIEW_COUNT = 3
 
 export function DashboardPage() {
+  const navigate = useNavigate()
   const { profile, tasks, news, setNews, events, setEvents, members, loadNotifications } = useAppData()
+  const [reportMissing, setReportMissing] = useState(null)
+  const cycleLabel = formatCycleDateCs(currentReportCycleKey())
   const myOpenTasks = useMemo(
     () => getMyAssignedOpenTasks(tasks, profile),
     [tasks, profile]
@@ -31,6 +36,26 @@ export function DashboardPage() {
   const addingNewsRef = useRef(false)
   const canEditNews = canManageNews(profile.layer)
   const admin = isAdmin(profile.layer)
+
+  useEffect(() => {
+    if (!profile?.id) return
+    let cancelled = false
+    ;(async () => {
+      const { data } = await supabase
+        .from('work_reports')
+        .select('created_at')
+        .eq('author_id', profile.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+      if (cancelled) return
+      const last = data?.[0]?.created_at
+      const cycleStart = cycleStartDate()
+      setReportMissing(!last || new Date(last) < cycleStart)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [profile?.id])
 
   const isCellScoped = ['vedouci', 'clen'].includes(profile.layer)
   const profileBuckets = (profile.memberships ?? []).map(m => m.bucket)
@@ -90,6 +115,24 @@ export function DashboardPage() {
         </div>
         <div className="font-mono text-[11px] text-ctrl-accent tracking-[2px] mt-1 max-[900px]:text-[10px]">"Take control before someone else does."</div>
       </div>
+
+      {reportMissing && (
+        <button
+          type="button"
+          onClick={() => navigate('/reporty')}
+          className="w-full text-left mb-6 p-4 bg-[rgba(255,184,0,0.08)] border border-ctrl-warning transition-colors hover:bg-[rgba(255,184,0,0.14)]"
+        >
+          <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-warning mb-1">
+            Pracovní report chybí
+          </div>
+          <div className="text-[14px] font-semibold mb-1">
+            Ještě jsi neposlal/a report za cyklus od {cycleLabel}
+          </div>
+          <div className="text-[12px] text-ctrl-text2">
+            Otevři pracovní reporty a odešli ho. Tady uvidíš i to, komu dalšímu chybí.
+          </div>
+        </button>
+      )}
 
       <div className="grid grid-cols-4 gap-3 mb-6 max-[900px]:grid-cols-2 max-[900px]:gap-2">
         <div className="p-5 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-accent relative overflow-hidden transition-all duration-[250ms] hover:border-ctrl-border2 hover:-translate-y-px max-[900px]:p-3.5">

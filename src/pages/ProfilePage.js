@@ -328,7 +328,7 @@ export function ProfilePage() {
                 <PortalRow
                   icon={<IconAdmin />}
                   title="Admin"
-                  desc="Členové, reporty a správa portálu"
+                  desc="Členové, chyby a správa portálu"
                   onClick={() => navigate("/admin")}
                 />
               )}
@@ -342,7 +342,7 @@ export function ProfilePage() {
               )}
               <PortalRow
                 icon={<IconReport className="w-[18px] h-[18px] shrink-0 text-ctrl-warning" />}
-                title="Report"
+                title="Nahlásit chybu"
                 desc="Chyba nebo nápad na portál"
                 onClick={() => setReportModalOpen(true)}
               />
@@ -407,7 +407,10 @@ export function ProfilePage() {
 
           <NotificationSettings profile={profile} />
 
-          <AssociationDocuments className={cn(panelCls, "p-5")} />
+          <AssociationDocuments
+            className={cn(panelCls, "p-5")}
+            profile={profile}
+          />
 
           <div className={cn(panelCls, "p-5")}>
             <div className="flex flex-wrap items-start justify-between gap-3">

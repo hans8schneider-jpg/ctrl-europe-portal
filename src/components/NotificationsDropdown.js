@@ -20,6 +20,11 @@ function notificationPath(notification) {
     }
     case 'group':
       return notification.ref_id ? `/chat/skupina/${notification.ref_id}` : '/chat'
+    case 'document':
+      return '/profil'
+    case 'work_report':
+    case 'work_report_reminder':
+      return '/reporty'
     case 'news':
     case 'event':
     default:
