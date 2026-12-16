@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
-import { Sec } from './ui/Sec'
 import { TaskModal } from './TaskModal'
 import { cn } from '../lib/utils'
 import { formatDate } from '../lib/format'
@@ -242,18 +241,49 @@ export function Tasks({
 
   return (
     <div className="animate-fade-in">
-      <div className="flex justify-between items-center mb-4">
-        <Sec className="!mb-0">
-          ÚKOLY
-          {activeBucket && (
-            <>
-              <span className="text-ctrl-text3 normal-case">·</span>
-              <span className="font-sans text-sm font-bold tracking-normal normal-case text-ctrl-text">
-                {activeBucket}
-              </span>
-            </>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div className="flex gap-1 mb-5 p-1 bg-ctrl-bg2/50 border border-ctrl-border rounded-md w-fit max-w-full">
+        <button
+          type="button"
+          className={cn(
+            'flex items-center gap-2 py-2 px-4 font-mono text-[10px] tracking-[2px] uppercase rounded transition-all duration-200',
+            activeTab === 'open'
+              ? 'bg-[rgba(42,107,255,0.15)] text-ctrl-accent shadow-sm'
+              : 'text-ctrl-text2 hover:text-ctrl-text'
           )}
-        </Sec>
+          onClick={() => setActiveTab('open')}
+        >
+          Otevřené
+          <span
+            className={cn(
+              'tabular-nums py-0.5 px-1.5 text-[9px] rounded',
+              activeTab === 'open' ? 'bg-ctrl-accent/20 text-ctrl-accent' : 'bg-ctrl-panel text-ctrl-text3'
+            )}
+          >
+            {openTasks.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          className={cn(
+            'flex items-center gap-2 py-2 px-4 font-mono text-[10px] tracking-[2px] uppercase rounded transition-all duration-200',
+            activeTab === 'done'
+              ? 'bg-[rgba(0,229,160,0.12)] text-ctrl-success shadow-sm'
+              : 'text-ctrl-text2 hover:text-ctrl-text'
+          )}
+          onClick={() => setActiveTab('done')}
+        >
+          Splněné
+          <span
+            className={cn(
+              'tabular-nums py-0.5 px-1.5 text-[9px] rounded',
+              activeTab === 'done' ? 'bg-ctrl-success/20 text-ctrl-success' : 'bg-ctrl-panel text-ctrl-text3'
+            )}
+          >
+            {doneTasks.length}
+          </span>
+        </button>
+      </div>
         {canAdd && profile.layer !== 'pozorovatel' && (
           <button className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 hover:-translate-y-px" onClick={() => setShowAdd(v => !v)}>+ PŘIDAT ÚKOL</button>
         )}
@@ -302,49 +332,6 @@ export function Tasks({
           </div>
         </div>
       )}
-
-      <div className="flex gap-1 mb-5 p-1 bg-ctrl-bg2/50 border border-ctrl-border rounded-md w-fit max-w-full">
-        <button
-          type="button"
-          className={cn(
-            'flex items-center gap-2 py-2 px-4 font-mono text-[10px] tracking-[2px] uppercase rounded transition-all duration-200',
-            activeTab === 'open'
-              ? 'bg-[rgba(42,107,255,0.15)] text-ctrl-accent shadow-sm'
-              : 'text-ctrl-text2 hover:text-ctrl-text'
-          )}
-          onClick={() => setActiveTab('open')}
-        >
-          Otevřené
-          <span
-            className={cn(
-              'tabular-nums py-0.5 px-1.5 text-[9px] rounded',
-              activeTab === 'open' ? 'bg-ctrl-accent/20 text-ctrl-accent' : 'bg-ctrl-panel text-ctrl-text3'
-            )}
-          >
-            {openTasks.length}
-          </span>
-        </button>
-        <button
-          type="button"
-          className={cn(
-            'flex items-center gap-2 py-2 px-4 font-mono text-[10px] tracking-[2px] uppercase rounded transition-all duration-200',
-            activeTab === 'done'
-              ? 'bg-[rgba(0,229,160,0.12)] text-ctrl-success shadow-sm'
-              : 'text-ctrl-text2 hover:text-ctrl-text'
-          )}
-          onClick={() => setActiveTab('done')}
-        >
-          Splněné
-          <span
-            className={cn(
-              'tabular-nums py-0.5 px-1.5 text-[9px] rounded',
-              activeTab === 'done' ? 'bg-ctrl-success/20 text-ctrl-success' : 'bg-ctrl-panel text-ctrl-text3'
-            )}
-          >
-            {doneTasks.length}
-          </span>
-        </button>
-      </div>
 
       {displayTasks.map(t => (
         <TaskRow

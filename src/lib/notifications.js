@@ -185,7 +185,9 @@ export function parseGroupNotificationRef(refId) {
 export function groupIdFromNotification(notification) {
   if (!notification) return null
   if (notification.type === 'group') return notification.ref_id ? String(notification.ref_id) : null
-  if (notification.type === 'direct') return parseGroupNotificationRef(notification.ref_id)
+  if (notification.type === 'direct' || notification.type === 'reaction') {
+    return parseGroupNotificationRef(notification.ref_id)
+  }
   return null
 }
 
@@ -196,6 +198,26 @@ export function buildGroupMessageNotification({ authorName, groupName, messageTe
     body: previewMessage(messageText, 'Nová zpráva'),
     user_target: recipientId,
     ref_id: groupNotificationRef(groupId),
+    bucket_target: null,
+  }
+}
+
+export function buildReactionNotification({
+  authorName,
+  emoji,
+  messageText,
+  recipientId,
+  reactorId,
+  groupId,
+  groupName,
+}) {
+  const where = groupName ? ` ve skupině ${groupName}` : ''
+  return {
+    type: 'reaction',
+    title: `${authorName} reagoval/a ${emoji}${where}`,
+    body: previewMessage(messageText, 'Tvá zpráva'),
+    user_target: recipientId,
+    ref_id: groupId ? groupNotificationRef(groupId) : String(reactorId),
     bucket_target: null,
   }
 }
