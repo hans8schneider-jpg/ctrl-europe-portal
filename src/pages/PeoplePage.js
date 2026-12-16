@@ -6,14 +6,18 @@ import { useAppData } from '../context/AppDataContext'
 import { Sec } from '../components/ui/Sec'
 import { ChatUserAvatar } from '../components/ChatUserAvatar'
 import { ChatPersonCard } from '../components/ChatPersonCard'
-import { cn, getInitials, isUserOnline } from '../lib/utils'
-import { formatChatDayLabel, formatMessageTimeLabel, messageDayKey } from '../lib/format'
+import { autosizeTextarea, cn, getInitials, isUserOnline } from '../lib/utils'
+import { canEditMessage, formatChatDayLabel, formatMessageTimeLabel, messageDayKey } from '../lib/format'
+import { buildReplySnapshot } from '../lib/messageReply'
+import { MessageReplyQuote, ReplyComposerBanner } from '../components/MessageReplyQuote'
+import { PinnedMessageBanner } from '../components/PinnedMessageBanner'
 import { bucketDotCls } from '../constants/buckets'
 import { ensureDirectConversation, fetchPartnerReadAt, findDirectConversation, markDirectConversationRead } from '../lib/directChat'
 import { createGroupConversation, listMyGroupConversations, updateGroupMembers } from '../lib/groupChat'
 import {
   buildDirectMessageNotification,
   buildGroupMessageNotification,
+  buildReactionNotification,
   createNotification,
   groupIdFromNotification,
   parseGroupNotificationRef,
@@ -54,30 +58,6 @@ function teamNames(member) {
   const names = (member.memberships ?? []).map(m => m.bucket).filter(Boolean)
   if (names.length) return names
   return member.bucket && member.bucket !== 'all' ? [member.bucket] : []
-}
-
-const MESSAGE_REACTIONS = ['👍', '👎', '❤️', '😂', '😢']
-
-function messageWasSeen(message, partnerReadAt) {
-  if (!partnerReadAt || !message?.created_at) return false
-  return new Date(message.created_at).getTime() <= new Date(partnerReadAt).getTime()
-}
-
-function ReadMarks({ seen }) {
-  return (
-    <span
-      className={cn('inline-flex shrink-0', seen ? 'text-white' : 'text-white/45')}
-      title={seen ? 'Zobrazeno' : 'Odesláno'}
-      aria-label={seen ? 'Zobrazeno' : 'Odesláno'}
-    >
-      <svg viewBox="0 0 22 12" className="w-[16px] h-[10px]" fill="none" aria-hidden>
-        <path d="M1 6.4 4.1 9.6 10 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-        {seen && (
-          <path d="M7.2 6.4 10.3 9.6 16.2 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-        )}
-      </svg>
-    </span>
-  )
 }
 
 function peopleCount(count) {
@@ -123,6 +103,30 @@ function groupByTeam(list) {
     if (!GROUP_ORDER.includes(name)) ordered.push([name, team])
   }
   return ordered
+}
+
+const MESSAGE_REACTIONS = ['👍', '👎', '❤️', '😂', '😢']
+
+function messageWasSeen(message, partnerReadAt) {
+  if (!partnerReadAt || !message?.created_at) return false
+  return new Date(message.created_at).getTime() <= new Date(partnerReadAt).getTime()
+}
+
+function ReadMarks({ seen }) {
+  return (
+    <span
+      className={cn('inline-flex shrink-0', seen ? 'text-white' : 'text-white/45')}
+      title={seen ? 'Zobrazeno' : 'Odesláno'}
+      aria-label={seen ? 'Zobrazeno' : 'Odesláno'}
+    >
+      <svg viewBox="0 0 22 12" className="w-[16px] h-[10px]" fill="none" aria-hidden>
+        <path d="M1 6.4 4.1 9.6 10 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        {seen && (
+          <path d="M7.2 6.4 10.3 9.6 16.2 2.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+      </svg>
+    </span>
+  )
 }
 
 function sameId(left, right) {
@@ -400,11 +404,19 @@ export function PeoplePage() {
   const [memberBusyId, setMemberBusyId] = useState(null)
   const [memberError, setMemberError] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [openMenuId, setOpenMenuId] = useState(null)
+  const [editingId, setEditingId] = useState(null)
+  const [editText, setEditText] = useState('')
+  const [editSaving, setEditSaving] = useState(false)
+  const [editError, setEditError] = useState(null)
+  const [replyingTo, setReplyingTo] = useState(null)
+  const [pinnedMsg, setPinnedMsg] = useState(null)
   const [profilePerson, setProfilePerson] = useState(null)
   const [reactions, setReactions] = useState([])
   const [reactionPickerId, setReactionPickerId] = useState(null)
   const [partnerReadAt, setPartnerReadAt] = useState(null)
   const bottomRef = useRef(null)
+  const composerRef = useRef(null)
   const partnersRef = useRef(partners)
   partnersRef.current = partners
 
@@ -507,6 +519,7 @@ export function PeoplePage() {
     setLoadingThread(true)
     setError(null)
     setMessages([])
+    setPinnedMsg(null)
     setConversationId(null)
     try {
       const id = await findDirectConversation(supabase, profile.id, otherId)
@@ -520,6 +533,7 @@ export function PeoplePage() {
         .limit(200)
       if (loadError) throw loadError
       setMessages(data || [])
+      setPinnedMsg((data || []).find(m => m.pinned) || null)
     } catch (e) {
       setError(e?.message || 'Zprávy se nepodařilo načíst.')
     } finally {
@@ -531,6 +545,7 @@ export function PeoplePage() {
     setLoadingThread(true)
     setError(null)
     setMessages([])
+    setPinnedMsg(null)
     setConversationId(id)
     try {
       const { data, error: loadError } = await supabase
@@ -541,6 +556,7 @@ export function PeoplePage() {
         .limit(200)
       if (loadError) throw loadError
       setMessages(data || [])
+      setPinnedMsg((data || []).find(m => m.pinned) || null)
     } catch (e) {
       setError(e?.message || 'Zprávy se nepodařilo načíst.')
     } finally {
@@ -640,7 +656,7 @@ export function PeoplePage() {
         .filter(item => {
           if (item.read) return false
           if (item.type === 'group') return sameId(item.ref_id, groupId)
-          if (item.type !== 'direct') return false
+          if (item.type !== 'direct' && item.type !== 'reaction') return false
           const fromRef = parseGroupNotificationRef(item.ref_id)
           return fromRef ? sameId(fromRef, groupId) : false
         })
@@ -648,7 +664,7 @@ export function PeoplePage() {
       : selected?.id
         ? notifications
           .filter(item => (
-            item.type === 'direct'
+            (item.type === 'direct' || item.type === 'reaction')
             && !item.read
             && !parseGroupNotificationRef(item.ref_id)
             && (sameId(item.created_by, selected.id) || sameId(item.ref_id, selected.id))
@@ -704,6 +720,28 @@ export function PeoplePage() {
       .on(
         'postgres_changes',
         {
+          event: 'UPDATE',
+          schema: 'public',
+          table,
+          filter: `conversation_id=eq.${threadId}`,
+        },
+        payload => {
+          const updated = payload.new
+          setMessages(prev => prev.map(m => {
+            if (m.id === updated.id) return { ...m, ...updated }
+            if (updated.pinned && m.pinned) return { ...m, pinned: false, pinned_by: null }
+            return m
+          }))
+          setPinnedMsg(prev => {
+            if (updated.pinned) return updated
+            if (prev?.id === updated.id) return null
+            return prev
+          })
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
           event: 'DELETE',
           schema: 'public',
           table,
@@ -711,6 +749,7 @@ export function PeoplePage() {
         },
         payload => {
           setMessages(prev => prev.filter(m => m.id !== payload.old.id))
+          setPinnedMsg(prev => (prev?.id === payload.old.id ? null : prev))
         },
       )
       .subscribe()
@@ -719,6 +758,12 @@ export function PeoplePage() {
 
   useEffect(() => {
     setConfirmDeleteId(null)
+    setOpenMenuId(null)
+    setEditingId(null)
+    setEditText('')
+    setEditError(null)
+    setReplyingTo(null)
+    setPinnedMsg(null)
     setReactionPickerId(null)
   }, [selected?.id, groupId])
 
@@ -779,18 +824,24 @@ export function PeoplePage() {
   }, [groupId, conversationId])
 
   useEffect(() => {
-    if (!reactionPickerId) return undefined
+    if (!reactionPickerId && openMenuId == null) return undefined
     const close = (event) => {
-      if (event.target.closest?.('[data-reaction-root]')) return
+      if (event.target.closest?.('[data-reaction-picker]')) return
+      if (event.target.closest?.('[data-chat-message-actions]')) return
       setReactionPickerId(null)
+      setOpenMenuId(null)
     }
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
-  }, [reactionPickerId])
+  }, [reactionPickerId, openMenuId])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, selected?.id, groupId])
+
+  useEffect(() => {
+    autosizeTextarea(composerRef.current)
+  }, [input])
 
   const togglePick = (id) => {
     const key = String(id)
@@ -855,6 +906,39 @@ export function PeoplePage() {
     }
   }
 
+  const startReply = (message) => {
+    const name = sameId(message.author_id, profile.id)
+      ? 'Ty'
+      : (authorName(members, message.author_id) || 'Neznámý')
+    const snapshot = buildReplySnapshot(message, name)
+    if (!snapshot) return
+    setReplyingTo(snapshot)
+    setOpenMenuId(null)
+    setConfirmDeleteId(null)
+    setReactionPickerId(null)
+    requestAnimationFrame(() => composerRef.current?.focus())
+  }
+
+  const pinMessage = async (message, pin = true) => {
+    setOpenMenuId(null)
+    const scope = groupId ? 'group' : 'direct'
+    const { error: pinError } = await supabase.rpc('pin_people_message', {
+      p_scope: scope,
+      p_message_id: message.id,
+      p_pin: pin,
+    })
+    if (pinError) {
+      setError(pinError.message || 'Připnutí se nepodařilo.')
+      return
+    }
+    setMessages(prev => prev.map(m => ({
+      ...m,
+      pinned: pin && m.id === message.id,
+      pinned_by: pin && m.id === message.id ? profile.id : null,
+    })))
+    setPinnedMsg(pin ? { ...message, pinned: true, pinned_by: profile.id } : null)
+  }
+
   const send = async () => {
     if (sending) return
     if (!groupId && !selected) return
@@ -862,12 +946,18 @@ export function PeoplePage() {
     if (!text) return
     setSending(true)
     setError(null)
+    const replyFields = replyingTo ? {
+      reply_to_id: replyingTo.reply_to_id,
+      reply_to_author_name: replyingTo.reply_to_author_name,
+      reply_to_snippet: replyingTo.reply_to_snippet,
+    } : {}
     try {
       if (groupId) {
         const { data: saved, error: insertError } = await supabase.from('group_messages').insert([{
           conversation_id: groupId,
           author_id: profile.id,
           text,
+          ...replyFields,
         }]).select('*').single()
         if (insertError) throw insertError
         setMessages(prev => (prev.some(m => m.id === saved.id) ? prev : [...prev, saved]))
@@ -889,6 +979,7 @@ export function PeoplePage() {
           conversation_id: id,
           author_id: profile.id,
           text,
+          ...replyFields,
         }]).select('*').single()
         if (insertError) throw insertError
         setMessages(prev => (prev.some(m => m.id === saved.id) ? prev : [...prev, saved]))
@@ -907,6 +998,7 @@ export function PeoplePage() {
         })
       }
       setInput('')
+      setReplyingTo(null)
     } catch (e) {
       setError(e?.message || 'Zprávu se nepodařilo odeslat.')
     } finally {
@@ -957,17 +1049,83 @@ export function PeoplePage() {
     const { error: saveError } = await supabase
       .from('chat_message_reactions')
       .upsert(row, { onConflict: 'scope,message_id,user_id' })
-    if (saveError) setError(saveError.message || 'Reakci se nepodařilo uložit.')
+    if (saveError) {
+      setError(saveError.message || 'Reakci se nepodařilo uložit.')
+      return
+    }
+    if (!sameId(message.author_id, profile.id)) {
+      createNotification({
+        ...buildReactionNotification({
+          authorName: profile.name,
+          emoji,
+          messageText: message.text,
+          recipientId: String(message.author_id),
+          reactorId: String(profile.id),
+          groupId: groupId || null,
+          groupName: activeGroup?.name || null,
+        }),
+        created_by: profile.id,
+      }).catch(() => {})
+    }
   }
 
   const removeMessage = async (message) => {
     setConfirmDeleteId(null)
+    setOpenMenuId(null)
     const { error: deleteError } = await supabase
       .from(groupId ? 'group_messages' : 'direct_messages')
       .delete()
       .eq('id', message.id)
       .eq('author_id', profile.id)
     if (deleteError) setError(deleteError.message || 'Zprávu se nepodařilo smazat.')
+  }
+
+  const startEdit = (message) => {
+    if (!canEditMessage(message)) return
+    setEditError(null)
+    setEditingId(message.id)
+    setEditText(message.text || '')
+    setOpenMenuId(null)
+    setConfirmDeleteId(null)
+    setReactionPickerId(null)
+  }
+
+  const cancelEdit = () => {
+    setEditingId(null)
+    setEditText('')
+    setEditError(null)
+  }
+
+  const saveEdit = async (message) => {
+    if (!canEditMessage(message) || editSaving) return
+    const text = editText.trim()
+    if (!text) return
+
+    setEditSaving(true)
+    setEditError(null)
+    const updatedAt = new Date().toISOString()
+    const { data, error: saveError } = await supabase
+      .from(groupId ? 'group_messages' : 'direct_messages')
+      .update({ text, updated_at: updatedAt })
+      .eq('id', message.id)
+      .eq('author_id', profile.id)
+      .select('id, text, updated_at')
+      .maybeSingle()
+    setEditSaving(false)
+
+    if (saveError || !data) {
+      setEditError(
+        saveError?.message?.includes('policy')
+          ? 'Úpravu zablokovalo oprávnění v databázi.'
+          : 'Úpravu se nepodařilo uložit.'
+      )
+      return
+    }
+
+    setMessages(prev => prev.map(m => (
+      m.id === message.id ? { ...m, text: data.text, updated_at: data.updated_at } : m
+    )))
+    cancelEdit()
   }
 
   return (
@@ -1267,6 +1425,24 @@ export function PeoplePage() {
               )}
             </div>
 
+            {pinnedMsg && (
+              <div className="shrink-0 px-5 pt-2">
+                <PinnedMessageBanner
+                  authorName={
+                    sameId(pinnedMsg.author_id, profile.id)
+                      ? 'Ty'
+                      : authorName(members, pinnedMsg.author_id)
+                  }
+                  text={pinnedMsg.text}
+                  onOpen={() => document.getElementById(`msg-${pinnedMsg.id}`)?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center',
+                  })}
+                  onUnpin={() => pinMessage(pinnedMsg, false)}
+                />
+              </div>
+            )}
+
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 py-4 flex flex-col gap-2.5">
               {loadingThread && <div className="text-ctrl-text2 text-[13px]">Načítám zprávy...</div>}
               {!loadingThread && messages.length === 0 && (
@@ -1279,78 +1455,154 @@ export function PeoplePage() {
               {messages.map((message, index) => {
                 const mine = String(message.author_id) === String(profile.id)
                 const confirming = confirmDeleteId === message.id
+                const menuOpen = openMenuId === message.id
+                const editing = editingId === message.id
+                const editable = canEditMessage(message)
                 const previous = messages[index - 1]
                 const showDay = messageDayKey(message.created_at) !== messageDayKey(previous?.created_at)
                 const messageReactions = groupedReactions(reactions, message.id, profile.id)
                 const pickerOpen = reactionPickerId === message.id
                 const reactionButton = (
-                  <button
-                    type="button"
-                    aria-label="Reakce na zprávu"
-                    aria-expanded={pickerOpen}
-                    className={cn(
-                      'mb-1 shrink-0 w-7 h-7 rounded-full border-0 bg-transparent text-ctrl-text3 text-[16px] leading-none cursor-pointer transition-opacity flex items-center justify-center',
-                      pickerOpen
-                        ? 'opacity-100 pointer-events-auto text-ctrl-text'
-                        : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
-                    )}
-                    onClick={() => setReactionPickerId(current => current === message.id ? null : message.id)}
+                  <div
+                    className="relative mb-1 shrink-0"
+                    data-reaction-picker
+                    onMouseDown={e => e.stopPropagation()}
                   >
-                    ☺
-                  </button>
+                    <button
+                      type="button"
+                      aria-label="Reakce na zprávu"
+                      aria-expanded={pickerOpen}
+                      className={cn(
+                        'w-7 h-7 rounded-full border-0 bg-transparent text-ctrl-text3 text-[16px] leading-none cursor-pointer transition-opacity flex items-center justify-center',
+                        pickerOpen
+                          ? 'opacity-100 pointer-events-auto text-ctrl-text'
+                          : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
+                      )}
+                      onClick={() => {
+                        setOpenMenuId(null)
+                        setConfirmDeleteId(null)
+                        setReactionPickerId(current => current === message.id ? null : message.id)
+                      }}
+                    >
+                      ☺
+                    </button>
+                    {pickerOpen && !editing && (
+                      <div
+                        className={cn(
+                          'absolute bottom-full mb-1 z-30 flex gap-0.5 p-1 bg-ctrl-panel2 border border-ctrl-border shadow-[0_8px_24px_rgba(0,0,0,0.5)] rounded-full',
+                          mine ? 'right-0' : 'left-0',
+                        )}
+                        role="listbox"
+                        aria-label="Vybrat reakci"
+                      >
+                        {MESSAGE_REACTIONS.map(emoji => {
+                          const active = messageReactions.some(item => item.emoji === emoji && item.mine)
+                          return (
+                            <button
+                              key={emoji}
+                              type="button"
+                              aria-label={`Reakce ${emoji}`}
+                              aria-pressed={active}
+                              className={cn(
+                                'w-8 h-8 rounded-full border-0 text-[16px] leading-none cursor-pointer transition-colors',
+                                active
+                                  ? 'bg-[rgba(42,107,255,0.2)]'
+                                  : 'bg-transparent hover:bg-ctrl-panel',
+                              )}
+                              onClick={() => toggleReaction(message, emoji)}
+                            >
+                              {emoji}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
                 )
                 return (
                   <Fragment key={message.id}>
                   {showDay && (
-                    <div className="flex justify-center pt-1">
+                    <div className="flex justify-center pt-1 pb-0.5">
                       <span className="font-mono text-[10px] tracking-wide text-ctrl-text3">
                         {formatChatDayLabel(message.created_at)}
                       </span>
                     </div>
                   )}
-                  <div data-reaction-root className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
-                    {mine && (
-                      <button
-                        type="button"
-                        aria-label="Možnost smazat zprávu"
-                        aria-expanded={confirming}
-                        className={cn(
-                          'mb-1 shrink-0 w-7 h-7 rounded-full border-0 bg-transparent text-ctrl-text3 text-[16px] leading-none cursor-pointer transition-opacity flex items-center justify-center',
-                          confirming
-                            ? 'opacity-100 pointer-events-auto text-ctrl-text'
-                            : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
-                        )}
-                        onClick={() => setConfirmDeleteId(current => current === message.id ? null : message.id)}
+                  <div id={`msg-${message.id}`} className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
+                    {mine && !editing && (
+                      <div
+                        className="relative mb-1 shrink-0"
+                        data-chat-message-actions
+                        onMouseDown={e => e.stopPropagation()}
                       >
-                        ···
-                      </button>
+                        <button
+                          type="button"
+                          aria-label="Akce se zprávou"
+                          aria-expanded={menuOpen || confirming}
+                          className={cn(
+                            'w-7 h-7 rounded-full border-0 bg-transparent text-ctrl-text3 text-[16px] leading-none cursor-pointer transition-opacity flex items-center justify-center',
+                            menuOpen || confirming
+                              ? 'opacity-100 pointer-events-auto text-ctrl-text'
+                              : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
+                          )}
+                          onClick={() => {
+                            setConfirmDeleteId(null)
+                            setReactionPickerId(null)
+                            setOpenMenuId(current => current === message.id ? null : message.id)
+                          }}
+                        >
+                          ···
+                        </button>
+                        {menuOpen && (
+                          <div className="absolute bottom-full right-0 mb-1 z-20 min-w-[120px] bg-ctrl-panel2 border border-ctrl-border shadow-[0_8px_24px_rgba(0,0,0,0.5)] rounded-md overflow-hidden">
+                            <button
+                              type="button"
+                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => startReply(message)}
+                            >
+                              Odpovědět
+                            </button>
+                            <button
+                              type="button"
+                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => pinMessage(message, !message.pinned)}
+                            >
+                              {message.pinned ? 'Odepnout' : 'Připnout'}
+                            </button>
+                            <button
+                              type="button"
+                              className={cn(
+                                'w-full text-left py-2 px-3 text-[11px] font-mono transition-colors duration-200',
+                                editable
+                                  ? 'text-ctrl-text hover:bg-ctrl-panel'
+                                  : 'text-ctrl-text3 cursor-not-allowed opacity-50'
+                              )}
+                              title={editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání'}
+                              disabled={!editable}
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => startEdit(message)}
+                            >
+                              Upravit
+                            </button>
+                            <button
+                              type="button"
+                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-danger hover:bg-[rgba(255,51,102,0.1)] transition-colors duration-200"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => {
+                                setOpenMenuId(null)
+                                setConfirmDeleteId(message.id)
+                              }}
+                            >
+                              Smazat
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     )}
-                    {mine && reactionButton}
+                    {mine && !editing && reactionButton}
                     <div className="max-w-[min(85%,26rem)]">
-                      {pickerOpen && (
-                        <div className={cn('mb-1 flex gap-1', mine ? 'justify-end' : 'justify-start')}>
-                          {MESSAGE_REACTIONS.map(emoji => {
-                            const active = messageReactions.some(item => item.emoji === emoji && item.mine)
-                            return (
-                              <button
-                                key={emoji}
-                                type="button"
-                                aria-label={`Reakce ${emoji}`}
-                                aria-pressed={active}
-                                className={cn(
-                                  'w-8 h-8 rounded-full border text-[16px] leading-none cursor-pointer',
-                                  active
-                                    ? 'border-ctrl-accent bg-[rgba(42,107,255,0.16)]'
-                                    : 'border-ctrl-border bg-ctrl-panel hover:border-ctrl-accent',
-                                )}
-                                onClick={() => toggleReaction(message, emoji)}
-                              >
-                                {emoji}
-                              </button>
-                            )
-                          })}
-                        </div>
-                      )}
                       <div className={cn(
                         'px-3.5 py-2.5',
                         mine
@@ -1369,16 +1621,85 @@ export function PeoplePage() {
                             {authorName(members, message.author_id)}
                           </button>
                         )}
-                        <div className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">{linkify(message.text, mine)}</div>
-                        <div className={cn(
-                          'mt-1 flex items-center gap-1 font-mono text-[9px]',
-                          mine ? 'justify-end text-white/70' : 'text-ctrl-text3',
-                        )}>
-                          <span>{formatMessageTimeLabel(message)}</span>
-                          {mine && !activeGroup && (
-                            <ReadMarks seen={messageWasSeen(message, partnerReadAt)} />
-                          )}
-                        </div>
+                        {!editing && (
+                          <MessageReplyQuote
+                            message={message}
+                            mine={mine}
+                            onClick={() => {
+                              if (!message.reply_to_id) return
+                              document.getElementById(`msg-${message.reply_to_id}`)?.scrollIntoView({
+                                behavior: 'smooth',
+                                block: 'center',
+                              })
+                            }}
+                          />
+                        )}
+                        {editing ? (
+                          <div onClick={e => e.stopPropagation()}>
+                            {editError && (
+                              <div className="text-white/90 text-[10px] font-mono mb-2 bg-[rgba(255,51,102,0.35)] px-2 py-1 rounded">
+                                {editError}
+                              </div>
+                            )}
+                            <textarea
+                              className="w-full min-h-[60px] bg-white/15 border border-white/30 text-white py-2 px-2.5 text-[16px] lg:text-[13px] font-sans outline-none resize-y focus:border-white placeholder:text-white/50"
+                              value={editText}
+                              disabled={editSaving}
+                              autoFocus
+                              onChange={e => setEditText(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === 'Escape') cancelEdit()
+                                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                                  e.preventDefault()
+                                  const el = e.target
+                                  const start = el.selectionStart ?? editText.length
+                                  const end = el.selectionEnd ?? start
+                                  const next = `${editText.slice(0, start)}\n${editText.slice(end)}`
+                                  setEditText(next)
+                                  requestAnimationFrame(() => {
+                                    el.selectionStart = el.selectionEnd = start + 1
+                                  })
+                                  return
+                                }
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                  e.preventDefault()
+                                  saveEdit(message)
+                                }
+                              }}
+                            />
+                            <div className="flex gap-2 mt-2 justify-end">
+                              <button
+                                type="button"
+                                className="text-[10px] font-mono text-white/70 hover:text-white transition-colors"
+                                disabled={editSaving}
+                                onClick={cancelEdit}
+                              >
+                                Zrušit
+                              </button>
+                              <button
+                                type="button"
+                                className="text-[10px] font-mono text-white hover:text-white/90 transition-colors disabled:opacity-50"
+                                disabled={editSaving || !editable || !editText.trim()}
+                                onClick={() => saveEdit(message)}
+                              >
+                                {editSaving ? '…' : 'Uložit'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">{linkify(message.text, mine)}</div>
+                        )}
+                        {!editing && (
+                          <div className={cn(
+                            'mt-1 flex items-center gap-1 font-mono text-[9px]',
+                            mine ? 'justify-end text-white/70' : 'text-ctrl-text3',
+                          )}>
+                            <span>{formatMessageTimeLabel(message)}</span>
+                            {mine && !activeGroup && (
+                              <ReadMarks seen={messageWasSeen(message, partnerReadAt)} />
+                            )}
+                          </div>
+                        )}
                       </div>
                       {confirming && (
                         <div className="mt-1.5 flex items-center justify-end gap-2">
@@ -1399,7 +1720,7 @@ export function PeoplePage() {
                           </button>
                         </div>
                       )}
-                      {messageReactions.length > 0 && (
+                      {messageReactions.length > 0 && !editing && (
                         <div className={cn('mt-1 flex flex-wrap gap-1', mine ? 'justify-end' : 'justify-start')}>
                           {messageReactions.map(item => (
                             <button
@@ -1420,6 +1741,52 @@ export function PeoplePage() {
                         </div>
                       )}
                     </div>
+                    {!mine && !editing && (
+                      <div
+                        className="relative mb-1 shrink-0"
+                        data-chat-message-actions
+                        onMouseDown={e => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          aria-label="Akce se zprávou"
+                          aria-expanded={menuOpen}
+                          className={cn(
+                            'w-7 h-7 rounded-full border-0 bg-transparent text-ctrl-text3 text-[16px] leading-none cursor-pointer transition-opacity flex items-center justify-center',
+                            menuOpen
+                              ? 'opacity-100 pointer-events-auto text-ctrl-text'
+                              : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto max-[900px]:opacity-70 max-[900px]:pointer-events-auto',
+                          )}
+                          onClick={() => {
+                            setConfirmDeleteId(null)
+                            setReactionPickerId(null)
+                            setOpenMenuId(current => current === message.id ? null : message.id)
+                          }}
+                        >
+                          ···
+                        </button>
+                        {menuOpen && (
+                          <div className="absolute bottom-full left-0 mb-1 z-20 min-w-[120px] bg-ctrl-panel2 border border-ctrl-border shadow-[0_8px_24px_rgba(0,0,0,0.5)] rounded-md overflow-hidden">
+                            <button
+                              type="button"
+                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => startReply(message)}
+                            >
+                              Odpovědět
+                            </button>
+                            <button
+                              type="button"
+                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => pinMessage(message, !message.pinned)}
+                            >
+                              {message.pinned ? 'Odepnout' : 'Připnout'}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {!mine && reactionButton}
                   </div>
                   </Fragment>
@@ -1430,14 +1797,29 @@ export function PeoplePage() {
 
             <div className="shrink-0 px-4 py-3 border-t border-ctrl-border">
               {error && <div className="text-ctrl-danger text-[11px] font-mono mb-2">{error}</div>}
-              <div className="flex gap-2">
-                <input
-                  className="flex-1 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none rounded-xl focus:border-ctrl-accent"
+              <ReplyComposerBanner reply={replyingTo} onCancel={() => setReplyingTo(null)} />
+              <div className="flex gap-2 items-end">
+                <textarea
+                  ref={composerRef}
+                  rows={1}
+                  className="flex-1 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none rounded-xl focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug"
                   placeholder={selected ? `Napsat ${selected.name.split(' ')[0]}…` : `Napsat do ${activeGroup.name}…`}
                   value={input}
                   disabled={sending}
                   onChange={e => setInput(e.target.value)}
                   onKeyDown={e => {
+                    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault()
+                      const el = e.target
+                      const start = el.selectionStart ?? input.length
+                      const end = el.selectionEnd ?? start
+                      const next = `${input.slice(0, start)}\n${input.slice(end)}`
+                      setInput(next)
+                      requestAnimationFrame(() => {
+                        el.selectionStart = el.selectionEnd = start + 1
+                      })
+                      return
+                    }
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault()
                       send()

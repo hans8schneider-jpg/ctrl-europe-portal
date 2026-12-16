@@ -215,6 +215,76 @@ function BucketMemberStripDesktop({ members, bucket, onMemberClick, max = 8 }) {
   )
 }
 
+/** Svislý seznam členů pro postranní panel na stránce buňky (desktop). */
+export function BucketMembersPanel({ members, bucket, onMemberClick }) {
+  const sorted = sortMembers(members, bucket)
+  const onlineCount = sorted.filter(m => isUserOnline(m.last_seen)).length
+
+  return (
+    <div className="border border-ctrl-border bg-ctrl-panel">
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-ctrl-border">
+        <span className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text2">
+          Členové
+          <span className="ml-1.5 text-ctrl-text3 tabular-nums">{sorted.length}</span>
+        </span>
+        <span
+          className={cn(
+            'font-mono text-[9px] tracking-[1.5px] uppercase tabular-nums',
+            onlineCount > 0 ? 'text-ctrl-success' : 'text-ctrl-text3'
+          )}
+        >
+          {onlineCount} online
+        </span>
+      </div>
+      {sorted.length === 0 ? (
+        <p className="px-4 py-5 text-[12px] text-ctrl-text3 italic">V buňce zatím nikdo není.</p>
+      ) : (
+        <ul className="py-1 max-h-[60vh] overflow-y-auto">
+          {sorted.map(m => {
+            const online = isUserOnline(m.last_seen)
+            const leader = isBucketLeader(m, bucket)
+            return (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  onClick={() => onMemberClick(m)}
+                  className={cn(
+                    'w-full flex items-center gap-3 text-left px-4 py-2 min-w-0 transition-colors hover:bg-[rgba(42,107,255,0.08)]',
+                    !online && 'opacity-60 hover:opacity-100'
+                  )}
+                >
+                  <div className="relative shrink-0">
+                    <div
+                      className={cn(
+                        'w-8 h-8 flex items-center justify-center font-bold font-mono text-[9px] border',
+                        bucketMemberAvCls(bucket),
+                        leader && cn('border-[2px] border-solid', bucketLeaderRingCls(bucket))
+                      )}
+                    >
+                      {getInitials(m.name)}
+                    </div>
+                    <StatusBadge
+                      status={m.status}
+                      isOnline={online}
+                      className="absolute -bottom-0.5 -right-0.5"
+                    />
+                  </div>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] text-ctrl-text truncate">{m.name}</span>
+                    <span className="block font-mono text-[8px] tracking-wide uppercase text-ctrl-text3 mt-0.5">
+                      {leader ? 'Vedoucí' : 'Člen'}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 export function BucketMemberStrip({ members, bucket, onMemberClick, variant = 'auto', max = 8 }) {
   if (variant === 'mobile') {
     return (

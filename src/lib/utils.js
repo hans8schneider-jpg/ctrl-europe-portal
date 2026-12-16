@@ -2,6 +2,21 @@ import { parseTimestamp } from './format'
 
 export const cn = (...parts) => parts.filter(Boolean).join(' ')
 
+/** Grow a chat textarea with its content, up to ~40vh. */
+export function autosizeTextarea(el, maxHeight) {
+  if (!el) return
+  const cap = maxHeight ?? Math.min(360, Math.round((typeof window !== 'undefined' ? window.innerHeight : 900) * 0.4))
+  if (!el.value) {
+    el.style.height = ''
+    el.style.overflowY = 'hidden'
+    return
+  }
+  el.style.height = 'auto'
+  const next = Math.min(el.scrollHeight, cap)
+  el.style.height = `${next}px`
+  el.style.overflowY = el.scrollHeight > cap ? 'auto' : 'hidden'
+}
+
 export const getInitials = (n) =>
   n ? n.split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase() : '??'
 

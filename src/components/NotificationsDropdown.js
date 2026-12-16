@@ -12,7 +12,8 @@ function notificationPath(notification) {
     case 'task':
     case 'mention':
       return notification.bucket_target ? bucketPath(notification.bucket_target) : '/'
-    case 'direct': {
+    case 'direct':
+    case 'reaction': {
       const groupId = parseGroupNotificationRef(notification.ref_id)
       if (groupId) return `/chat/skupina/${groupId}`
       return notification.ref_id ? `/chat/${notification.ref_id}` : '/chat'

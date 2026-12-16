@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { Fragment, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 
 import { supabase } from '../supabase'
 
@@ -7,12 +7,14 @@ import { ChatUserAvatar } from './ChatUserAvatar'
 import { ChatMessageAttachments } from './ChatMessageAttachments'
 import { MemberModal } from './MemberModal'
 
-import { cn, getInitials, isUserOnline } from '../lib/utils'
+import { autosizeTextarea, cn, getInitials, isUserOnline } from '../lib/utils'
 import { useAppData } from '../context/AppDataContext'
 
-import { formatMessageTimestamp, parseTimestampCandidates } from '../lib/format'
+import { canEditMessage, formatChatDayLabel, formatMessageTimeLabel, messageDayKey } from '../lib/format'
+import { buildReplySnapshot } from '../lib/messageReply'
+import { MessageReplyQuote, ReplyComposerBanner } from './MessageReplyQuote'
+import { PinnedMessageBanner } from './PinnedMessageBanner'
 
-import { isAdmin } from '../lib/permissions'
 import {
   MAX_ATTACHMENTS_PER_MESSAGE,
   removeChatAttachments,
@@ -20,18 +22,6 @@ import {
   validateChatAttachment,
 } from '../lib/chatAttachments'
 import { createNotification, buildChatNotification, buildMentionNotification } from '../lib/notifications'
-
-const MESSAGE_EDIT_WINDOW_MS = 10 * 60 * 1000
-
-function canEditMessage(msg) {
-  const candidates = parseTimestampCandidates(msg?.created_at)
-  if (!candidates.length) return false
-  const now = Date.now()
-  return candidates.some(t => {
-    const elapsed = now - t
-    return elapsed >= 0 && elapsed < MESSAGE_EDIT_WINDOW_MS
-  })
-}
 
 function currentUserMentionKey(name) {
   return name.replace(/\s/g, '').toLowerCase()
@@ -128,6 +118,7 @@ export function Chat({ profile, activeBucket }) {
   const [editText, setEditText] = useState('')
   const [editSaving, setEditSaving] = useState(false)
   const [editError, setEditError] = useState(null)
+  const [replyingTo, setReplyingTo] = useState(null)
 
   const [mentionSearch, setMentionSearch] = useState(null)
   const [pendingMentions, setPendingMentions] = useState([])
@@ -160,11 +151,16 @@ export function Chat({ profile, activeBucket }) {
     const vsichni = { id: '__vsichni__', name: 'všichni' }
     const matched = members
       .filter(m => String(m.id) !== String(profile.id))
+      .filter(m => {
+        const memberships = m.memberships ?? []
+        if (memberships.length) return memberships.some(mm => mm.bucket === bucket)
+        return m.bucket === bucket
+      })
       .filter(m => !q || m.name.toLowerCase().includes(q) || m.name.replace(/\s/g, '').toLowerCase().includes(q))
       .map(m => ({ id: m.id, name: m.name }))
     const showVsichni = !q || 'všichni'.startsWith(q)
     return [...(showVsichni ? [vsichni] : []), ...matched].slice(0, 8)
-  }, [mentionSearch, members, profile.id])
+  }, [mentionSearch, members, profile.id, bucket])
 
 
 
@@ -175,13 +171,8 @@ export function Chat({ profile, activeBucket }) {
       .eq('bucket', bucket).order('created_at', { ascending: true }).limit(100)
 
     if (data) {
-
-      setMessages(data.filter(m => !m.pinned))
-
-      const pinned = data.find(m => m.pinned)
-
-      if (pinned) setPinnedMsg(pinned)
-
+      setMessages(data)
+      setPinnedMsg(data.find(m => m.pinned) || null)
     }
 
     setLoading(false)
@@ -197,22 +188,29 @@ export function Chat({ profile, activeBucket }) {
     const channel = supabase.channel(`chat-${bucket}`, { config: { broadcast: { self: true } } })
 
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `bucket=eq.${bucket}` }, payload => {
-
+        setMessages(prev => {
+          if (prev.some(m => m.id === payload.new.id)) return prev
+          return [...prev, payload.new]
+        })
         if (payload.new.pinned) setPinnedMsg(payload.new)
-
-        else setMessages(prev => [...prev, payload.new])
-
       })
 
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `bucket=eq.${bucket}` }, payload => {
         const updated = payload.new
         if (!updated?.id) return
-        if (updated.pinned) {
-          setPinnedMsg(updated)
-          setMessages(prev => prev.filter(m => m.id !== updated.id))
-        } else {
-          setMessages(prev => prev.map(m => (m.id === updated.id ? { ...m, ...updated } : m)))
-        }
+        setMessages(prev => {
+          const next = prev.map(m => {
+            if (m.id === updated.id) return { ...m, ...updated }
+            if (updated.pinned && m.pinned) return { ...m, pinned: false, pinned_by: null }
+            return m
+          })
+          return next
+        })
+        setPinnedMsg(prev => {
+          if (updated.pinned) return updated
+          if (prev?.id === updated.id) return null
+          return prev
+        })
       })
 
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages', filter: `bucket=eq.${bucket}` }, payload => {
@@ -228,6 +226,11 @@ export function Chat({ profile, activeBucket }) {
     return () => { supabase.removeChannel(channel) }
 
   }, [loadMessages, bucket])
+
+  useEffect(() => {
+    setReplyingTo(null)
+    setOpenMenuId(null)
+  }, [bucket])
 
   useEffect(() => {
     const map = {}
@@ -270,7 +273,9 @@ export function Chat({ profile, activeBucket }) {
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
 
-
+  useEffect(() => {
+    autosizeTextarea(inputRef.current)
+  }, [input])
 
   useEffect(() => {
     if (openMenuId == null) return
@@ -352,6 +357,18 @@ export function Chat({ profile, activeBucket }) {
     }, 0)
   }
 
+  const startReply = (msg) => {
+    if (!canWrite) return
+    const name = String(msg.author_id).toLowerCase() === String(profile.id).toLowerCase()
+      ? 'Ty'
+      : (msg.author_name || 'Neznámý')
+    const snapshot = buildReplySnapshot(msg, name)
+    if (!snapshot) return
+    setReplyingTo(snapshot)
+    setOpenMenuId(null)
+    requestAnimationFrame(() => inputRef.current?.focus())
+  }
+
   const sendMessage = async () => {
     if (!canWrite || uploading) return
     const text = input.trim()
@@ -361,6 +378,11 @@ export function Chat({ profile, activeBucket }) {
     setUploadError(null)
     let attachments = []
     const mentionsSnapshot = [...pendingMentions]
+    const replyFields = replyingTo ? {
+      reply_to_id: replyingTo.reply_to_id,
+      reply_to_author_name: replyingTo.reply_to_author_name,
+      reply_to_snippet: replyingTo.reply_to_snippet,
+    } : {}
     try {
       if (pendingFiles.length) {
         attachments = await uploadChatAttachments(supabase, bucket, profile.id, pendingFiles)
@@ -373,11 +395,13 @@ export function Chat({ profile, activeBucket }) {
         author_initials: getInitials(profile.name),
         bucket,
         pinned: false,
+        ...replyFields,
       }])
       if (error) throw error
       setInput('')
       setPendingFiles([])
       setPendingMentions([])
+      setReplyingTo(null)
 
       await Promise.allSettled([
         createNotification({
@@ -411,16 +435,23 @@ export function Chat({ profile, activeBucket }) {
 
 
 
-  const pinMessage = async (msg) => {
-
-    if (!isAdmin(profile.layer)) return
-
-    await supabase.from('messages').update({ pinned: true, pinned_by: profile.id }).eq('id', msg.id)
-
-    setPinnedMsg(msg)
-
-    setMessages(prev => prev.filter(m => m.id !== msg.id))
-
+  const pinMessage = async (msg, pin = true) => {
+    if (!canWrite) return
+    setOpenMenuId(null)
+    const { error } = await supabase.rpc('pin_bucket_message', {
+      p_message_id: msg.id,
+      p_pin: pin,
+    })
+    if (error) {
+      setUploadError(error.message || 'Připnutí se nepodařilo.')
+      return
+    }
+    setMessages(prev => prev.map(m => ({
+      ...m,
+      pinned: pin && m.id === msg.id,
+      pinned_by: pin && m.id === msg.id ? profile.id : null,
+    })))
+    setPinnedMsg(pin ? { ...msg, pinned: true, pinned_by: profile.id } : null)
   }
 
 
@@ -502,18 +533,13 @@ export function Chat({ profile, activeBucket }) {
       <Sec>CHAT · {bucket.toUpperCase()}</Sec>
 
       {pinnedMsg && (
-
-        <div className="border border-[rgba(42,107,255,0.2)] py-2.5 px-3.5 mb-3 flex items-start gap-2.5 bg-[rgba(42,107,255,0.08)]">
-
-          <div className="text-ctrl-accent text-xs shrink-0 mt-px">📌</div>
-
-          <div className="text-xs text-ctrl-text2 flex-1">
-            <strong>{pinnedMsg.author_name}:</strong> {pinnedMsg.text}
-            <ChatMessageAttachments attachments={pinnedMsg.attachments} />
-          </div>
-
-        </div>
-
+        <PinnedMessageBanner
+          authorName={pinnedMsg.author_name}
+          text={pinnedMsg.text || (pinnedMsg.attachments?.length ? '📎 Příloha' : '')}
+          canUnpin={canWrite}
+          onOpen={() => document.getElementById(`msg-${pinnedMsg.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+          onUnpin={() => pinMessage(pinnedMsg, false)}
+        />
       )}
 
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain flex flex-col gap-3 pb-3">
@@ -526,13 +552,20 @@ export function Chat({ profile, activeBucket }) {
           const editable = isOwn && canEditMessage(m)
           const { status, isOnline } = getAuthorPresence(m.author_id)
           const dropdownOpensDown = idx < 3
+          const previous = messages[idx - 1]
+          const showDay = messageDayKey(m.created_at) !== messageDayKey(previous?.created_at)
 
           return (
-
+            <Fragment key={m.id}>
+            {showDay && (
+              <div className="flex justify-center pt-1 pb-0.5 w-full">
+                <span className="font-mono text-[10px] tracking-wide text-ctrl-text3">
+                  {formatChatDayLabel(m.created_at)}
+                </span>
+              </div>
+            )}
             <div
-
-              key={m.id}
-
+              id={`msg-${m.id}`}
               className={cn(
 
                 'flex gap-2.5 items-end animate-fade-in group w-full',
@@ -568,7 +601,7 @@ export function Chat({ profile, activeBucket }) {
 
               >
 
-                {isOwn && editingId !== m.id && (
+                {editingId !== m.id && canWrite && (
 
                   <div
                     className="absolute top-1 right-1"
@@ -585,10 +618,10 @@ export function Chat({ profile, activeBucket }) {
                         'w-5 h-5 flex items-center justify-center text-[15px] leading-none cursor-pointer rounded-sm transition-all duration-200',
 
                         openMenuId === m.id
-
-                          ? 'text-white bg-white/20'
-
-                          : 'text-white hover:text-white hover:bg-white/15 [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]'
+                          ? (isOwn ? 'text-white bg-white/20' : 'text-ctrl-text bg-ctrl-panel2')
+                          : (isOwn
+                            ? 'text-white hover:text-white hover:bg-white/15 [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]'
+                            : 'text-ctrl-text3 hover:text-ctrl-text hover:bg-ctrl-panel2 opacity-0 group-hover:opacity-100 max-[900px]:opacity-70')
 
                       )}
 
@@ -608,34 +641,50 @@ export function Chat({ profile, activeBucket }) {
 
                         <button
                           type="button"
-                          className={cn(
-                            'w-full text-left py-2 px-3 text-[11px] font-mono transition-colors duration-200',
-                            editable
-                              ? 'text-ctrl-text hover:bg-ctrl-panel'
-                              : 'text-ctrl-text3 cursor-not-allowed opacity-50'
-                          )}
-                          title={editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání'}
-                          disabled={!editable}
+                          className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
                           onMouseDown={e => e.stopPropagation()}
-                          onClick={() => startEdit(m)}
+                          onClick={() => startReply(m)}
                         >
-                          Upravit
+                          Odpovědět
                         </button>
 
                         <button
-
                           type="button"
-
-                          className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-danger hover:bg-[rgba(255,51,102,0.1)] transition-colors duration-200"
-
+                          className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
                           onMouseDown={e => e.stopPropagation()}
-                          onClick={() => deleteMessage(m)}
-
+                          onClick={() => pinMessage(m, !m.pinned)}
                         >
-
-                          Smazat
-
+                          {m.pinned ? 'Odepnout' : 'Připnout'}
                         </button>
+
+                        {isOwn && (
+                          <>
+                            <button
+                              type="button"
+                              className={cn(
+                                'w-full text-left py-2 px-3 text-[11px] font-mono transition-colors duration-200',
+                                editable
+                                  ? 'text-ctrl-text hover:bg-ctrl-panel'
+                                  : 'text-ctrl-text3 cursor-not-allowed opacity-50'
+                              )}
+                              title={editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání'}
+                              disabled={!editable}
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => startEdit(m)}
+                            >
+                              Upravit
+                            </button>
+
+                            <button
+                              type="button"
+                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-danger hover:bg-[rgba(255,51,102,0.1)] transition-colors duration-200"
+                              onMouseDown={e => e.stopPropagation()}
+                              onClick={() => deleteMessage(m)}
+                            >
+                              Smazat
+                            </button>
+                          </>
+                        )}
 
                       </div>
 
@@ -647,18 +696,26 @@ export function Chat({ profile, activeBucket }) {
 
                 {!isOwn && (
 
-                  <div className="font-mono text-[9px] tracking-wide uppercase mb-0.5 flex items-center gap-1.5 text-ctrl-text2">
+                  <div className="font-mono text-[9px] tracking-wide uppercase mb-0.5 flex items-center gap-1.5 text-ctrl-text2 pr-5">
 
                     {m.author_name}
 
-                    {isAdmin(profile.layer) && (
-
-                      <span className="text-[9px] text-ctrl-text3 cursor-pointer opacity-0 transition-opacity duration-200 group-hover:opacity-100 hover:text-ctrl-accent" onClick={() => pinMessage(m)}>📌 připnout</span>
-
-                    )}
-
                   </div>
 
+                )}
+
+                {editingId !== m.id && (
+                  <MessageReplyQuote
+                    message={m}
+                    mine={isOwn}
+                    onClick={() => {
+                      if (!m.reply_to_id) return
+                      document.getElementById(`msg-${m.reply_to_id}`)?.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                      })
+                    }}
+                  />
                 )}
 
                 {editingId === m.id ? (
@@ -674,6 +731,18 @@ export function Chat({ profile, activeBucket }) {
                       onChange={e => setEditText(e.target.value)}
                       onKeyDown={e => {
                         if (e.key === 'Escape') cancelEdit()
+                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                          e.preventDefault()
+                          const el = e.target
+                          const start = el.selectionStart ?? editText.length
+                          const end = el.selectionEnd ?? start
+                          const next = `${editText.slice(0, start)}\n${editText.slice(end)}`
+                          setEditText(next)
+                          requestAnimationFrame(() => {
+                            el.selectionStart = el.selectionEnd = start + 1
+                          })
+                          return
+                        }
                         if (e.key === 'Enter' && !e.shiftKey) {
                           e.preventDefault()
                           saveEdit(m)
@@ -701,7 +770,7 @@ export function Chat({ profile, activeBucket }) {
                   </div>
                 ) : m.text ? (
                   <div className={cn(
-                    'text-[13px] leading-normal',
+                    'text-[13px] leading-normal whitespace-pre-wrap break-words',
                     isOwn ? 'text-ctrl-text pr-5' : mentionedMe ? 'text-ctrl-text' : 'text-ctrl-text2'
                   )}>
                     {renderMentionText(m.text, memberNameSet, profile.name, memberByMentionKey, openMemberFromMention)}
@@ -710,7 +779,7 @@ export function Chat({ profile, activeBucket }) {
                 <ChatMessageAttachments attachments={m.attachments} isOwn={isOwn} />
 
                 <div className={cn('font-mono text-[9px] text-ctrl-text2 mt-1', isOwn && 'text-right')}>
-                  {formatMessageTimestamp(m)}
+                  {formatMessageTimeLabel(m)}
                 </div>
 
               </div>
@@ -726,6 +795,7 @@ export function Chat({ profile, activeBucket }) {
               )}
 
             </div>
+            </Fragment>
 
           )
 
@@ -760,7 +830,8 @@ export function Chat({ profile, activeBucket }) {
           {uploadError && (
             <div className="text-ctrl-danger text-[11px] font-mono mb-2">{uploadError}</div>
           )}
-          <div className="flex gap-2 relative">
+          <ReplyComposerBanner reply={replyingTo} onCancel={() => setReplyingTo(null)} />
+          <div className="flex gap-2 relative items-end">
             {mentionCandidates.length > 0 && (
               <div className="absolute bottom-full left-0 right-0 mb-1 bg-ctrl-panel2 border border-ctrl-border shadow-[0_-4px_16px_rgba(0,0,0,0.4)] z-50 max-h-[200px] overflow-y-auto">
                 {mentionCandidates.map(c => (
@@ -796,9 +867,10 @@ export function Chat({ profile, activeBucket }) {
             >
               📎
             </button>
-            <input
+            <textarea
               ref={inputRef}
-              className="flex-1 bg-ctrl-panel border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent"
+              rows={1}
+              className="flex-1 bg-ctrl-panel border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug"
               placeholder="Napiš zprávu… nebo @jméno pro zmínku"
               value={input}
               disabled={uploading}
@@ -806,9 +878,28 @@ export function Chat({ profile, activeBucket }) {
               onKeyDown={e => {
                 if (mentionCandidates.length > 0) {
                   if (e.key === 'Escape') { e.preventDefault(); setMentionSearch(null); return }
-                  if (e.key === 'Enter') { e.preventDefault(); selectMention(mentionCandidates[0]); return }
+                  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                    e.preventDefault()
+                    selectMention(mentionCandidates[0])
+                    return
+                  }
                 }
-                if (e.key === 'Enter' && !e.shiftKey) sendMessage()
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault()
+                  const el = e.target
+                  const start = el.selectionStart ?? input.length
+                  const end = el.selectionEnd ?? start
+                  const next = `${input.slice(0, start)}\n${input.slice(end)}`
+                  handleInputChange({ target: { value: next, selectionStart: start + 1 } })
+                  requestAnimationFrame(() => {
+                    el.selectionStart = el.selectionEnd = start + 1
+                  })
+                  return
+                }
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault()
+                  sendMessage()
+                }
               }}
             />
             <button
