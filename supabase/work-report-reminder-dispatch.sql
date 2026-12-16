@@ -38,6 +38,11 @@ declare
   cycle_start timestamptz;
   inserted integer := 0;
 begin
+  -- Shared production database: do not fan out until the feature is released.
+  if not public.feature_is_released('work_reports') then
+    return 0;
+  end if;
+
   cycle_start := (cycle_key || ' 00:00:00')::timestamp at time zone 'Europe/Prague';
   if now() < cycle_start then
     return 0;

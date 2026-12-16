@@ -104,9 +104,17 @@ export function AppLayout() {
     if (!profile?.id) return;
     let cancelled = false;
     (async () => {
-      const { error: reminderError } = await supabase.rpc(
-        "enqueue_work_report_reminders",
-      );
+      const { data: release, error: releaseError } = await supabase
+        .from("feature_releases")
+        .select("released")
+        .eq("key", "work_reports")
+        .maybeSingle();
+      const reportsReleased = !releaseError && release?.released === true;
+      let reminderError = null;
+      if (reportsReleased) {
+        const reminderResult = await supabase.rpc("enqueue_work_report_reminders");
+        reminderError = reminderResult.error;
+      }
       const [{ data: lastReports }, { data: acks }] = await Promise.all([
         supabase
           .from("work_reports")
@@ -123,7 +131,7 @@ export function AppLayout() {
       const lastReportAt = lastReports?.[0]?.created_at || null;
       const ackKeys = new Set((acks || []).map((a) => a.cycle_key));
       const check = shouldShowReportReminder({ lastReportAt });
-      if (check.show && reminderError) {
+      if (reportsReleased && check.show && reminderError) {
         const { data: existing } = await supabase
           .from("notifications")
           .select("id")
