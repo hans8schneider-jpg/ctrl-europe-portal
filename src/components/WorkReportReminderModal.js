@@ -11,11 +11,11 @@ export function WorkReportReminderModal({ cycleKey, onDismiss }) {
     <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm">
       <div className="bg-ctrl-panel border border-ctrl-border w-full max-w-[420px] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.6)]">
         <Sec className="!mb-2">PRACOVNÍ REPORT</Sec>
-        <h2 className="text-[16px] font-semibold mb-2">Je čas poslat report</h2>
+        <h2 className="text-[16px] font-semibold mb-2">Je čas poslat pracovní report</h2>
         <p className="text-[13px] text-ctrl-text2 leading-relaxed mb-4">
           Společný cyklus běží každý sudý pátek. Od začátku aktuálního cyklu
-          ještě nemáš report odeslaný. Tohle okno uvidíš jen jednou — pak
-          zůstane připomínka v oznámeních, dokud report neodešleš.
+          ještě nemáš pracovní report odeslaný. Tohle okno uvidíš jen jednou.
+          Oznámení ve zvonku a push přijdou jednou za tento cyklus.
         </p>
         <p className="font-mono text-[9px] text-ctrl-text3 mb-4">
           Cyklus od {cycleLabel}
@@ -36,7 +36,7 @@ export function WorkReportReminderModal({ cycleKey, onDismiss }) {
             }}
             className="font-mono text-[9px] tracking-[1.2px] uppercase py-2 px-3 bg-ctrl-accent text-white"
           >
-            Napsat report
+            Napsat pracovní report
           </button>
         </div>
       </div>

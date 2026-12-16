@@ -96,3 +96,43 @@ export function nextReportCycleKey(now = new Date()) {
   d.setDate(d.getDate() + 14);
   return currentReportCycleKey(d);
 }
+
+/** Even-week Friday immediately before `cycleKey`. */
+export function previousReportCycleKey(cycleKey = currentReportCycleKey()) {
+  const start = cycleStartDate(cycleKey);
+  const d = new Date(start);
+  d.setDate(d.getDate() - 1);
+  return currentReportCycleKey(d);
+}
+
+/** Oldest first, ending with the current cycle. */
+export function recentReportCycleKeys(count = 8, now = new Date()) {
+  const keys = [];
+  let key = currentReportCycleKey(now);
+  for (let i = 0; i < count; i += 1) {
+    keys.push(key);
+    const prev = previousReportCycleKey(key);
+    if (prev === key) break;
+    key = prev;
+  }
+  return keys.reverse();
+}
+
+export function cycleKeyForReport(createdAt) {
+  const date = new Date(createdAt);
+  if (!Number.isFinite(date.getTime())) return null;
+  return currentReportCycleKey(date);
+}
+
+/** Editable until the next cycle starts. Older reports are view-only. */
+export function reportIsEditable(createdAt, now = new Date()) {
+  const key = cycleKeyForReport(createdAt);
+  return Boolean(key) && key === currentReportCycleKey(now);
+}
+
+export function formatCycleShort(cycleKey = currentReportCycleKey()) {
+  return cycleStartDate(cycleKey).toLocaleDateString("cs-CZ", {
+    day: "numeric",
+    month: "numeric",
+  });
+}

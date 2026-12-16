@@ -328,7 +328,7 @@ export function ProfilePage() {
                 <PortalRow
                   icon={<IconAdmin />}
                   title="Admin"
-                  desc="Členové, reporty a správa portálu"
+                  desc="Členové, chyby a správa portálu"
                   onClick={() => navigate("/admin")}
                 />
               )}
@@ -342,7 +342,7 @@ export function ProfilePage() {
               )}
               <PortalRow
                 icon={<IconReport className="w-[18px] h-[18px] shrink-0 text-ctrl-warning" />}
-                title="Report"
+                title="Nahlásit chybu"
                 desc="Chyba nebo nápad na portál"
                 onClick={() => setReportModalOpen(true)}
               />

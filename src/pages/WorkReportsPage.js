@@ -3,15 +3,21 @@ import { supabase } from "../supabase";
 import { cn } from "../lib/utils";
 import { Sec } from "../components/ui/Sec";
 import { useAppData } from "../context/AppDataContext";
-import { getEffectiveLayer } from "../lib/permissions";
+import { getEffectiveLayer, isAdmin, isDeveloper } from "../lib/permissions";
+import { ROLE_LABELS } from "../constants/roles";
 import { createNotification } from "../lib/notifications";
 import {
   currentReportCycleKey,
+  cycleKeyForReport,
+  cycleStartDate,
   defaultPeriodFrom,
   formatCycleDateCs,
+  formatCycleShort,
   hasReportForCurrentCycle,
   latestCycleReport,
   nextReportCycleKey,
+  recentReportCycleKeys,
+  reportIsEditable,
 } from "../lib/workReports";
 
 const inputCls =
@@ -97,15 +103,22 @@ async function notifyRecipients({
 
 export function WorkReportsPage() {
   const { profile, members } = useAppData();
-  const [tab, setTab] = useState("compose");
+  const [tab, setTab] = useState("overview");
   const [sent, setSent] = useState([]);
   const [received, setReceived] = useState([]);
+  const [submissions, setSubmissions] = useState([]);
+  const [overviewError, setOverviewError] = useState(false);
+  const [overviewQuery, setOverviewQuery] = useState("");
   const [filterAuthor, setFilterAuthor] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [viewOnly, setViewOnly] = useState(false);
   const [recipientQuery, setRecipientQuery] = useState("");
+
+  const layer = getEffectiveLayer(profile);
+  const seesAllMembers = isAdmin(layer) || isDeveloper(layer);
 
   const suggested = useMemo(
     () => leaderIdsForProfile(profile, members),
@@ -148,7 +161,7 @@ export function WorkReportsPage() {
   const load = useCallback(async () => {
     if (!profile?.id) return;
     setLoading(true);
-    const [{ data: mine }, { data: inbox }] = await Promise.all([
+    const [{ data: mine }, { data: inbox }, submissionResult] = await Promise.all([
       supabase
         .from("work_reports")
         .select("*, work_report_recipients(recipient_id, read_at)")
@@ -158,7 +171,12 @@ export function WorkReportsPage() {
         .from("work_report_recipients")
         .select("read_at, report_id, work_reports(*)")
         .eq("recipient_id", profile.id),
+      seesAllMembers
+        ? supabase.rpc("work_report_cycle_submissions")
+        : Promise.resolve({ data: [], error: null }),
     ]);
+    setOverviewError(Boolean(submissionResult.error));
+    setSubmissions(submissionResult.data || []);
 
     setSent(mine || []);
     const recv = (inbox || [])
@@ -188,7 +206,7 @@ export function WorkReportsPage() {
       }));
     }
     setLoading(false);
-  }, [profile?.id, suggested, members, editingId]);
+  }, [profile?.id, suggested, members, editingId, seesAllMembers]);
 
   useEffect(() => {
     load();
@@ -201,7 +219,59 @@ export function WorkReportsPage() {
   const cycleLabel = formatCycleDateCs(cycleKey);
   const nextCycleLabel = formatCycleDateCs(nextCycleKey);
 
+  const overviewRows = useMemo(() => {
+    const submittedAtByAuthor = new Map(
+      (submissions || []).map((row) => [String(row.author_id), row.submitted_at]),
+    );
+    if (cycleReport && !submittedAtByAuthor.has(String(profile?.id))) {
+      submittedAtByAuthor.set(String(profile.id), cycleReport.created_at);
+    }
+    return (members || [])
+      .map((member) => ({
+        id: member.id,
+        name: member.name || "Člen",
+        bucket: member.bucket || "Bez buňky",
+        layer: getEffectiveLayer(member),
+        submittedAt: submittedAtByAuthor.get(String(member.id)) || null,
+        mine: String(member.id) === String(profile?.id),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "cs"));
+  }, [submissions, members, cycleReport, profile?.id]);
+
+  const overviewQueryNorm = overviewQuery.trim().toLowerCase();
+  const visibleOverviewRows = overviewQueryNorm
+    ? overviewRows.filter(
+        (row) =>
+          row.name.toLowerCase().includes(overviewQueryNorm) ||
+          row.bucket.toLowerCase().includes(overviewQueryNorm),
+      )
+    : overviewRows;
+  const missingRows = visibleOverviewRows.filter((row) => !row.submittedAt);
+  const submittedRows = visibleOverviewRows.filter((row) => row.submittedAt);
+  const missingTotal = overviewRows.filter((row) => !row.submittedAt).length;
+  const submittedTotal = overviewRows.length - missingTotal;
+
+  const myHistory = useMemo(() => {
+    const joinedAt = profile?.created_at ? new Date(profile.created_at) : null;
+    const reportByCycle = new Map();
+    for (const report of sent) {
+      const key = cycleKeyForReport(report.created_at);
+      if (!key || reportByCycle.has(key)) continue;
+      reportByCycle.set(key, report);
+    }
+    const cycles = recentReportCycleKeys(8).filter((key) => {
+      if (!joinedAt || Number.isNaN(joinedAt.getTime())) return true;
+      const end = cycleStartDate(key);
+      end.setDate(end.getDate() + 14);
+      return end > joinedAt;
+    });
+    const done = cycles.filter((key) => reportByCycle.has(key)).length;
+    const last = sent[0] || null;
+    return { cycles, reportByCycle, done, last };
+  }, [sent, profile?.created_at]);
+
   const startEdit = (report) => {
+    setViewOnly(!reportIsEditable(report?.created_at));
     setEditingId(report.id);
     setForm(formFromReport(report));
     setTab("compose");
@@ -210,6 +280,7 @@ export function WorkReportsPage() {
 
   const cancelEdit = () => {
     setEditingId(null);
+    setViewOnly(false);
     const last = sent[0]?.created_at;
     setForm({
       ...EMPTY_FORM,
@@ -221,6 +292,13 @@ export function WorkReportsPage() {
 
   const submit = async (e) => {
     e.preventDefault();
+    if (viewOnly) return;
+    const editing = editingId ? sent.find((r) => r.id === editingId) : null;
+    if (editing && !reportIsEditable(editing.created_at)) {
+      setViewOnly(true);
+      setError("Tenhle report už je z minulého cyklu a jde jen zobrazit.");
+      return;
+    }
     if (!form.recipients.length) {
       setError("Vyber alespoň jednoho příjemce.");
       return;
@@ -291,7 +369,7 @@ export function WorkReportsPage() {
         }
 
         setEditingId(null);
-        setTab("sent");
+        setViewOnly(false);
       } else {
         const { data: created, error: insErr } = await supabase
           .from("work_reports")
@@ -317,7 +395,6 @@ export function WorkReportsPage() {
           mode: "create",
         });
 
-        setTab("sent");
         setForm({
           ...EMPTY_FORM,
           period_from: defaultPeriodFrom(created.created_at),
@@ -372,11 +449,14 @@ export function WorkReportsPage() {
         </span>
       </div>
       <p className="text-[11px] text-ctrl-text2 mb-2 leading-relaxed">
-        Předvybraný je vedoucí buňky — další lidi můžeš přidat zaškrtnutím.
-        {editingId
+        {viewOnly
+          ? "Příjemci v době odeslání. Po začátku dalšího cyklu je už nejde měnit."
+          : "Předvybraný je vedoucí buňky — další lidi můžeš přidat zaškrtnutím."}
+        {!viewOnly && editingId
           ? " Nově přidaní dostanou oznámení; stávající dostanou upozornění na úpravu."
           : ""}
       </p>
+      {!viewOnly && (
       <input
         type="search"
         className={cn(inputCls, "mb-2")}
@@ -384,11 +464,12 @@ export function WorkReportsPage() {
         value={recipientQuery}
         onChange={(e) => setRecipientQuery(e.target.value)}
       />
+      )}
       <div className="max-h-[180px] overflow-y-auto border border-ctrl-border bg-ctrl-bg2/20">
         {recipientChoices.length === 0 ? (
           <p className="p-3 font-mono text-[10px] text-ctrl-text2">Nikdo nenalezen.</p>
         ) : (
-          recipientChoices.map((m) => {
+          recipientChoices.filter((m) => !viewOnly || form.recipients.some((r) => String(r) === String(m.id))).map((m) => {
             const checked = form.recipients.some((r) => String(r) === String(m.id));
             const isLeader = suggested.includes(m.id);
             return (
@@ -403,7 +484,10 @@ export function WorkReportsPage() {
                   type="checkbox"
                   className="accent-[var(--ctrl-accent,#2a6bff)]"
                   checked={checked}
-                  onChange={() => toggleRecipient(m.id)}
+                  disabled={viewOnly}
+                  onChange={() => {
+                    if (!viewOnly) toggleRecipient(m.id);
+                  }}
                 />
                 <span className="flex-1 min-w-0 truncate text-[13px]">
                   {m.name}
@@ -426,7 +510,7 @@ export function WorkReportsPage() {
       <Sec>PRACOVNÍ REPORTY</Sec>
       <p className="text-xs text-ctrl-text2 mb-3 leading-relaxed">
         Jméno a role z profilu: <strong>{profile?.name}</strong>
-        {profile?.role ? ` · ${profile.role}` : ""}. Report vidí jen ty, příjemci a
+        {profile?.role ? ` · ${profile.role}` : ""}. Pracovní report vidí jen ty, příjemci a
         admin.
       </p>
 
@@ -437,8 +521,8 @@ export function WorkReportsPage() {
         <p className="text-[12px] text-ctrl-text2 leading-relaxed">
           Společný cyklus je <strong>každý sudý pátek</strong> (pátek v sudém
           ISO týdnu). Od toho dne máš odeslat jeden report. Když ho pošleš,
-          připomínka se už neukáže. Když ne, při prvním přihlášení v ten pátek
-          nebo později vyskočí okno jednou a zůstane i v oznámeních.
+          připomínka se už neukáže. Když ne, přijde oznámení ve zvonku a push.
+          Při prvním otevření portálu v ten pátek nebo později vyskočí okno jednou.
         </p>
         <ul className="text-[12px] text-ctrl-text2 leading-relaxed list-disc pl-4 space-y-1">
           <li>
@@ -453,15 +537,15 @@ export function WorkReportsPage() {
             report dostanou jako oznámení a push.
           </li>
           <li>
-            Odeslaný report můžeš později upravit nebo poslat dalším lidem.
+            Report z aktuálního cyklu můžeš upravovat, dokud nezačne další. Potom už jen zobrazit.
           </li>
         </ul>
       </div>
 
-      <div className="flex gap-0 mb-4 border-b border-ctrl-border">
+      <div className="flex gap-0 mb-4 border-b border-ctrl-border overflow-x-auto">
         {[
-          { id: "compose", label: editingId ? "Úprava" : "Nový" },
-          { id: "sent", label: "Odeslané" },
+          { id: "overview", label: "Přehled" },
+          { id: "compose", label: "Odeslat" },
           { id: "inbox", label: "Přijaté" },
         ].map((t) => (
           <button
@@ -472,7 +556,7 @@ export function WorkReportsPage() {
               setTab(t.id);
             }}
             className={cn(
-              "py-2 px-4 font-mono text-[10px] tracking-[2px] uppercase border-b-2 -mb-px",
+              "py-2 px-4 font-mono text-[10px] tracking-[2px] uppercase border-b-2 -mb-px whitespace-nowrap shrink-0",
               tab === t.id
                 ? "text-ctrl-accent border-ctrl-accent"
                 : "text-ctrl-text2 border-transparent",
@@ -482,6 +566,265 @@ export function WorkReportsPage() {
           </button>
         ))}
       </div>
+
+      {tab === "overview" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 max-[900px]:grid-cols-1">
+            <div className={cn(
+              "p-4 bg-ctrl-panel border border-ctrl-border border-b-2",
+              cycleDone ? "border-b-ctrl-success" : "border-b-ctrl-warning",
+            )}>
+              <div className={cn(
+                "text-[15px] font-semibold leading-tight mb-1",
+                cycleDone ? "text-ctrl-success" : "text-ctrl-warning",
+              )}>
+                {loading ? "—" : cycleDone ? "Odevzdáno" : "Chybí odeslat"}
+              </div>
+              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+                Tento cyklus od {cycleLabel}
+              </div>
+            </div>
+            <div className="p-4 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-accent">
+              <div className="text-[15px] font-semibold leading-tight mb-1">
+                {loading
+                  ? "—"
+                  : myHistory.last
+                    ? new Date(myHistory.last.created_at).toLocaleString("cs-CZ", {
+                        day: "numeric",
+                        month: "numeric",
+                        year: "numeric",
+                      })
+                    : "Zatím nikdy"}
+              </div>
+              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+                Naposledy odesláno
+              </div>
+            </div>
+            <div className="p-4 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-info">
+              <div className="text-[15px] font-semibold leading-tight mb-1">{nextCycleLabel}</div>
+              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+                Další termín
+              </div>
+            </div>
+            <div className="p-4 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-success">
+              <div className="text-[15px] font-semibold leading-tight mb-1">
+                {loading ? "—" : `${myHistory.done} z ${myHistory.cycles.length}`}
+              </div>
+              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+                Odevzdáno v posledních cyklech
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
+              Jak často reportuješ
+            </div>
+            <p className="text-[12px] text-ctrl-text2 leading-relaxed mb-3">
+              Každý dílek je jeden cyklus, od staršího po aktuální. Zelený je odevzdaný, žlutý chybí.
+              Další povinný termín je {nextCycleLabel}.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {myHistory.cycles.map((key) => {
+                const report = myHistory.reportByCycle.get(key);
+                const current = key === cycleKey;
+                return (
+                  <div
+                    key={key}
+                    className={cn(
+                      "min-w-[72px] px-2 py-2 border text-center",
+                      report
+                        ? "border-ctrl-success bg-[rgba(0,229,160,0.08)]"
+                        : "border-ctrl-warning bg-[rgba(255,184,0,0.08)]",
+                      current && "ring-1 ring-ctrl-accent",
+                    )}
+                    title={formatCycleDateCs(key)}
+                  >
+                    <div className="font-mono text-[10px] text-ctrl-text">{formatCycleShort(key)}</div>
+                    <div className={cn(
+                      "font-mono text-[8px] tracking-wide uppercase mt-1",
+                      report ? "text-ctrl-success" : "text-ctrl-warning",
+                    )}>
+                      {report ? "Odevzdáno" : "Chybí"}
+                      {current ? " · teď" : ""}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {!loading && !cycleDone && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-ctrl-warning bg-[rgba(255,184,0,0.08)] p-3.5">
+              <div>
+                <div className="text-[13px] font-semibold">Tvůj report za tento cyklus chybí</div>
+                <div className="text-[12px] text-ctrl-text2">Pošli ho do dalšího termínu {nextCycleLabel}.</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTab("compose")}
+                className="font-mono text-[9px] tracking-[1.2px] uppercase py-2 px-3 bg-ctrl-accent text-white"
+              >
+                Napsat report
+              </button>
+            </div>
+          )}
+
+          <div>
+            <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
+              Tvoje historie
+            </div>
+            <div className="border border-ctrl-border bg-ctrl-panel">
+              {loading ? (
+                <p className="p-3 font-mono text-[10px] text-ctrl-text2">Načítám…</p>
+              ) : sent.length === 0 ? (
+                <p className="p-3 font-mono text-[10px] text-ctrl-text2">
+                  Zatím žádný odeslaný report.
+                </p>
+              ) : (
+                sent.map((report, index) => (
+                  <div
+                    key={report.id}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2.5",
+                      index < sent.length - 1 && "border-b border-ctrl-border",
+                    )}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-semibold">
+                        {report.period_from} – {report.period_to}
+                      </div>
+                      <div className="font-mono text-[9px] text-ctrl-text2">
+                        Odesláno {new Date(report.created_at).toLocaleString("cs-CZ")}
+                        {cycleKeyForReport(report.created_at)
+                          ? ` · cyklus ${formatCycleShort(cycleKeyForReport(report.created_at))}`
+                          : ""}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(report)}
+                      className="shrink-0 font-mono text-[9px] tracking-[1.2px] uppercase py-1.5 px-2.5 border border-ctrl-accent text-ctrl-accent"
+                    >
+                      {reportIsEditable(report.created_at) ? "Upravit" : "Zobrazit"}
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {seesAllMembers && (
+          <>
+          <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 pt-2">
+            Členové v tomto cyklu
+          </div>
+          <p className="text-[12px] text-ctrl-text2 leading-relaxed">
+            Vidíš, komu report chybí a kdo ho už poslal. Text reportu zůstává u autora, příjemců a admina.
+          </p>
+          {overviewError && (
+            <p className="font-mono text-[10px] text-ctrl-danger">
+              Přehled všech členů se nepodařilo načíst.
+            </p>
+          )}
+          {!overviewError && (
+          <>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="p-4 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-warning">
+              <div className="font-mono text-3xl font-bold leading-none mb-1 text-ctrl-warning">
+                {loading ? "—" : missingTotal}
+              </div>
+              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+                Chybí odeslat
+              </div>
+            </div>
+            <div className="p-4 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-success">
+              <div className="font-mono text-3xl font-bold leading-none mb-1 text-ctrl-success">
+                {loading ? "—" : submittedTotal}
+              </div>
+              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+                Odevzdáno
+              </div>
+            </div>
+          </div>
+          <input
+            className={inputCls}
+            placeholder="Hledat jméno nebo buňku…"
+            value={overviewQuery}
+            onChange={(e) => setOverviewQuery(e.target.value)}
+          />
+
+          {[
+            {
+              title: "Chybí",
+              rows: missingRows,
+              empty: overviewQueryNorm
+                ? "Tomuhle hledání nikdo neodpovídá."
+                : "Všichni report za tento cyklus poslali.",
+            },
+            {
+              title: "Odevzdáno",
+              rows: submittedRows,
+              empty: overviewQueryNorm
+                ? "Tomuhle hledání nikdo neodpovídá."
+                : "Zatím tu nikdo odevzdaný report nemá.",
+            },
+          ].map((section) => (
+            <div key={section.title}>
+              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
+                {section.title} · {section.rows.length}
+              </div>
+              <div className="border border-ctrl-border bg-ctrl-panel">
+                {loading ? (
+                  <p className="p-3 font-mono text-[10px] text-ctrl-text2">Načítám…</p>
+                ) : section.rows.length === 0 ? (
+                  <p className="p-3 font-mono text-[10px] text-ctrl-text2">{section.empty}</p>
+                ) : (
+                  section.rows.map((row, index) => (
+                    <div
+                      key={row.id}
+                      className={cn(
+                        "flex items-center gap-3 px-3 py-2.5",
+                        index < section.rows.length - 1 && "border-b border-ctrl-border",
+                        row.mine && !row.submittedAt && "bg-[rgba(255,184,0,0.06)]",
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-semibold truncate">
+                          {row.name}
+                          {row.mine ? " · ty" : ""}
+                        </div>
+                        <div className="font-mono text-[9px] text-ctrl-text2 truncate">
+                          {row.bucket}
+                          {ROLE_LABELS[row.layer] ? ` · ${ROLE_LABELS[row.layer]}` : ""}
+                        </div>
+                      </div>
+                      {row.submittedAt ? (
+                        <span className="shrink-0 font-mono text-[9px] text-ctrl-success text-right">
+                          {new Date(row.submittedAt).toLocaleString("cs-CZ", {
+                            day: "numeric",
+                            month: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 font-mono text-[9px] tracking-wide uppercase text-ctrl-warning">
+                          Chybí
+                        </span>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          ))}
+          </>
+          )}
+          </>
+          )}
+        </div>
+      )}
 
       {error && (
         <p className="font-mono text-[10px] text-ctrl-danger mb-3">{error}</p>
@@ -503,8 +846,7 @@ export function WorkReportsPage() {
             {cycleReport
               ? ` · období v reportu ${cycleReport.period_from} – ${cycleReport.period_to}`
               : ""}
-            . Další povinný termín je {nextCycleLabel}. Do té doby můžeš report
-            ještě upravit nebo poslat dalším lidem.
+            . Upravovat ho můžeš do {nextCycleLabel}. Od toho dne už jen zobrazit.
           </p>
           <div className="flex flex-wrap gap-2">
             {cycleReport && (
@@ -516,13 +858,6 @@ export function WorkReportsPage() {
                 Upravit report
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setTab("sent")}
-              className="font-mono text-[9px] tracking-[1.2px] uppercase py-2 px-3 border border-ctrl-accent text-ctrl-accent"
-            >
-              Zobrazit odeslané
-            </button>
           </div>
         </div>
       )}
@@ -535,14 +870,14 @@ export function WorkReportsPage() {
           {editingId && (
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-ctrl-border">
               <p className="font-mono text-[10px] tracking-[1.5px] uppercase text-ctrl-accent">
-                Úprava odeslaného reportu
+                {viewOnly ? "Report z minulého cyklu — jen zobrazení" : "Úprava odeslaného reportu"}
               </p>
               <button
                 type="button"
                 onClick={cancelEdit}
                 className="font-mono text-[9px] tracking-[1.2px] uppercase py-1 px-2 border border-ctrl-border text-ctrl-text2"
               >
-                Zrušit
+                {viewOnly ? "Zavřít" : "Zrušit"}
               </button>
             </div>
           )}
@@ -558,6 +893,7 @@ export function WorkReportsPage() {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, period_from: e.target.value }))
                 }
+                disabled={viewOnly}
                 required
               />
             </label>
@@ -572,6 +908,7 @@ export function WorkReportsPage() {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, period_to: e.target.value }))
                 }
+                disabled={viewOnly}
                 required
               />
             </label>
@@ -594,7 +931,8 @@ export function WorkReportsPage() {
                 onChange={(e) =>
                   setForm((f) => ({ ...f, [key]: e.target.value }))
                 }
-                required={key !== "note"}
+                disabled={viewOnly}
+                required={!viewOnly && key !== "note"}
               />
             </label>
           ))}
@@ -611,9 +949,11 @@ export function WorkReportsPage() {
               onChange={(e) =>
                 setForm((f) => ({ ...f, hours_estimate: e.target.value }))
               }
+              disabled={viewOnly}
             />
           </label>
           {recipientPicker}
+          {!viewOnly && (
           <button
             type="submit"
             disabled={submitting}
@@ -625,11 +965,15 @@ export function WorkReportsPage() {
                 ? "Uložit změny"
                 : "Odeslat report"}
           </button>
+          )}
         </form>
       )}
 
-      {tab === "sent" && (
-        <div className="border border-ctrl-border">
+      {tab === "compose" && (
+        <div className="mt-4 border border-ctrl-border">
+          <div className="px-3 py-2 border-b border-ctrl-border font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+            Odeslané
+          </div>
           {loading ? (
             <p className="p-3 font-mono text-[10px] text-ctrl-text2">Načítám…</p>
           ) : sent.length === 0 ? (
@@ -676,7 +1020,7 @@ export function WorkReportsPage() {
                       onClick={() => startEdit(r)}
                       className="shrink-0 font-mono text-[9px] tracking-[1.2px] uppercase py-1.5 px-2.5 border border-ctrl-accent text-ctrl-accent"
                     >
-                      Upravit
+                      {reportIsEditable(r.created_at) ? "Upravit" : "Zobrazit"}
                     </button>
                   </div>
                 </div>

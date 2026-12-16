@@ -83,7 +83,7 @@ function buildSteps(profile) {
       items: [
         { title: 'Chat', text: 'Napíšeš člověku napřímo, nebo založíš skupinu. Na počítači je Chat v menu vlevo, na telefonu dole v liště.' },
         { title: 'Moje úkoly', text: observer ? 'Vidíš úkoly v buňkách, které smíš číst. Dokončení necháš na tom, komu jsou přiřazené.' : 'Všechno, co je přiřazené tobě, je na jednom místě. Otevřeš úkol a označíš ho jako hotový.' },
-        { title: 'Report', text: 'Když něco nefunguje, report je na Profilu. Na počítači ho otevřeš i z nabídky u svého jména.' },
+        { title: 'Nahlásit chybu', text: 'Když něco nefunguje, hlášení je na Profilu. Na počítači ho otevřeš i z nabídky u svého jména. Pracovní reporty jsou samostatná položka v menu.' },
       ],
     },
     {

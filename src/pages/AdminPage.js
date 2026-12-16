@@ -292,7 +292,7 @@ export function AdminPage() {
           )}
           onClick={() => setActiveTab("reports")}
         >
-          REPORTY
+          CHYBY
         </div>
       </div>
 
@@ -679,12 +679,12 @@ export function AdminPage() {
         <div>
           {reportsLoading && (
             <p className="font-mono text-[11px] text-ctrl-text2 tracking-wide">
-              Načítám reporty...
+              Načítám hlášení...
             </p>
           )}
           {!reportsLoading && reports.length === 0 && (
             <p className="text-[13px] text-ctrl-text2">
-              Zatím žádné reporty od členů.
+              Zatím žádná hlášení od členů.
             </p>
           )}
           {!reportsLoading &&

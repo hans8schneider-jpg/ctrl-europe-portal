@@ -54,7 +54,7 @@ const NAV_MAIN = [
   { path: "/", label: "Nástěnka", Icon: IconDashboard, end: true },
   { path: "/bunky", label: "Buňky", Icon: IconCells },
   { path: "/chat", label: "Chat", Icon: IconChat },
-  { path: "/reporty", label: "Reporty", Icon: IconTasks },
+  { path: "/reporty", label: "Pracovní reporty", Icon: IconTasks },
   { path: "/profil", label: "Profil", Icon: IconProfile },
 ];
 
@@ -104,6 +104,9 @@ export function AppLayout() {
     if (!profile?.id) return;
     let cancelled = false;
     (async () => {
+      const { error: reminderError } = await supabase.rpc(
+        "enqueue_work_report_reminders",
+      );
       const [{ data: lastReports }, { data: acks }] = await Promise.all([
         supabase
           .from("work_reports")
@@ -120,6 +123,27 @@ export function AppLayout() {
       const lastReportAt = lastReports?.[0]?.created_at || null;
       const ackKeys = new Set((acks || []).map((a) => a.cycle_key));
       const check = shouldShowReportReminder({ lastReportAt });
+      if (check.show && reminderError) {
+        const { data: existing } = await supabase
+          .from("notifications")
+          .select("id")
+          .eq("type", "work_report_reminder")
+          .eq("user_target", profile.id)
+          .eq("ref_id", check.cycleKey)
+          .limit(1);
+        if (!existing?.length) {
+          await supabase.from("notifications").insert([
+            {
+              user_target: profile.id,
+              type: "work_report_reminder",
+              title: "Připomínka: pracovní report",
+              body: "Je čas poslat pracovní report za aktuální cyklus.",
+              ref_id: check.cycleKey,
+            },
+          ]);
+        }
+      }
+      if (cancelled) return;
       if (check.show && !ackKeys.has(check.cycleKey)) {
         setWorkReportReminder(check.cycleKey);
       }
@@ -138,17 +162,6 @@ export function AppLayout() {
       cycle_key: cycleKey,
       shown_at: new Date().toISOString(),
     });
-    // also leave a notification
-    await supabase.from("notifications").insert([
-      {
-        user_target: profile.id,
-        type: "work_report_reminder",
-        title: "Připomínka: pracovní report",
-        body: "Je čas poslat report za aktuální cyklus.",
-        created_by: profile.id,
-        ref_id: cycleKey,
-      },
-    ]);
   };
 
   useEffect(() => {
@@ -400,7 +413,7 @@ export function AppLayout() {
                 }}
               >
                 <IconReport />
-                <span>Report</span>
+                <span>Nahlásit chybu</span>
               </button>
               <button
                 type="button"

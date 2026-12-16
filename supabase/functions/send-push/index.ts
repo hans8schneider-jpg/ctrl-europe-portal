@@ -213,7 +213,14 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    if (notification.created_by && String(notification.created_by) === String(row.user_id)) {
+    const targetedAtThisUser =
+      notification.user_target &&
+      String(notification.user_target) === String(row.user_id);
+    if (
+      notification.created_by &&
+      String(notification.created_by) === String(row.user_id) &&
+      !targetedAtThisUser
+    ) {
       skipped += 1;
       continue;
     }

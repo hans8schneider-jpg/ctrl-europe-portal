@@ -62,16 +62,16 @@ export function ReportModal({ profile, onClose }) {
           >
             ×
           </button>
-          <Sec className="!mb-2">REPORT</Sec>
+          <Sec className="!mb-2">CHYBA</Sec>
           <p className="text-[13px] text-ctrl-text2 leading-relaxed pr-8">
-            Nahlás chybu na webu nebo navrhni změnu. Report uvidí správa portálu.
+            Nahlás chybu na webu nebo navrhni změnu. Hlášení uvidí správa portálu.
           </p>
         </div>
 
         {success ? (
           <div className="px-6 py-10 text-center">
             <div className="font-mono text-4xl text-ctrl-success mb-3">✓</div>
-            <div className="text-[15px] font-bold mb-2">Děkujeme za report</div>
+            <div className="text-[15px] font-bold mb-2">Děkujeme za hlášení</div>
             <p className="text-[13px] text-ctrl-text2 mb-6">
               Tvůj {type === 'bug' ? 'nahlášený problém' : 'nápad'} byl uložen. Správa portálu ho projde.
             </p>
@@ -88,7 +88,7 @@ export function ReportModal({ profile, onClose }) {
             <div className="px-6 py-4 flex flex-col gap-4">
               <div>
                 <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
-                  Typ reportu
+                  Typ hlášení
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {REPORT_TYPES.map(opt => (
@@ -152,7 +152,7 @@ export function ReportModal({ profile, onClose }) {
                 disabled={submitting}
                 className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {submitting ? 'ODESÍLÁM...' : 'ODESLAT REPORT'}
+                {submitting ? 'ODESÍLÁM...' : 'ODESLAT HLÁŠENÍ'}
               </button>
               <button
                 type="button"
