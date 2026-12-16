@@ -68,7 +68,7 @@ export function AdminDocumentsPanel({ profile }) {
         supabase.from("document_templates").select("*").order("sort_order"),
         supabase
           .from("document_signatures")
-          .select("*, profiles(name)")
+          .select("*, profiles!profile_id(name)")
           .order("signed_at", { ascending: false }),
       ]);
     if (tplErr || sigErr) {
