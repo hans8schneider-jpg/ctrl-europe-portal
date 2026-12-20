@@ -49,7 +49,8 @@ export function PdfPagesPreview({
           const viewport = page.getViewport({ scale: 1 });
           const parentWidth = containerRef.current.clientWidth || 640;
           const fitScale = Math.min(scale, parentWidth / viewport.width);
-          const vp = await renderPdfPageToCanvas(page, canvas, fitScale);
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const vp = await renderPdfPageToCanvas(page, canvas, fitScale * dpr);
           if (cancelled || !vp) return;
           canvas.style.width = "100%";
           canvas.style.height = "auto";

@@ -590,7 +590,7 @@ export function AppLayout() {
           <div
             className={cn(
               "mx-auto w-full max-[900px]:flex max-[900px]:flex-col max-[900px]:flex-1 max-[900px]:min-h-0",
-              !fullBleed && "max-w-[1320px]",
+              !fullBleed && "max-w-[1640px]",
             )}
           >
             <Outlet />

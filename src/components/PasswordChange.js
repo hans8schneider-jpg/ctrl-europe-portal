@@ -3,7 +3,10 @@ import { supabase } from '../supabase'
 import { notifyPasswordChanged } from '../lib/notifyPasswordChanged'
 import { Sec } from './ui/Sec'
 
-export function PasswordChange() {
+export function PasswordChange({
+  className = 'bg-ctrl-panel border border-ctrl-border p-5 rounded-xl',
+  description,
+}) {
   const [open, setOpen] = useState(false)
   const [oldPass, setOldPass] = useState('')
   const [newPass, setNewPass] = useState('')
@@ -36,13 +39,16 @@ export function PasswordChange() {
   }
 
   return (
-    <div className="bg-ctrl-panel border border-ctrl-border p-5 rounded-xl">
-      <div className="flex justify-between items-center">
+    <div className={className}>
+      <div className="flex justify-between items-center gap-3">
         <Sec className="!mb-0">Změnit heslo</Sec>
-        <button className="border-0 py-1.5 px-3 text-xs font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg" onClick={() => { setOpen(v => !v); setMsg(''); setError('') }}>
+        <button className="shrink-0 py-1.5 px-3 text-xs font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg" onClick={() => { setOpen(v => !v); setMsg(''); setError('') }}>
           {open ? 'Zrušit' : 'Změnit'}
         </button>
       </div>
+      {description && !open && (
+        <p className="text-xs text-ctrl-text2 mt-2 leading-relaxed">{description}</p>
+      )}
       {msg && <div className="text-ctrl-success text-[11px] mt-2.5">✓ {msg}</div>}
       {open && (
         <div className="mt-3.5 animate-fade-in">

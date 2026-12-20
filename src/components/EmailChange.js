@@ -3,11 +3,17 @@ import { Sec } from './ui/Sec'
 import { normalizeContactEmail, verifyAccountEmail } from '../lib/verifyAccountEmail'
 
 const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg'
-const toggleCls = 'border-0 py-1.5 px-3 text-xs font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg'
+const toggleCls = 'shrink-0 py-1.5 px-3 text-xs font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg'
 const primaryCls = 'border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 rounded-lg'
 const secondaryCls = 'py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed rounded-lg'
 
-export function EmailChange({ email, open, onOpenChange, onChanged }) {
+export function EmailChange({
+  email,
+  open,
+  onOpenChange,
+  onChanged,
+  className = 'bg-ctrl-panel border border-ctrl-border p-5 rounded-xl',
+}) {
   const [step, setStep] = useState('email')
   const [draft, setDraft] = useState('')
   const [pendingEmail, setPendingEmail] = useState('')
@@ -92,7 +98,7 @@ export function EmailChange({ email, open, onOpenChange, onChanged }) {
   }
 
   return (
-    <div id="zmenit-email" className="bg-ctrl-panel border border-ctrl-border p-5 rounded-xl">
+    <div id="zmenit-email" className={className}>
       <div className="flex justify-between items-center gap-3">
         <Sec className="!mb-0">Změnit e-mail</Sec>
         <button
@@ -103,9 +109,9 @@ export function EmailChange({ email, open, onOpenChange, onChanged }) {
           {open ? 'Zrušit' : 'Změnit'}
         </button>
       </div>
-      <p className="text-xs text-ctrl-text2 mt-2 leading-relaxed break-all">
+      <p className="text-xs text-ctrl-text2 mt-2 leading-relaxed break-words">
         {email
-          ? <>Současný e-mail je <span className="text-ctrl-text">{email}</span>. Novou adresu potvrdíš kódem, který na ni pošleme.</>
+          ? <>Současný e-mail je <span className="text-ctrl-text break-all">{email}</span>. Novou adresu potvrdíš kódem, který na ni pošleme.</>
           : 'E-mail u účtu ještě není. Novou adresu potvrdíš kódem, který na ni pošleme.'}
       </p>
       {msg && <div className="text-ctrl-success text-[11px] mt-2.5">✓ {msg}</div>}

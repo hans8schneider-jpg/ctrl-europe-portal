@@ -25,7 +25,7 @@ import { IconAdmin, IconReport } from "../components/icons/NavIcons";
 import { useAppData } from "../context/AppDataContext";
 
 const panelCls =
-  "bg-ctrl-panel border border-ctrl-border transition-all duration-[250ms] hover:border-ctrl-border2 rounded-lg";
+  "bg-ctrl-panel border border-ctrl-border transition-all duration-[250ms] hover:border-ctrl-border2 rounded-xl";
 
 const profileIdInputCls =
   "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg";
@@ -60,19 +60,24 @@ function PortalRow({ icon, title, desc, onClick }) {
   );
 }
 
-function BucketRow({ bucket, layer, isPrimary, isOrgan }) {
+function BucketChip({ bucket, layer, isPrimary, isOrgan }) {
   if (!bucket) return null;
   return (
-    <div className="flex items-center gap-2.5 py-2 px-2.5 -mx-2.5 bg-ctrl-bg2/40 border border-transparent hover:border-ctrl-border transition-colors rounded-lg">
+    <div
+      className={cn(
+        "inline-flex items-center gap-2 py-1.5 pl-2.5 pr-2 max-w-full border rounded-lg",
+        isPrimary
+          ? "bg-ctrl-bg2/70 border-ctrl-border2"
+          : "bg-ctrl-bg2/40 border-ctrl-border",
+      )}
+    >
       <span
         className={cn("w-2 h-2 rounded-full shrink-0", bucketDotCls(bucket))}
       />
-      <div className="flex-1 min-w-0">
-        <div className="text-[11px] text-ctrl-text2 mb-0.5">
-          {isPrimary ? "Primární buňka" : "Buňka"}
-        </div>
-        <div className="text-[13px] font-medium truncate">{bucket}</div>
-      </div>
+      <span className="text-[13px] font-medium truncate">{bucket}</span>
+      {isPrimary && (
+        <span className="text-[10px] text-ctrl-text3 shrink-0">primární</span>
+      )}
       <div className="flex items-center gap-1 shrink-0">
         {layer && (
           <span className="text-[10px] py-0.5 px-1.5 text-ctrl-text3 bg-ctrl-bg2 border border-ctrl-border rounded-lg">
@@ -198,120 +203,69 @@ export function ProfilePage() {
   };
 
   return (
-    <div className="animate-fade-in">
-      <div className="mb-6">
-        <div className="text-[22px] font-extrabold mb-1">{profile.name}</div>
-        <div className="text-[11px] text-ctrl-accent max-[900px]:text-[11px]">
-          Tvůj účet v CTRL Europe Team
-        </div>
-      </div>
-
-      <div className="grid gap-4 grid-cols-[280px_1fr] max-[900px]:grid-cols-1">
-        <div className={cn(panelCls, "min-w-0")}>
-          <div className="relative px-6 pt-6 pb-5 border-b border-ctrl-border bg-gradient-to-b from-ctrl-panel2/50 to-transparent overflow-hidden">
-            <div className="flex flex-col items-center text-center">
-              <div className="relative mb-4">
-                <div
-                  className={cn(
-                    "w-[80px] h-[80px] rounded-full flex items-center justify-center text-[28px] font-bold shadow-[0_8px_32px_rgba(0,0,0,0.25)] tabular-nums",
-                    bucketAvCls(profile.bucket),
-                  )}
-                >
-                  {getInitials(profile.name)}
-                </div>
-                <StatusBadge
-                  status={status}
-                  isOnline={online}
-                  size="lg"
-                  className="absolute bottom-0.5 right-0.5"
-                />
-              </div>
-              <div className="text-lg font-extrabold mb-2 leading-tight">
-                {profile.name}
-              </div>
-              <span
-                className={cn(
-                  "inline-block text-[11px] py-1 px-2.5",
-                  roleBadgeCls(effectiveLayer),
-                )}
-              >
-                {ROLE_LABELS[effectiveLayer] || effectiveLayer}
-              </span>
-              {profile.role && (
-                <div className="mt-2 text-[11px] text-ctrl-text2">
-                  {profile.role}
-                </div>
-              )}
+    <div className="animate-fade-in flex flex-col gap-4">
+      <section className={cn(panelCls, "overflow-hidden")}>
+        <div className="px-6 py-6 max-[640px]:px-4 max-[640px]:py-5 bg-gradient-to-br from-[rgb(var(--ctrl-accent)/0.12)] via-transparent to-transparent">
+          <div className="flex items-center gap-5 max-[640px]:flex-col max-[640px]:text-center max-[640px]:gap-3">
+            <div className="relative shrink-0">
               <div
                 className={cn(
-                  "mt-3 text-[11px]",
-                  online ? "text-ctrl-success" : "text-ctrl-text2",
+                  "w-[88px] h-[88px] max-[640px]:w-[76px] max-[640px]:h-[76px] rounded-full flex items-center justify-center text-[30px] max-[640px]:text-[26px] font-bold shadow-[0_8px_32px_rgba(0,0,0,0.25)] tabular-nums",
+                  bucketAvCls(profile.bucket),
                 )}
               >
-                {activityLabel}
+                {getInitials(profile.name)}
               </div>
-            </div>
-          </div>
-
-          <div className="p-5 space-y-1">
-            {(profile.memberships ?? []).length > 0 ? (
-              (profile.memberships ?? []).map((m) => (
-                <BucketRow
-                  key={m.id ?? m.bucket}
-                  bucket={m.bucket}
-                  layer={m.layer}
-                  isPrimary={m.is_primary}
-                  isOrgan={organBuckets.has(m.bucket)}
-                />
-              ))
-            ) : (
-              <BucketRow
-                bucket={profile.bucket}
-                isPrimary
-                isOrgan={organBuckets.has(profile.bucket)}
+              <StatusBadge
+                status={status}
+                isOnline={online}
+                size="lg"
+                className="absolute bottom-1 right-1"
               />
-            )}
+            </div>
 
-            <div className="h-px bg-ctrl-border my-4" />
-
-            {profile.username && (
-              <div className="px-2.5 pb-3">
-                <div className="text-[11px] text-ctrl-text2 mb-1">
-                  Uživatelské jméno
-                </div>
-                <div className="text-[13px] text-ctrl-accent">
-                  {profile.username}
-                </div>
-              </div>
-            )}
-            <div className="px-2.5 pb-3">
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <div className="text-[11px] text-ctrl-text2">
-                  E-mail
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmailChangeOpen(true);
-                    document.getElementById("zmenit-email")?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "center",
-                    });
-                  }}
-                  className="shrink-0 text-[11px] py-0.5 px-1.5 border border-ctrl-border text-ctrl-text2 bg-transparent cursor-pointer transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
+            <div className="flex-1 min-w-0">
+              <h1 className="text-[24px] max-[640px]:text-[21px] font-extrabold leading-tight break-words">
+                {profile.name}
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 mt-2 max-[640px]:justify-center">
+                <span
+                  className={cn(
+                    "inline-block text-[11px] py-1 px-2.5",
+                    roleBadgeCls(effectiveLayer),
+                  )}
                 >
-                  Změnit
-                </button>
+                  {ROLE_LABELS[effectiveLayer] || effectiveLayer}
+                </span>
+                {profile.role && (
+                  <span className="text-[12px] text-ctrl-text2">
+                    {profile.role}
+                  </span>
+                )}
               </div>
-              <div className="text-[13px] break-all">
-                {profile.contact_email || "Zatím není vyplněný"}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[12px] max-[640px]:justify-center">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5",
+                    online ? "text-ctrl-success" : "text-ctrl-text2",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "w-1.5 h-1.5 rounded-full",
+                      online ? "bg-ctrl-success" : "bg-ctrl-text3",
+                    )}
+                  />
+                  {activityLabel}
+                </span>
+                {profile.username && (
+                  <span className="text-ctrl-text3">@{profile.username}</span>
+                )}
               </div>
             </div>
 
-            <div>
-              <div className="text-[11px] text-ctrl-text2 mb-2">
-                Stav
-              </div>
+            <div className="w-[240px] shrink-0 max-[640px]:w-full max-[640px]:text-left">
+              <div className="text-[11px] text-ctrl-text2 mb-1.5">Můj stav</div>
               <StatusPicker
                 value={status}
                 onChange={updateStatus}
@@ -321,8 +275,37 @@ export function ProfilePage() {
           </div>
         </div>
 
+        <div className="border-t border-ctrl-border px-6 py-4 max-[640px]:px-4">
+          <div className="text-[11px] text-ctrl-text2 mb-2.5">Moje buňky</div>
+          <div className="flex flex-wrap gap-2">
+            {(profile.memberships ?? []).length > 0 ? (
+              (profile.memberships ?? []).map((m) => (
+                <BucketChip
+                  key={m.id ?? m.bucket}
+                  bucket={m.bucket}
+                  layer={m.layer}
+                  isPrimary={m.is_primary}
+                  isOrgan={organBuckets.has(m.bucket)}
+                />
+              ))
+            ) : profile.bucket ? (
+              <BucketChip
+                bucket={profile.bucket}
+                isPrimary
+                isOrgan={organBuckets.has(profile.bucket)}
+              />
+            ) : (
+              <span className="text-[12px] text-ctrl-text3">
+                Zatím nejsi v žádné buňce.
+              </span>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <div className="grid gap-4 items-start grid-cols-1 min-[1280px]:grid-cols-2">
         <div className="flex flex-col gap-4 min-w-0">
-          <div className={cn(panelCls, "p-5 hidden max-[900px]:block")}>
+          <section className={cn(panelCls, "p-5 hidden max-[900px]:block")}>
             <Sec>Portál</Sec>
             <div>
               {adminPanelAccess && (
@@ -348,110 +331,138 @@ export function ProfilePage() {
                 onClick={() => setReportModalOpen(true)}
               />
             </div>
-          </div>
+          </section>
 
-          {profile.profile_id && (
-            <div className={cn(panelCls, "p-5")}>
-              <div className="text-[11px] text-ctrl-text2 mb-2">
-                Moje ID
-              </div>
-              <p className="text-xs text-ctrl-text2 mb-3 leading-relaxed">
-                Tvé unikátní ID v portálu. Použij ho při akcích, kde tě systém
-                potřebuje identifikovat.
+          <section className={cn(panelCls, "overflow-hidden")}>
+            <div className="px-5 pt-5 pb-4">
+              <Sec className="!mb-1">Účet a zabezpečení</Sec>
+              <p className="text-xs text-ctrl-text2 leading-relaxed">
+                Přihlašovací údaje a tvoje identifikace v portálu.
               </p>
-              {!showProfileId ? (
-                <button
-                  type="button"
-                  onClick={() => setProfileIdAuthOpen(true)}
-                  className="text-[11px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 bg-ctrl-bg2/50 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
-                >
-                  Zobrazit moje ID
-                </button>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[13px] text-ctrl-accent py-1.5 px-2.5 bg-ctrl-bg2 border border-ctrl-border rounded-lg">
-                    {profile.profile_id}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={copyProfileId}
-                    className="text-[11px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
-                    title="Kopírovat ID"
-                  >
-                    {profileIdCopied ? "Zkopírováno" : "Kopírovat"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowProfileId(false);
-                      setProfileIdCopied(false);
-                    }}
-                    className="text-[11px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg"
-                  >
-                    Skrýt
-                  </button>
+            </div>
+            <div className="border-t border-ctrl-border divide-y divide-ctrl-border">
+              {profile.username && (
+                <div className="px-5 py-4">
+                  <Sec className="!mb-0">Uživatelské jméno</Sec>
+                  <p className="text-xs text-ctrl-text2 mt-2">
+                    Přihlašuješ se jako{" "}
+                    <span className="text-ctrl-accent">{profile.username}</span>
+                  </p>
                 </div>
               )}
+
+              <EmailChange
+                className="px-5 py-4"
+                email={profile.contact_email}
+                open={emailChangeOpen}
+                onOpenChange={setEmailChangeOpen}
+                onChanged={(next) =>
+                  setProfile((current) => (current ? { ...current, ...next } : current))
+                }
+              />
+
+              <PasswordChange
+                className="px-5 py-4"
+                description="Po změně ti o ní přijde potvrzení e-mailem."
+              />
+
+              {profile.profile_id && (
+                <div className="px-5 py-4">
+                  <div className="flex justify-between items-center gap-3">
+                    <Sec className="!mb-0">Moje ID</Sec>
+                    {!showProfileId && (
+                      <button
+                        type="button"
+                        onClick={() => setProfileIdAuthOpen(true)}
+                        className="shrink-0 py-1.5 px-3 text-xs font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg"
+                      >
+                        Zobrazit
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-xs text-ctrl-text2 mt-2 leading-relaxed">
+                    Unikátní ID v portálu. Použij ho při akcích, kde tě systém
+                    potřebuje identifikovat.
+                  </p>
+                  {showProfileId && (
+                    <div className="flex flex-wrap items-center gap-2 mt-3 animate-fade-in">
+                      <span className="text-[13px] text-ctrl-accent py-1.5 px-2.5 bg-ctrl-bg2 border border-ctrl-border rounded-lg break-all">
+                        {profile.profile_id}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={copyProfileId}
+                        className="text-[11px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
+                        title="Kopírovat ID"
+                      >
+                        {profileIdCopied ? "Zkopírováno" : "Kopírovat"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowProfileId(false);
+                          setProfileIdCopied(false);
+                        }}
+                        className="text-[11px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg"
+                      >
+                        Skrýt
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="px-5 py-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <Sec className="!mb-0">Odhlášení</Sec>
+                  <p className="text-xs text-ctrl-text2 mt-2 leading-relaxed">
+                    Ukončíš relaci na tomto zařízení.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  disabled={loggingOut}
+                  className="shrink-0 border border-ctrl-border bg-transparent text-ctrl-text2 py-1.5 px-3 text-xs font-semibold cursor-pointer font-sans transition-all duration-200 hover:border-ctrl-danger hover:text-ctrl-danger disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
+                >
+                  {loggingOut ? "Odhlašuji..." : "Odhlásit se"}
+                </button>
+              </div>
             </div>
-          )}
-
-          <EmailChange
-            email={profile.contact_email}
-            open={emailChangeOpen}
-            onOpenChange={setEmailChangeOpen}
-            onChanged={(next) =>
-              setProfile((current) => (current ? { ...current, ...next } : current))
-            }
-          />
-
-          <PasswordChange />
+          </section>
 
           <ThemeSettings className={cn(panelCls, "p-5")} />
+        </div>
 
+        <div className="flex flex-col gap-4 min-w-0">
           <NotificationSettings profile={profile} />
 
           <AssociationDocuments
             className={cn(panelCls, "p-5")}
             profile={profile}
           />
+        </div>
+      </div>
 
-          <div className={cn(panelCls, "p-5")}>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <Sec className="!mb-0">Odhlášení</Sec>
-                <p className="text-xs text-ctrl-text2 mt-2 leading-relaxed">
-                  Ukončíš relaci na portálu. Pro další přístup se znovu
-                  přihlásíš.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={loggingOut}
-                className="shrink-0 border border-ctrl-border bg-transparent text-ctrl-text2 py-1.5 px-3 text-xs font-semibold cursor-pointer font-sans transition-all duration-200 hover:border-ctrl-danger hover:text-ctrl-danger disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
-              >
-                {loggingOut ? "Odhlašuji..." : "Odhlásit se"}
-              </button>
-            </div>
-          </div>
-
-          <div
-            className={cn(
-              panelCls,
-              "p-5 border-l-2 border-l-ctrl-accent bg-gradient-to-r from-[rgb(var(--ctrl-accent)/0.06)] to-transparent",
-            )}
-          >
+      <section
+        className={cn(
+          panelCls,
+          "p-5 border-l-2 border-l-ctrl-accent bg-gradient-to-r from-[rgb(var(--ctrl-accent)/0.06)] to-transparent",
+        )}
+      >
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0 max-w-[640px]">
             <Sec>CTRL Europe Team</Sec>
             <p className="text-[13px] text-ctrl-text2 leading-relaxed">
               CEE Youth Platform zaměřená na digitální hrozby naší generace. AI,
               deepfakes, dezinformace — a proč nás školy nepřipravují.
             </p>
-            <blockquote className="mt-4 pt-3 border-t border-ctrl-border text-[11px] text-ctrl-accent">
-              "Take control before someone else does."
-            </blockquote>
           </div>
+          <blockquote className="text-[12px] text-ctrl-accent">
+            "Take control before someone else does."
+          </blockquote>
         </div>
-      </div>
+      </section>
 
       {reportModalOpen && (
         <ReportModal profile={profile} onClose={() => setReportModalOpen(false)} />

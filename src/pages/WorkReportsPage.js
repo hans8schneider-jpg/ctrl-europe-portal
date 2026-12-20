@@ -507,7 +507,7 @@ export function WorkReportsPage() {
   );
 
   return (
-    <div className="animate-fade-in max-w-[820px] mx-auto">
+    <div className="animate-fade-in max-w-[900px]">
       <Sec>Pracovní reporty</Sec>
       <p className="text-xs text-ctrl-text2 mb-3 leading-relaxed">
         Jméno a role z profilu: <strong>{profile?.name}</strong>
