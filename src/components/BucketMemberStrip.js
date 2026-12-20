@@ -26,7 +26,7 @@ function MembersSheet({ members, bucket, onlineCount, onMemberClick, onClose }) 
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-end justify-center bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      className="fixed inset-0 z-[90] flex items-end justify-center bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[var(--mobile-nav-h,70px)]"
       onClick={onClose}
     >
       <div

@@ -280,7 +280,7 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-stretch justify-center p-3 sm:p-5 bg-[rgba(0,0,0,0.78)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      className="fixed inset-0 z-[90] flex items-stretch justify-center p-3 sm:p-5 bg-[rgba(0,0,0,0.78)] backdrop-blur-sm max-[900px]:bottom-[var(--mobile-nav-h,70px)]"
       onClick={onClose}
     >
       <div

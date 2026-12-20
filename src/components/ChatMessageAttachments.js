@@ -40,7 +40,7 @@ function ImageLightbox({ src, alt, onClose }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[95] flex items-center justify-center p-4 sm:p-8 bg-[rgba(0,0,0,0.88)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      className="fixed inset-0 z-[95] flex items-center justify-center p-4 sm:p-8 bg-[rgba(0,0,0,0.88)] backdrop-blur-sm max-[900px]:bottom-[var(--mobile-nav-h,70px)]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

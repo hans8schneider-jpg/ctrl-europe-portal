@@ -11,7 +11,8 @@ import { buildReplySnapshot } from '../lib/messageReply'
 import { MessageReplyQuote, ReplyComposerBanner } from '../components/MessageReplyQuote'
 import { PinnedMessageBanner } from '../components/PinnedMessageBanner'
 import { RichText } from '../components/RichText'
-import { IconMore, IconSend, IconSmile } from '../components/icons/NavIcons'
+import { IconArrowLeft, IconCopy, IconMore, IconPencil, IconPin, IconReply, IconSend, IconSmile, IconTrash } from '../components/icons/NavIcons'
+import { MessageActionSheet, SwipeableMessage } from '../components/MessageGestures'
 import { bucketDotCls } from '../constants/buckets'
 import { ensureDirectConversation, fetchPartnerReadAt, findDirectConversation, markDirectConversationRead } from '../lib/directChat'
 import { createGroupConversation, listMyGroupConversations, updateGroupMembers } from '../lib/groupChat'
@@ -225,7 +226,7 @@ function GroupInfoSheet({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-[rgba(0,0,0,0.72)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-[rgba(0,0,0,0.72)] backdrop-blur-sm"
       onClick={onClose}
     >
       <div
@@ -390,6 +391,7 @@ export function PeoplePage() {
   const [profilePerson, setProfilePerson] = useState(null)
   const [reactions, setReactions] = useState([])
   const [reactionPickerId, setReactionPickerId] = useState(null)
+  const [actionSheet, setActionSheet] = useState(null)
   const [partnerReadAt, setPartnerReadAt] = useState(null)
   const bottomRef = useRef(null)
   const composerRef = useRef(null)
@@ -774,6 +776,7 @@ export function PeoplePage() {
     setReplyingTo(null)
     setPinnedMsg(null)
     setReactionPickerId(null)
+    setActionSheet(null)
   }, [selected?.id, groupId])
 
   useEffect(() => {
@@ -1341,7 +1344,7 @@ export function PeoplePage() {
       </aside>
 
       <section className={cn(
-        'bg-ctrl-panel flex flex-col min-h-0 min-w-0 overflow-hidden max-[900px]:border max-[900px]:border-ctrl-border max-[900px]:rounded-xl',
+        'bg-ctrl-panel flex flex-col min-h-0 min-w-0 overflow-hidden max-[900px]:bg-ctrl-bg',
         !threadOpen && 'max-[900px]:hidden',
       )}>
         {!threadOpen && (
@@ -1374,14 +1377,14 @@ export function PeoplePage() {
 
         {(selected || activeGroup) && (
           <>
-            <div className="shrink-0 h-[60px] px-4 border-b border-ctrl-border flex items-center gap-3">
+            <div className="shrink-0 h-[60px] px-4 border-b border-ctrl-border flex items-center gap-3 max-[900px]:h-[60px] max-[900px]:pl-1 max-[900px]:pr-3 max-[900px]:gap-2 max-[900px]:bg-ctrl-panel">
               <button
                 type="button"
                 aria-label="Zpět na seznam chatů"
-                className="hidden max-[900px]:inline-flex border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] px-2 py-1 cursor-pointer rounded-lg"
+                className="hidden max-[900px]:flex w-11 h-11 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-ctrl-text cursor-pointer transition-colors active:bg-ctrl-overlay/[0.08]"
                 onClick={() => navigate('/chat')}
               >
-                Zpět
+                <IconArrowLeft className="w-6 h-6" />
               </button>
               {selected ? (
                 <button
@@ -1395,7 +1398,7 @@ export function PeoplePage() {
                     status={selected.status || 'active'}
                   />
                   <span className="min-w-0">
-                    <span className="block text-[14px] font-bold truncate group-hover/person:text-ctrl-accent">
+                    <span className="block text-[14px] font-bold truncate group-hover/person:text-ctrl-accent max-[900px]:text-[17px] max-[900px]:font-semibold">
                       {selected.name}
                     </span>
                     <span className="block text-[11px] text-ctrl-text2 truncate">
@@ -1414,7 +1417,7 @@ export function PeoplePage() {
                     {getInitials(activeGroup.name)}
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[14px] font-bold truncate group-hover/group:text-ctrl-accent">
+                    <span className="block text-[14px] font-bold truncate group-hover/group:text-ctrl-accent max-[900px]:text-[17px] max-[900px]:font-semibold">
                       {activeGroup.name}
                     </span>
                     <span className="block text-[11px] text-ctrl-text2 truncate">
@@ -1464,7 +1467,7 @@ export function PeoplePage() {
                 const pickerOpen = reactionPickerId === message.id
                 const reactionButton = (
                   <div
-                    className="relative mb-1 shrink-0"
+                    className="relative mb-1 shrink-0 max-[900px]:hidden"
                     data-reaction-picker
                     onMouseDown={e => e.stopPropagation()}
                   >
@@ -1528,10 +1531,21 @@ export function PeoplePage() {
                       </span>
                     </div>
                   )}
-                  <div id={`msg-${message.id}`} className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}>
+                  <SwipeableMessage
+                    id={`msg-${message.id}`}
+                    className={cn('group flex items-end gap-1.5', mine ? 'justify-end' : 'justify-start')}
+                    disabled={editing}
+                    onSwipeReply={() => startReply(message)}
+                    onLongPress={rect => {
+                      setOpenMenuId(null)
+                      setReactionPickerId(null)
+                      setConfirmDeleteId(null)
+                      setActionSheet({ message, rect })
+                    }}
+                  >
                     {mine && !editing && (
                       <div
-                        className="relative mb-1 shrink-0"
+                        className="relative mb-1 shrink-0 max-[900px]:hidden"
                         data-chat-message-actions
                         onMouseDown={e => e.stopPropagation()}
                       >
@@ -1603,7 +1617,7 @@ export function PeoplePage() {
                     )}
                     {mine && !editing && reactionButton}
                     <div className="max-w-[min(85%,26rem)] min-[1200px]:max-w-[min(70%,40rem)]">
-                      <div className={cn(
+                      <div data-message-bubble className={cn(
                         'px-3.5 py-2.5',
                         mine
                           ? 'rounded-[18px_18px_6px_18px] bg-ctrl-accent text-white shadow-[0_8px_20px_rgb(var(--ctrl-accent)/0.18)]'
@@ -1748,7 +1762,7 @@ export function PeoplePage() {
                     </div>
                     {!mine && !editing && (
                       <div
-                        className="relative mb-1 shrink-0"
+                        className="relative mb-1 shrink-0 max-[900px]:hidden"
                         data-chat-message-actions
                         onMouseDown={e => e.stopPropagation()}
                       >
@@ -1793,21 +1807,21 @@ export function PeoplePage() {
                       </div>
                     )}
                     {!mine && reactionButton}
-                  </div>
+                  </SwipeableMessage>
                   </Fragment>
                 )
               })}
               <div ref={bottomRef} />
             </div>
 
-            <div className="shrink-0 pt-2 pb-4 px-6 max-[900px]:px-4">
+            <div className="shrink-0 pt-2 pb-4 px-6 max-[900px]:px-3 max-[900px]:pb-[max(0.625rem,env(safe-area-inset-bottom))]">
               {error && <div className="text-ctrl-danger text-[11px] mb-2">{error}</div>}
               <ReplyComposerBanner reply={replyingTo} onCancel={() => setReplyingTo(null)} />
               <div className="flex gap-2 items-end">
                 <textarea
                   ref={composerRef}
                   rows={1}
-                  className="flex-1 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[14px] font-sans outline-none rounded-xl transition-colors focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug"
+                  className="flex-1 min-w-0 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[14px] font-sans outline-none rounded-xl transition-colors focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug max-[900px]:rounded-[24px] max-[900px]:min-h-[48px] max-[900px]:max-h-[30vh] max-[900px]:px-5 max-[900px]:bg-ctrl-panel2 max-[900px]:border-transparent"
                   placeholder={selected ? `Napsat ${selected.name.split(' ')[0]}…` : `Napsat do ${activeGroup.name}…`}
                   value={input}
                   disabled={sending}
@@ -1833,7 +1847,7 @@ export function PeoplePage() {
                 />
                 <button
                   type="button"
-                  className="w-[46px] h-[46px] shrink-0 flex items-center justify-center border-0 cursor-pointer rounded-xl bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="w-[46px] h-[46px] shrink-0 flex items-center justify-center border-0 cursor-pointer rounded-xl bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-40 disabled:cursor-not-allowed max-[900px]:w-12 max-[900px]:h-12 max-[900px]:rounded-full max-[900px]:disabled:opacity-60"
                   disabled={sending || !input.trim()}
                   onClick={send}
                   aria-label="Odeslat"
@@ -1869,6 +1883,64 @@ export function PeoplePage() {
           }}
         />
       )}
+      {actionSheet && (() => {
+        const message = actionSheet.message
+        const mine = sameId(message.author_id, profile.id)
+        const editable = mine && canEditMessage(message)
+        const actions = [
+          { label: 'Odpovědět', Icon: IconReply, onClick: () => startReply(message) },
+          ...(message.text ? [{
+            label: 'Kopírovat',
+            Icon: IconCopy,
+            onClick: () => navigator.clipboard?.writeText(message.text).catch(() => {}),
+          }] : []),
+          { label: message.pinned ? 'Odepnout' : 'Připnout', Icon: IconPin, onClick: () => pinMessage(message, !message.pinned) },
+          ...(mine ? [
+            {
+              label: 'Upravit',
+              Icon: IconPencil,
+              disabled: !editable,
+              title: editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání',
+              onClick: () => startEdit(message),
+            },
+            { label: 'Smazat', Icon: IconTrash, danger: true, onClick: () => setConfirmDeleteId(message.id) },
+          ] : []),
+        ]
+        return (
+          <MessageActionSheet
+            anchorRect={actionSheet.rect}
+            mine={mine}
+            reactions={MESSAGE_REACTIONS}
+            activeReactions={groupedReactions(reactions, message.id, profile.id).filter(item => item.mine).map(item => item.emoji)}
+            onReact={emoji => toggleReaction(message, emoji)}
+            actions={actions}
+            onClose={() => setActionSheet(null)}
+            preview={(
+              <div className={cn(
+                'px-3.5 py-2.5',
+                mine
+                  ? 'rounded-[18px_18px_6px_18px] bg-ctrl-accent text-white'
+                  : 'rounded-[18px_18px_18px_6px] bg-ctrl-panel2 text-ctrl-text',
+              )}>
+                {activeGroup && !mine && (
+                  <div className="mb-1 text-[11px] font-semibold text-ctrl-accent">
+                    {authorName(members, message.author_id)}
+                  </div>
+                )}
+                <RichText
+                  text={message.text}
+                  className="text-[14px] leading-relaxed"
+                  linkCls={mine ? 'text-white' : 'text-ctrl-accent'}
+                  codeCls={mine ? 'bg-white/15' : 'bg-ctrl-overlay/10'}
+                />
+                <div className={cn('mt-1 text-[11px]', mine ? 'text-right text-white/70' : 'text-ctrl-text3')}>
+                  {formatMessageTimeLabel(message)}
+                </div>
+              </div>
+            )}
+          />
+        )
+      })()}
       {profilePerson && (
         <ChatPersonCard
           member={profilePerson}

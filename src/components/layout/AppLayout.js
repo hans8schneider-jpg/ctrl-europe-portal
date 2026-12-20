@@ -302,6 +302,18 @@ export function AppLayout() {
   };
 
   const fullBleed = location.pathname.startsWith("/chat");
+  const mobileChatThread =
+    /^\/chat\/.+/.test(location.pathname) ||
+    (Boolean(activeBucket) &&
+      new URLSearchParams(location.search).get("tab") === "chat");
+  const showMobileNav = !mobileChatThread && !activeBucket;
+
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--mobile-nav-h",
+      showMobileNav ? "70px" : "0px",
+    );
+  }, [showMobileNav]);
 
   const headerTitle =
     activeBucket ||
@@ -510,7 +522,12 @@ export function AppLayout() {
           sidebarHidden ? "ml-0" : "ml-[240px]",
         )}
       >
-        <header className="h-[56px] bg-ctrl-bg/80 border-b border-ctrl-border flex items-center px-8 sticky top-0 z-[100] shrink-0 backdrop-blur-md max-[900px]:px-4 max-[900px]:h-[52px]">
+        <header
+          className={cn(
+            "h-[56px] bg-ctrl-bg/80 border-b border-ctrl-border flex items-center px-8 sticky top-0 z-[100] shrink-0 backdrop-blur-md max-[900px]:px-4 max-[900px]:h-[52px]",
+            mobileChatThread && "max-[900px]:hidden",
+          )}
+        >
           {sidebarHidden && (
             <button
               type="button"
@@ -562,7 +579,11 @@ export function AppLayout() {
 
         <main
           className={cn(
-            "animate-fade-in max-[900px]:flex max-[900px]:flex-col max-[900px]:flex-1 max-[900px]:min-h-0 max-[900px]:overflow-y-auto max-[900px]:overscroll-y-contain max-[900px]:p-4",
+            "animate-fade-in max-[900px]:flex max-[900px]:flex-col max-[900px]:flex-1 max-[900px]:min-h-0 max-[900px]:overflow-y-auto max-[900px]:overscroll-y-contain",
+            mobileChatThread ? "max-[900px]:p-0" : "max-[900px]:p-4",
+            activeBucket &&
+              !mobileChatThread &&
+              "max-[900px]:pb-[max(1rem,env(safe-area-inset-bottom))]",
             !fullBleed && "px-8 py-7",
           )}
         >
@@ -577,7 +598,7 @@ export function AppLayout() {
         </main>
       </div>
 
-      <MobileBottomNav activeBucketSlug={activeBucketSlug} />
+      {showMobileNav && <MobileBottomNav activeBucketSlug={activeBucketSlug} />}
 
       {reportModalOpen && (
         <ReportModal

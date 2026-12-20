@@ -14,7 +14,8 @@ import { buildReplySnapshot } from '../lib/messageReply'
 import { MessageReplyQuote, ReplyComposerBanner } from './MessageReplyQuote'
 import { PinnedMessageBanner } from './PinnedMessageBanner'
 import { RichText } from './RichText'
-import { IconMore, IconPaperclip, IconPencil, IconPin, IconReply, IconSend, IconTrash } from './icons/NavIcons'
+import { IconCopy, IconMore, IconPaperclip, IconPencil, IconPin, IconReply, IconSend, IconTrash } from './icons/NavIcons'
+import { MessageActionSheet, SwipeableMessage } from './MessageGestures'
 
 import {
   MAX_ATTACHMENTS_PER_MESSAGE,
@@ -131,6 +132,7 @@ export function Chat({ profile, activeBucket }) {
   const [editError, setEditError] = useState(null)
   const [replyingTo, setReplyingTo] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [actionSheet, setActionSheet] = useState(null)
 
   const [mentionSearch, setMentionSearch] = useState(null)
   const [pendingMentions, setPendingMentions] = useState([])
@@ -246,6 +248,7 @@ export function Chat({ profile, activeBucket }) {
     setReplyingTo(null)
     setOpenMenuId(null)
     setConfirmDeleteId(null)
+    setActionSheet(null)
     lastMessageIdRef.current = null
     stickToBottomRef.current = true
   }, [bucket])
@@ -567,7 +570,7 @@ export function Chat({ profile, activeBucket }) {
       )}
 
       {pinnedMsg && (
-        <div className="shrink-0 px-4 pt-3 max-[900px]:px-0">
+        <div className="shrink-0 px-4 pt-3 max-[900px]:px-3">
           <PinnedMessageBanner
             authorName={pinnedMsg.author_name}
             text={pinnedMsg.text || (pinnedMsg.attachments?.length ? 'Příloha' : '')}
@@ -581,7 +584,7 @@ export function Chat({ profile, activeBucket }) {
       <div
         ref={listRef}
         onScroll={handleListScroll}
-        className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 py-4 max-[900px]:px-0"
+        className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 py-4 max-[900px]:px-3"
       >
         <div className="max-w-3xl mx-auto w-full flex flex-col">
           {messages.length === 0 && (
@@ -620,13 +623,20 @@ export function Chat({ profile, activeBucket }) {
                     <div className="flex-1 h-px bg-ctrl-border" />
                   </div>
                 )}
-                <div
+                <SwipeableMessage
                   id={`msg-${m.id}`}
                   className={cn(
                     'group flex items-end gap-2 w-full',
                     isOwn ? 'flex-row-reverse' : 'flex-row',
                     startsGroup ? 'mt-3' : 'mt-0.5'
                   )}
+                  disabled={editing}
+                  onSwipeReply={canWrite ? () => startReply(m) : undefined}
+                  onLongPress={rect => {
+                    setOpenMenuId(null)
+                    setConfirmDeleteId(null)
+                    setActionSheet({ message: m, rect })
+                  }}
                 >
                   {!isOwn && (
                     <div className="w-[30px] shrink-0">
@@ -653,6 +663,7 @@ export function Chat({ profile, activeBucket }) {
                     )}
 
                     <div
+                      data-message-bubble
                       className={cn(
                         'px-3.5 py-2 rounded-[18px] text-[14px] leading-relaxed',
                         isOwn
@@ -773,10 +784,10 @@ export function Chat({ profile, activeBucket }) {
                   {canWrite && !editing && (
                     <div
                       className={cn(
-                        'relative self-center flex items-center gap-0.5 transition-opacity duration-150',
+                        'relative self-center flex items-center gap-0.5 transition-opacity duration-150 max-[900px]:hidden',
                         menuOpen
                           ? 'opacity-100'
-                          : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100 max-[900px]:opacity-60'
+                          : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
                       )}
                       data-chat-message-actions
                       onMouseDown={e => e.stopPropagation()}
@@ -849,7 +860,7 @@ export function Chat({ profile, activeBucket }) {
                       )}
                     </div>
                   )}
-                </div>
+                </SwipeableMessage>
               </Fragment>
             )
           })}
@@ -859,7 +870,7 @@ export function Chat({ profile, activeBucket }) {
       </div>
 
       {canWrite ? (
-        <div className="shrink-0 px-4 pb-4 pt-2 max-[900px]:px-0 max-[900px]:pb-2">
+        <div className="shrink-0 px-4 pb-4 pt-2 max-[900px]:px-3 max-[900px]:pb-[max(0.625rem,env(safe-area-inset-bottom))]">
           <div className="max-w-3xl mx-auto w-full">
             {uploadError && (
               <div className="text-ctrl-danger text-[12px] mb-2">{uploadError}</div>
@@ -884,9 +895,9 @@ export function Chat({ profile, activeBucket }) {
                 </div>
               )}
 
-              <div className="bg-ctrl-bg2 border border-ctrl-border rounded-2xl transition-colors duration-150 focus-within:border-ctrl-accent/60">
+              <div className="bg-ctrl-bg2 border border-ctrl-border rounded-2xl transition-colors duration-150 focus-within:border-ctrl-accent/60 max-[900px]:bg-transparent max-[900px]:border-0 max-[900px]:rounded-none">
                 {pendingFiles.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 px-3 pt-3">
+                  <div className="flex flex-wrap gap-1.5 px-3 pt-3 max-[900px]:px-1 max-[900px]:pt-0 max-[900px]:pb-2">
                     {pendingFiles.map((f, i) => (
                       <span
                         key={`${f.name}-${i}`}
@@ -906,7 +917,8 @@ export function Chat({ profile, activeBucket }) {
                     ))}
                   </div>
                 )}
-                <div className="flex items-end gap-1 p-1.5">
+                <div className="flex items-end gap-1 p-1.5 max-[900px]:gap-2 max-[900px]:p-0">
+                  <div className="flex-1 min-w-0 flex items-end gap-1 max-[900px]:min-h-[48px] max-[900px]:py-1.5 max-[900px]:pl-1.5 max-[900px]:pr-4 max-[900px]:bg-ctrl-panel2 max-[900px]:rounded-[24px]">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -920,7 +932,7 @@ export function Chat({ profile, activeBucket }) {
                   />
                   <button
                     type="button"
-                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border-0 bg-transparent text-ctrl-text3 cursor-pointer transition-colors hover:text-ctrl-text hover:bg-ctrl-overlay/[0.05] disabled:opacity-40"
+                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border-0 bg-transparent text-ctrl-text3 cursor-pointer transition-colors hover:text-ctrl-text hover:bg-ctrl-overlay/[0.05] disabled:opacity-40 max-[900px]:rounded-full max-[900px]:text-ctrl-text2"
                     title="Přiložit soubor"
                     aria-label="Přiložit soubor"
                     disabled={uploading || pendingFiles.length >= MAX_ATTACHMENTS_PER_MESSAGE}
@@ -931,7 +943,7 @@ export function Chat({ profile, activeBucket }) {
                   <textarea
                     ref={inputRef}
                     rows={1}
-                    className="flex-1 min-w-0 bg-transparent border-0 text-ctrl-text py-2 px-1 text-[16px] lg:text-[14px] font-sans outline-none resize-none min-h-[36px] max-h-[40vh] leading-snug placeholder:text-ctrl-text3"
+                    className="flex-1 min-w-0 bg-transparent border-0 text-ctrl-text py-2 px-1 text-[16px] lg:text-[14px] font-sans outline-none resize-none min-h-[36px] max-h-[40vh] leading-snug placeholder:text-ctrl-text3 max-[900px]:max-h-[30vh]"
                     placeholder={`Napsat do ${bucket}…  (@ pro zmínku)`}
                     value={input}
                     disabled={uploading}
@@ -963,9 +975,10 @@ export function Chat({ profile, activeBucket }) {
                       }
                     }}
                   />
+                  </div>
                   <button
                     type="button"
-                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border-0 bg-ctrl-accent text-white cursor-pointer transition-colors hover:bg-ctrl-accent2 disabled:bg-ctrl-panel3 disabled:text-ctrl-text3 disabled:cursor-not-allowed"
+                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border-0 bg-ctrl-accent text-white cursor-pointer transition-colors hover:bg-ctrl-accent2 disabled:bg-ctrl-panel3 disabled:text-ctrl-text3 disabled:cursor-not-allowed max-[900px]:w-12 max-[900px]:h-12 max-[900px]:rounded-full max-[900px]:disabled:bg-ctrl-accent max-[900px]:disabled:text-white max-[900px]:disabled:opacity-60"
                     aria-label="Odeslat"
                     disabled={uploading || (!input.trim() && !pendingFiles.length)}
                     onClick={sendMessage}
@@ -985,6 +998,65 @@ export function Chat({ profile, activeBucket }) {
           Jako pozorovatel můžeš chat jen číst.
         </div>
       )}
+
+      {actionSheet && (() => {
+        const m = actionSheet.message
+        const isOwn = String(m.author_id).toLowerCase() === String(profile.id).toLowerCase()
+        const editable = isOwn && canEditMessage(m)
+        const actions = [
+          ...(canWrite ? [{ label: 'Odpovědět', Icon: IconReply, onClick: () => startReply(m) }] : []),
+          ...(m.text ? [{
+            label: 'Kopírovat',
+            Icon: IconCopy,
+            onClick: () => navigator.clipboard?.writeText(m.text).catch(() => {}),
+          }] : []),
+          ...(canWrite ? [{ label: m.pinned ? 'Odepnout' : 'Připnout', Icon: IconPin, onClick: () => pinMessage(m, !m.pinned) }] : []),
+          ...(canWrite && isOwn ? [
+            {
+              label: 'Upravit',
+              Icon: IconPencil,
+              disabled: !editable,
+              title: editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání',
+              onClick: () => startEdit(m),
+            },
+            { label: 'Smazat', Icon: IconTrash, danger: true, onClick: () => setConfirmDeleteId(m.id) },
+          ] : []),
+        ]
+        if (!actions.length) return null
+        return (
+          <MessageActionSheet
+            anchorRect={actionSheet.rect}
+            mine={isOwn}
+            actions={actions}
+            onClose={() => setActionSheet(null)}
+            preview={(
+              <div className={cn(
+                'px-3.5 py-2 rounded-[18px] text-[14px] leading-relaxed',
+                isOwn ? 'bg-ctrl-accent text-white rounded-br-md' : 'bg-ctrl-bg3 border border-ctrl-border text-ctrl-text rounded-bl-md'
+              )}>
+                {!isOwn && (
+                  <div className="mb-0.5 text-[12px] font-medium text-ctrl-text2">{m.author_name}</div>
+                )}
+                {m.text ? (
+                  <RichText
+                    text={m.text}
+                    renderText={renderMessageText}
+                    linkCls={isOwn ? 'text-white' : 'text-ctrl-accent'}
+                    codeCls={isOwn ? 'bg-white/15' : 'bg-ctrl-overlay/10'}
+                  />
+                ) : (
+                  <div className={isOwn ? 'text-white/80' : 'text-ctrl-text2'}>
+                    Příloha ({m.attachments?.length || 0})
+                  </div>
+                )}
+                <div className={cn('mt-0.5 text-[11px] tabular-nums', isOwn ? 'text-right text-white/70' : 'text-ctrl-text3')}>
+                  {formatMessageTimeLabel(m)}
+                </div>
+              </div>
+            )}
+          />
+        )
+      })()}
 
       {selectedMember && (
         <MemberModal
