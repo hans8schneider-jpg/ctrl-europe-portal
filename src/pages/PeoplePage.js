@@ -394,6 +394,7 @@ export function PeoplePage() {
   const [actionSheet, setActionSheet] = useState(null)
   const [partnerReadAt, setPartnerReadAt] = useState(null)
   const bottomRef = useRef(null)
+  const listRef = useRef(null)
   const composerRef = useRef(null)
   const partnersRef = useRef(partners)
   partnersRef.current = partners
@@ -854,6 +855,16 @@ export function PeoplePage() {
   useEffect(() => {
     autosizeTextarea(composerRef.current)
   }, [input])
+
+  const handleComposerFocus = () => {
+    // Klávesnice se vysouvá animovaně, výška seznamu se mění se zpožděním.
+    ;[0, 150, 350, 600].forEach((ms) =>
+      setTimeout(() => {
+        const el = listRef.current
+        if (el) el.scrollTop = el.scrollHeight
+      }, ms),
+    )
+  }
 
   const togglePick = (id) => {
     const key = String(id)
@@ -1446,7 +1457,7 @@ export function PeoplePage() {
               </div>
             )}
 
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain py-5 px-6 max-[900px]:px-4 flex flex-col gap-2.5">
+            <div ref={listRef} className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain py-5 px-6 max-[900px]:px-4 flex flex-col gap-2.5">
               {loadingThread && <div className="text-ctrl-text2 text-[13px]">Načítám zprávy...</div>}
               {!loadingThread && messages.length === 0 && (
                 <div className="m-auto text-center text-ctrl-text2 text-[13px] max-w-xs leading-relaxed">
@@ -1820,6 +1831,7 @@ export function PeoplePage() {
               <div className="flex gap-2 items-end">
                 <textarea
                   ref={composerRef}
+                  onFocus={handleComposerFocus}
                   rows={1}
                   className="flex-1 min-w-0 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[14px] font-sans outline-none rounded-xl transition-colors focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug max-[900px]:rounded-[24px] max-[900px]:min-h-[48px] max-[900px]:max-h-[30vh] max-[900px]:px-5 max-[900px]:bg-ctrl-panel2 max-[900px]:border-transparent"
                   placeholder={selected ? `Napsat ${selected.name.split(' ')[0]}…` : `Napsat do ${activeGroup.name}…`}

@@ -237,6 +237,34 @@ export function AppLayout() {
   }, []);
 
   useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement;
+    const media = window.matchMedia("(max-width: 900px)");
+    const sync = () => {
+      if (!media.matches) {
+        root.style.removeProperty("--app-h");
+        return;
+      }
+      // iOS při otevření klávesnice posouvá celou stránku místo zmenšení layoutu.
+      root.style.setProperty("--app-h", `${Math.round(vv.height)}px`);
+      if (window.scrollY !== 0 || vv.offsetTop !== 0) window.scrollTo(0, 0);
+    };
+    sync();
+    vv.addEventListener("resize", sync);
+    vv.addEventListener("scroll", sync);
+    media.addEventListener("change", sync);
+    window.addEventListener("focusin", sync);
+    return () => {
+      vv.removeEventListener("resize", sync);
+      vv.removeEventListener("scroll", sync);
+      media.removeEventListener("change", sync);
+      window.removeEventListener("focusin", sync);
+      root.style.removeProperty("--app-h");
+    };
+  }, []);
+
+  useEffect(() => {
     try {
       localStorage.setItem("ctrl-sidebar-hidden", sidebarHidden ? "1" : "0");
     } catch {
@@ -370,7 +398,7 @@ export function AppLayout() {
     "w-full flex items-center gap-2.5 h-9 px-3 rounded-md bg-transparent border-0 text-[13px] text-ctrl-text2 cursor-pointer text-left transition-colors duration-150 hover:bg-ctrl-overlay/[0.05] hover:text-ctrl-text";
 
   return (
-    <div className="flex min-h-screen max-[900px]:h-dvh max-[900px]:max-h-dvh max-[900px]:min-h-0 max-[900px]:flex-col max-[900px]:overflow-hidden max-[900px]:overscroll-none">
+    <div className="flex min-h-screen max-[900px]:h-[var(--app-h,100dvh)] max-[900px]:max-h-[var(--app-h,100dvh)] max-[900px]:min-h-0 max-[900px]:flex-col max-[900px]:overflow-hidden max-[900px]:overscroll-none">
       <aside
         id="app-sidebar"
         className={cn(

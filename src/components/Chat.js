@@ -311,6 +311,18 @@ export function Chat({ profile, activeBucket }) {
     }
   }, [messages, profile.id])
 
+  const handleInputFocus = () => {
+    const el = listRef.current
+    if (!el) return
+    stickToBottomRef.current = true
+    // Klávesnice se vysouvá animovaně, výška seznamu se mění se zpožděním.
+    ;[0, 150, 350, 600].forEach((ms) =>
+      setTimeout(() => {
+        el.scrollTop = el.scrollHeight
+      }, ms),
+    )
+  }
+
   useEffect(() => {
     autosizeTextarea(inputRef.current)
   }, [input])
@@ -586,7 +598,7 @@ export function Chat({ profile, activeBucket }) {
         onScroll={handleListScroll}
         className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 py-4 max-[900px]:px-3"
       >
-        <div className="max-w-3xl mx-auto w-full flex flex-col">
+        <div className="w-full flex flex-col">
           {messages.length === 0 && (
             <div className="my-16 text-center">
               <div className="text-[15px] font-semibold text-ctrl-text">Zatím tu je ticho</div>
@@ -651,7 +663,7 @@ export function Chat({ profile, activeBucket }) {
                     </div>
                   )}
 
-                  <div className={cn('flex flex-col min-w-0 max-w-[min(78%,34rem)]', isOwn ? 'items-end' : 'items-start')}>
+                  <div className={cn('flex flex-col min-w-0 max-w-[min(78%,34rem)] min-[901px]:max-w-[min(72%,52rem)]', isOwn ? 'items-end' : 'items-start')}>
                     {!isOwn && startsGroup && (
                       <button
                         type="button"
@@ -674,7 +686,7 @@ export function Chat({ profile, activeBucket }) {
                         isOwn
                           ? cn('rounded-br-md', !startsGroup && 'rounded-tr-md')
                           : cn('rounded-bl-md', !startsGroup && 'rounded-tl-md'),
-                        editing && 'w-[min(34rem,78vw)]'
+                        editing && 'w-[min(34rem,78vw)] min-[901px]:w-[min(52rem,72%)]'
                       )}
                       title={endsGroup ? undefined : formatMessageTimeLabel(m)}
                     >
@@ -871,7 +883,7 @@ export function Chat({ profile, activeBucket }) {
 
       {canWrite ? (
         <div className="shrink-0 px-4 pb-4 pt-2 max-[900px]:px-3 max-[900px]:pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-          <div className="max-w-3xl mx-auto w-full">
+          <div className="w-full">
             {uploadError && (
               <div className="text-ctrl-danger text-[12px] mb-2">{uploadError}</div>
             )}
@@ -942,9 +954,10 @@ export function Chat({ profile, activeBucket }) {
                   </button>
                   <textarea
                     ref={inputRef}
+                    onFocus={handleInputFocus}
                     rows={1}
-                    className="flex-1 min-w-0 bg-transparent border-0 text-ctrl-text py-2 px-1 text-[16px] lg:text-[14px] font-sans outline-none resize-none min-h-[36px] max-h-[40vh] leading-snug placeholder:text-ctrl-text3 max-[900px]:max-h-[30vh]"
-                    placeholder={`Napsat do ${bucket}…  (@ pro zmínku)`}
+                    className="flex-1 min-w-0 bg-transparent border-0 text-ctrl-text py-2 px-1 text-[16px] lg:text-[14px] font-sans outline-none resize-none min-h-[36px] max-h-[40vh] leading-snug placeholder:text-ctrl-text3 placeholder:whitespace-nowrap placeholder:overflow-hidden placeholder:text-ellipsis max-[900px]:max-h-[30vh]"
+                    placeholder={`Napsat do ${bucket}…`}
                     value={input}
                     disabled={uploading}
                     onChange={handleInputChange}
