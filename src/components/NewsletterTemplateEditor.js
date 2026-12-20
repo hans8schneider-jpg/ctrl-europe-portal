@@ -95,16 +95,16 @@ export const WELCOME_TEMPLATE_HTML = `<!DOCTYPE html>
 
 const UNSUBSCRIBE_LINK = '<a href="{{unsubscribe_url}}">Odhlásit odběr</a>'
 
-const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] max-[900px]:text-[16px] max-[900px]:py-3 font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]'
+const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] max-[900px]:text-[16px] max-[900px]:py-3 font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)] rounded-lg'
 
 const tabCls = (active) =>
-  `py-2.5 px-5 max-[900px]:min-h-11 max-[900px]:flex-1 max-[900px]:px-3 font-mono text-[10px] tracking-[2px] max-[900px]:tracking-[1px] uppercase cursor-pointer border-b-2 -mb-px transition-all duration-200 shrink-0 ${
+  `py-2.5 px-5 max-[900px]:min-h-11 max-[900px]:flex-1 max-[900px]:px-3 text-[13px] font-medium cursor-pointer border-b-2 -mb-px transition-all duration-200 shrink-0 ${
     active ? 'text-ctrl-accent border-ctrl-accent' : 'text-ctrl-text2 border-transparent hover:text-ctrl-text'
   }`
 
-const primaryBtnCls = 'border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed'
+const primaryBtnCls = 'border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg'
 
-const dangerBtnCls = 'border border-ctrl-danger py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent text-ctrl-danger hover:bg-[rgba(255,51,102,0.08)] disabled:opacity-50 disabled:cursor-not-allowed'
+const dangerBtnCls = 'border border-ctrl-danger py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent text-ctrl-danger hover:bg-[rgba(255,51,102,0.08)] disabled:opacity-50 disabled:cursor-not-allowed rounded-lg'
 
 function restorePlaceholder(html) {
   return String(html)
@@ -1138,7 +1138,7 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
       <div className={`grid gap-3 mb-4 ${compose ? '' : 'max-[900px]:grid-cols-1 sm:grid-cols-2'}`}>
         {!compose && (
           <label className="block">
-            <span className="block font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5">Název</span>
+            <span className="block text-[11px] text-ctrl-text2 mb-1.5">Název</span>
             <input
               className={inputCls}
               value={name}
@@ -1153,7 +1153,7 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
           </label>
         )}
         <label className="block">
-          <span className="block font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5">Předmět</span>
+          <span className="block text-[11px] text-ctrl-text2 mb-1.5">Předmět</span>
           <input
             className={inputCls}
             value={subject}
@@ -1178,12 +1178,12 @@ export const NewsletterTemplateEditor = forwardRef(function NewsletterTemplateEd
       )}
 
       {mode === 'visual' ? (
-        <div ref={hostRef} className="newsletter-visual min-h-[720px] max-[900px]:min-h-0 border border-ctrl-border bg-white" />
+        <div ref={hostRef} className="newsletter-visual min-h-[720px] max-[900px]:min-h-0 border border-ctrl-border bg-white rounded-lg" />
       ) : (
         <>
         <p className="mb-3 text-sm text-ctrl-text2">Zdroj mailu. Běžné úpravy jdou ve Vzhledu, sem jen když potřebuješ kód.</p>
         <textarea
-          className={`${inputCls} font-mono text-[12px] max-[900px]:text-[16px] leading-5 min-h-[480px] max-[900px]:min-h-[280px] whitespace-pre overflow-auto`}
+          className={`${inputCls} text-[12px] max-[900px]:text-[16px] leading-5 min-h-[480px] max-[900px]:min-h-[280px] whitespace-pre overflow-auto`}
           value={html}
           spellCheck={false}
           onChange={(event) => {

@@ -24,7 +24,7 @@ export function EventModal({ event, onClose }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[var(--mobile-nav-h,70px)]"
       onClick={onClose}
     >
       <div
@@ -54,14 +54,14 @@ export function EventModal({ event, onClose }) {
             >
               {event.title}
             </h2>
-            <p className="mt-2 font-mono text-[13px] text-ctrl-accent tracking-wide">{dateLabel}</p>
+            <p className="mt-2 text-[13px] text-ctrl-accent">{dateLabel}</p>
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto min-h-0 px-6 py-5">
           {event.description ? (
             <div>
-              <div className="font-mono text-[9px] text-ctrl-text2 tracking-[2px] uppercase mb-2">
+              <div className="text-[11px] text-ctrl-text2 mb-2">
                 Popis
               </div>
               <TextWithLinks
@@ -70,7 +70,7 @@ export function EventModal({ event, onClose }) {
               />
             </div>
           ) : (
-            <p className="text-[13px] text-ctrl-text3 italic">Bez popisu</p>
+            <p className="text-[13px] text-ctrl-text3">Bez popisu</p>
           )}
         </div>
 
@@ -79,7 +79,7 @@ export function EventModal({ event, onClose }) {
             <>
               <button
                 type="button"
-                className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 hover:-translate-y-px"
+                className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 rounded-lg"
                 onClick={openGoogleCalendar}
               >
                 Přidat do kalendáře
@@ -87,8 +87,8 @@ export function EventModal({ event, onClose }) {
               <button
                 type="button"
                 className={cn(
-                  'border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200',
-                  'bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text'
+                  'border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200',
+                  'bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg'
                 )}
                 onClick={() => downloadEventIcs(event)}
                 title="Apple Calendar, Outlook a další"
@@ -99,7 +99,7 @@ export function EventModal({ event, onClose }) {
           )}
           <button
             type="button"
-            className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text"
+            className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg"
             onClick={onClose}
           >
             Zavřít

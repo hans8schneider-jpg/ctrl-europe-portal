@@ -2,7 +2,6 @@ import { Fragment, useState, useEffect, useRef, useCallback, useMemo } from 'rea
 
 import { supabase } from '../supabase'
 
-import { Sec } from './ui/Sec'
 import { ChatUserAvatar } from './ChatUserAvatar'
 import { ChatMessageAttachments } from './ChatMessageAttachments'
 import { MemberModal } from './MemberModal'
@@ -14,6 +13,9 @@ import { canEditMessage, formatChatDayLabel, formatMessageTimeLabel, messageDayK
 import { buildReplySnapshot } from '../lib/messageReply'
 import { MessageReplyQuote, ReplyComposerBanner } from './MessageReplyQuote'
 import { PinnedMessageBanner } from './PinnedMessageBanner'
+import { RichText } from './RichText'
+import { IconCopy, IconMore, IconPaperclip, IconPencil, IconPin, IconReply, IconSend, IconTrash } from './icons/NavIcons'
+import { MessageActionSheet, SwipeableMessage } from './MessageGestures'
 
 import {
   MAX_ATTACHMENTS_PER_MESSAGE,
@@ -37,31 +39,43 @@ function messageMentionsUser(text, profileName) {
   })
 }
 
-function renderMentionText(text, memberNameSet, profileName, memberByMentionKey, onMemberClick) {
+const GROUP_GAP_MS = 5 * 60 * 1000
+
+const ACTION_BTN_CLS =
+  'w-7 h-7 rounded-full flex items-center justify-center border-0 bg-transparent text-ctrl-text3 cursor-pointer transition-colors hover:text-ctrl-text hover:bg-ctrl-overlay/[0.06]'
+
+const MENU_ITEM_CLS =
+  'w-full flex items-center gap-2.5 h-8 px-2.5 rounded-md border-0 bg-transparent text-left text-[13px] text-ctrl-text cursor-pointer transition-colors hover:bg-ctrl-overlay/[0.05]'
+
+function continuesGroup(prev, next) {
+  if (!prev || !next) return false
+  if (String(prev.author_id) !== String(next.author_id)) return false
+  if (next.reply_to_id) return false
+  if (messageDayKey(prev.created_at) !== messageDayKey(next.created_at)) return false
+  return new Date(next.created_at) - new Date(prev.created_at) < GROUP_GAP_MS
+}
+
+function renderMentionText(text, memberNameSet, profileName, memberByMentionKey, onMemberClick, linkCls, keyPrefix = 'm') {
   if (!text) return null
   const me = profileName ? currentUserMentionKey(profileName) : null
   const parts = text.split(/(@\S+)/g)
   return parts.flatMap((part, i) => {
+    const key = `${keyPrefix}-${i}`
     if (/^@\S+$/.test(part)) {
-      const key = part.slice(1).toLowerCase()
-      if (key === 'všichni' || memberNameSet.has(key)) {
-        const mentionsMe = me && (key === 'všichni' || key === me)
+      const mentionKey = part.slice(1).toLowerCase()
+      if (mentionKey === 'všichni' || memberNameSet.has(mentionKey)) {
+        const mentionsMe = me && (mentionKey === 'všichni' || mentionKey === me)
         const mentionCls = cn(
-          'font-semibold',
-          mentionsMe
-            ? 'text-ctrl-warning bg-[rgba(255,184,0,0.22)] px-0.5 rounded-sm'
-            : 'text-ctrl-accent'
+          'font-semibold rounded px-0.5',
+          mentionsMe ? 'text-ctrl-warning bg-[rgb(var(--ctrl-warning)/0.18)]' : 'bg-white/10'
         )
-        const member = key !== 'všichni' ? memberByMentionKey.get(key) : null
+        const member = mentionKey !== 'všichni' ? memberByMentionKey.get(mentionKey) : null
         if (member && onMemberClick) {
           return (
             <button
-              key={i}
+              key={key}
               type="button"
-              className={cn(
-                mentionCls,
-                'inline cursor-pointer hover:underline border-0 bg-transparent p-0 font-sans text-[13px] leading-normal align-baseline'
-              )}
+              className={cn(mentionCls, 'inline cursor-pointer hover:underline border-0 p-0 font-sans text-[inherit] leading-[inherit] align-baseline')}
               onClick={() => onMemberClick(member)}
             >
               {part}
@@ -69,23 +83,21 @@ function renderMentionText(text, memberNameSet, profileName, memberByMentionKey,
           )
         }
         return (
-          <span key={i} className={mentionCls}>
+          <span key={key} className={mentionCls}>
             {part}
           </span>
         )
       }
     }
-    // Split plain text by URLs
-    const urlParts = part.split(/(https?:\/\/\S+)/g)
-    return urlParts.map((urlPart, j) => {
+    return part.split(/(https?:\/\/\S+)/g).map((urlPart, j) => {
       if (/^https?:\/\//.test(urlPart)) {
         return (
           <a
-            key={`${i}-${j}`}
+            key={`${key}-${j}`}
             href={urlPart}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-ctrl-accent underline hover:text-ctrl-accent2 break-all"
+            className={cn('underline underline-offset-2 break-all', linkCls)}
           >
             {urlPart}
           </a>
@@ -119,12 +131,17 @@ export function Chat({ profile, activeBucket }) {
   const [editSaving, setEditSaving] = useState(false)
   const [editError, setEditError] = useState(null)
   const [replyingTo, setReplyingTo] = useState(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [actionSheet, setActionSheet] = useState(null)
 
   const [mentionSearch, setMentionSearch] = useState(null)
   const [pendingMentions, setPendingMentions] = useState([])
   const [isDraggingOver, setIsDraggingOver] = useState(false)
 
   const bottomRef = useRef(null)
+  const listRef = useRef(null)
+  const stickToBottomRef = useRef(true)
+  const lastMessageIdRef = useRef(null)
   const fileInputRef = useRef(null)
   const inputRef = useRef(null)
 
@@ -230,6 +247,10 @@ export function Chat({ profile, activeBucket }) {
   useEffect(() => {
     setReplyingTo(null)
     setOpenMenuId(null)
+    setConfirmDeleteId(null)
+    setActionSheet(null)
+    lastMessageIdRef.current = null
+    stickToBottomRef.current = true
   }, [bucket])
 
   useEffect(() => {
@@ -271,7 +292,24 @@ export function Chat({ profile, activeBucket }) {
     }
   }
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages])
+  const handleListScroll = () => {
+    const el = listRef.current
+    if (!el) return
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120
+  }
+
+  useEffect(() => {
+    const last = messages[messages.length - 1]
+    const lastId = last?.id ?? null
+    const isFirstPaint = lastMessageIdRef.current === null
+    const isNewMessage = lastId !== lastMessageIdRef.current
+    lastMessageIdRef.current = lastId
+    if (!isNewMessage) return
+    const own = last && String(last.author_id) === String(profile.id)
+    if (isFirstPaint || own || stickToBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: isFirstPaint ? 'auto' : 'smooth', block: 'end' })
+    }
+  }, [messages, profile.id])
 
   useEffect(() => {
     autosizeTextarea(inputRef.current)
@@ -462,6 +500,7 @@ export function Chat({ profile, activeBucket }) {
     if (!error) {
       setMessages(prev => prev.filter(m => m.id !== msg.id))
       setOpenMenuId(null)
+      setConfirmDeleteId(null)
     }
   }
 
@@ -512,415 +551,512 @@ export function Chat({ profile, activeBucket }) {
     cancelEdit()
   }
 
-  if (loading) return <div className="text-ctrl-text2 text-[13px]">Načítám zprávy...</div>
+  if (loading) return <ChatSkeleton />
 
-
+  const renderMessageText = (text, key, linkCls) =>
+    renderMentionText(text, memberNameSet, profile.name, memberByMentionKey, openMemberFromMention, linkCls, key)
 
   return (
-
     <div
-      className="flex flex-col h-[calc(100vh-110px)] max-[900px]:h-auto max-[900px]:min-h-0 max-[900px]:flex-1 max-[900px]:overflow-hidden animate-fade-in relative"
+      className="flex flex-col h-[calc(100dvh-262px)] min-h-[420px] max-[900px]:h-auto max-[900px]:min-h-0 max-[900px]:flex-1 max-[900px]:overflow-hidden bg-ctrl-panel/50 border border-ctrl-border rounded-xl overflow-hidden relative animate-fade-in max-[900px]:border-0 max-[900px]:bg-transparent max-[900px]:rounded-none"
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
       {isDraggingOver && (
-        <div className="absolute inset-0 z-50 flex items-center justify-center bg-[rgba(42,107,255,0.12)] border-2 border-dashed border-ctrl-accent pointer-events-none">
-          <span className="text-ctrl-accent font-mono text-[13px] tracking-wide">Pusť soubory sem</span>
+        <div className="absolute inset-2 z-50 flex items-center justify-center bg-[rgb(var(--ctrl-accent)/0.1)] border-2 border-dashed border-ctrl-accent/70 rounded-xl pointer-events-none">
+          <span className="text-ctrl-accent text-[14px] font-medium">Pusť soubory sem</span>
         </div>
       )}
 
-      <Sec>CHAT · {bucket.toUpperCase()}</Sec>
-
       {pinnedMsg && (
-        <PinnedMessageBanner
-          authorName={pinnedMsg.author_name}
-          text={pinnedMsg.text || (pinnedMsg.attachments?.length ? '📎 Příloha' : '')}
-          canUnpin={canWrite}
-          onOpen={() => document.getElementById(`msg-${pinnedMsg.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-          onUnpin={() => pinMessage(pinnedMsg, false)}
-        />
+        <div className="shrink-0 px-4 pt-3 max-[900px]:px-3">
+          <PinnedMessageBanner
+            authorName={pinnedMsg.author_name}
+            text={pinnedMsg.text || (pinnedMsg.attachments?.length ? 'Příloha' : '')}
+            canUnpin={canWrite}
+            onOpen={() => document.getElementById(`msg-${pinnedMsg.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            onUnpin={() => pinMessage(pinnedMsg, false)}
+          />
+        </div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain flex flex-col gap-3 pb-3">
-
-        {messages.map((m, idx) => {
-          void presenceTick
-
-          const isOwn = String(m.author_id).toLowerCase() === String(profile.id).toLowerCase()
-          const mentionedMe = !isOwn && messageMentionsUser(m.text, profile.name)
-          const editable = isOwn && canEditMessage(m)
-          const { status, isOnline } = getAuthorPresence(m.author_id)
-          const dropdownOpensDown = idx < 3
-          const previous = messages[idx - 1]
-          const showDay = messageDayKey(m.created_at) !== messageDayKey(previous?.created_at)
-
-          return (
-            <Fragment key={m.id}>
-            {showDay && (
-              <div className="flex justify-center pt-1 pb-0.5 w-full">
-                <span className="font-mono text-[10px] tracking-wide text-ctrl-text3">
-                  {formatChatDayLabel(m.created_at)}
-                </span>
+      <div
+        ref={listRef}
+        onScroll={handleListScroll}
+        className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 py-4 max-[900px]:px-3"
+      >
+        <div className="max-w-3xl mx-auto w-full flex flex-col">
+          {messages.length === 0 && (
+            <div className="my-16 text-center">
+              <div className="text-[15px] font-semibold text-ctrl-text">Zatím tu je ticho</div>
+              <div className="text-[13px] text-ctrl-text3 mt-1">
+                {canWrite ? `Napiš první zprávu do buňky ${bucket}.` : 'V této buňce zatím nikdo nic nenapsal.'}
               </div>
-            )}
-            <div
-              id={`msg-${m.id}`}
-              className={cn(
+            </div>
+          )}
 
-                'flex gap-2.5 items-end animate-fade-in group w-full',
+          {messages.map((m, idx) => {
+            void presenceTick
 
-                isOwn ? 'justify-end' : 'justify-start'
+            const isOwn = String(m.author_id).toLowerCase() === String(profile.id).toLowerCase()
+            const mentionedMe = !isOwn && messageMentionsUser(m.text, profile.name)
+            const editable = isOwn && canEditMessage(m)
+            const editing = editingId === m.id
+            const confirming = confirmDeleteId === m.id
+            const menuOpen = openMenuId === m.id
+            const { status, isOnline } = getAuthorPresence(m.author_id)
+            const previous = messages[idx - 1]
+            const next = messages[idx + 1]
+            const showDay = messageDayKey(m.created_at) !== messageDayKey(previous?.created_at)
+            const startsGroup = showDay || !continuesGroup(previous, m)
+            const endsGroup = !continuesGroup(m, next)
 
-              )}
-
-            >
-
-              {!isOwn && (
-                <ChatUserAvatar
-                  initials={m.author_initials}
-                  status={status}
-                  isOnline={isOnline}
-                  onClick={() => openMemberProfile(m.author_id)}
-                />
-              )}
-
-              <div
-
-                className={cn(
-
-                  'relative max-w-[85%] py-2.5 px-3.5 transition-colors duration-200',
-
-                  isOwn
-                    ? 'bg-[rgba(42,107,255,0.18)] border border-[rgba(42,107,255,0.4)] hover:border-ctrl-accent'
-                    : mentionedMe
-                      ? 'bg-[rgba(255,184,0,0.12)] border border-[rgba(255,184,0,0.45)] hover:border-ctrl-warning'
-                      : 'bg-ctrl-panel border border-ctrl-border hover:border-ctrl-border2'
-
+            return (
+              <Fragment key={m.id}>
+                {showDay && (
+                  <div className="flex items-center gap-3 my-4" role="separator">
+                    <div className="flex-1 h-px bg-ctrl-border" />
+                    <span className="text-[12px] font-medium text-ctrl-text3">
+                      {formatChatDayLabel(m.created_at)}
+                    </span>
+                    <div className="flex-1 h-px bg-ctrl-border" />
+                  </div>
                 )}
+                <SwipeableMessage
+                  id={`msg-${m.id}`}
+                  className={cn(
+                    'group flex items-end gap-2 w-full',
+                    isOwn ? 'flex-row-reverse' : 'flex-row',
+                    startsGroup ? 'mt-3' : 'mt-0.5'
+                  )}
+                  disabled={editing}
+                  onSwipeReply={canWrite ? () => startReply(m) : undefined}
+                  onLongPress={rect => {
+                    setOpenMenuId(null)
+                    setConfirmDeleteId(null)
+                    setActionSheet({ message: m, rect })
+                  }}
+                >
+                  {!isOwn && (
+                    <div className="w-[30px] shrink-0">
+                      {endsGroup && (
+                        <ChatUserAvatar
+                          initials={m.author_initials}
+                          status={status}
+                          isOnline={isOnline}
+                          onClick={() => openMemberProfile(m.author_id)}
+                        />
+                      )}
+                    </div>
+                  )}
 
-              >
+                  <div className={cn('flex flex-col min-w-0 max-w-[min(78%,34rem)]', isOwn ? 'items-end' : 'items-start')}>
+                    {!isOwn && startsGroup && (
+                      <button
+                        type="button"
+                        className="mb-1 ml-1 border-0 bg-transparent p-0 text-[12px] font-medium text-ctrl-text2 cursor-pointer hover:text-ctrl-text"
+                        onClick={() => openMemberProfile(m.author_id)}
+                      >
+                        {m.author_name}
+                      </button>
+                    )}
 
-                {editingId !== m.id && canWrite && (
-
-                  <div
-                    className="absolute top-1 right-1"
-                    data-chat-message-actions
-                    onMouseDown={e => e.stopPropagation()}
-                  >
-
-                    <button
-
-                      type="button"
-
+                    <div
+                      data-message-bubble
                       className={cn(
-
-                        'w-5 h-5 flex items-center justify-center text-[15px] leading-none cursor-pointer rounded-sm transition-all duration-200',
-
-                        openMenuId === m.id
-                          ? (isOwn ? 'text-white bg-white/20' : 'text-ctrl-text bg-ctrl-panel2')
-                          : (isOwn
-                            ? 'text-white hover:text-white hover:bg-white/15 [text-shadow:0_1px_3px_rgba(0,0,0,0.5)]'
-                            : 'text-ctrl-text3 hover:text-ctrl-text hover:bg-ctrl-panel2 opacity-0 group-hover:opacity-100 max-[900px]:opacity-70')
-
+                        'px-3.5 py-2 rounded-[18px] text-[14px] leading-relaxed',
+                        isOwn
+                          ? 'bg-ctrl-accent text-white'
+                          : mentionedMe
+                            ? 'bg-[rgb(var(--ctrl-warning)/0.1)] border border-[rgb(var(--ctrl-warning)/0.35)] text-ctrl-text'
+                            : 'bg-ctrl-bg3 border border-ctrl-border text-ctrl-text',
+                        isOwn
+                          ? cn('rounded-br-md', !startsGroup && 'rounded-tr-md')
+                          : cn('rounded-bl-md', !startsGroup && 'rounded-tl-md'),
+                        editing && 'w-[min(34rem,78vw)]'
+                      )}
+                      title={endsGroup ? undefined : formatMessageTimeLabel(m)}
+                    >
+                      {!editing && (
+                        <MessageReplyQuote
+                          message={m}
+                          mine={isOwn}
+                          onClick={() => {
+                            if (!m.reply_to_id) return
+                            document.getElementById(`msg-${m.reply_to_id}`)?.scrollIntoView({
+                              behavior: 'smooth',
+                              block: 'center',
+                            })
+                          }}
+                        />
                       )}
 
-                      aria-label="Akce se zprávou"
-
-                      onClick={() => setOpenMenuId(openMenuId === m.id ? null : m.id)}
-
-                    >
-
-                      ⋮
-
-                    </button>
-
-                    {openMenuId === m.id && (
-
-                      <div className={cn("absolute right-0 z-20 min-w-[120px] bg-ctrl-panel2 border border-ctrl-border shadow-[0_8px_24px_rgba(0,0,0,0.5)]", dropdownOpensDown ? "top-full mt-0.5" : "bottom-full mb-0.5")}>
-
-                        <button
-                          type="button"
-                          className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
-                          onMouseDown={e => e.stopPropagation()}
-                          onClick={() => startReply(m)}
-                        >
-                          Odpovědět
-                        </button>
-
-                        <button
-                          type="button"
-                          className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
-                          onMouseDown={e => e.stopPropagation()}
-                          onClick={() => pinMessage(m, !m.pinned)}
-                        >
-                          {m.pinned ? 'Odepnout' : 'Připnout'}
-                        </button>
-
-                        {isOwn && (
-                          <>
+                      {editing ? (
+                        <div onClick={e => e.stopPropagation()}>
+                          {editError && (
+                            <div className="text-white text-[12px] mb-2 bg-[rgb(var(--ctrl-danger)/0.35)] px-2 py-1 rounded-md">{editError}</div>
+                          )}
+                          <textarea
+                            className="w-full min-h-[60px] bg-white/15 border border-white/30 text-white py-2 px-2.5 text-[16px] lg:text-[14px] font-sans outline-none resize-y focus:border-white placeholder:text-white/50 rounded-lg"
+                            value={editText}
+                            disabled={editSaving}
+                            autoFocus
+                            onChange={e => setEditText(e.target.value)}
+                            onKeyDown={e => {
+                              if (e.key === 'Escape') cancelEdit()
+                              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                                e.preventDefault()
+                                const el = e.target
+                                const start = el.selectionStart ?? editText.length
+                                const end = el.selectionEnd ?? start
+                                const nextText = `${editText.slice(0, start)}\n${editText.slice(end)}`
+                                setEditText(nextText)
+                                requestAnimationFrame(() => {
+                                  el.selectionStart = el.selectionEnd = start + 1
+                                })
+                                return
+                              }
+                              if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault()
+                                saveEdit(m)
+                              }
+                            }}
+                          />
+                          <div className="flex gap-3 mt-2 justify-end text-[12px]">
                             <button
                               type="button"
-                              className={cn(
-                                'w-full text-left py-2 px-3 text-[11px] font-mono transition-colors duration-200',
-                                editable
-                                  ? 'text-ctrl-text hover:bg-ctrl-panel'
-                                  : 'text-ctrl-text3 cursor-not-allowed opacity-50'
-                              )}
-                              title={editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání'}
-                              disabled={!editable}
-                              onMouseDown={e => e.stopPropagation()}
-                              onClick={() => startEdit(m)}
+                              className="border-0 bg-transparent text-white/70 hover:text-white cursor-pointer"
+                              disabled={editSaving}
+                              onClick={cancelEdit}
                             >
-                              Upravit
+                              Zrušit
                             </button>
-
                             <button
                               type="button"
-                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-danger hover:bg-[rgba(255,51,102,0.1)] transition-colors duration-200"
-                              onMouseDown={e => e.stopPropagation()}
-                              onClick={() => deleteMessage(m)}
+                              className="border-0 bg-transparent font-semibold text-white hover:text-white/90 cursor-pointer disabled:opacity-50"
+                              disabled={editSaving || !canEditMessage(m) || (!editText.trim() && !(m.attachments?.length))}
+                              onClick={() => saveEdit(m)}
                             >
-                              Smazat
+                              {editSaving ? 'Ukládám…' : 'Uložit'}
                             </button>
-                          </>
-                        )}
+                          </div>
+                        </div>
+                      ) : (
+                        <RichText
+                          text={m.text}
+                          renderText={renderMessageText}
+                          linkCls={isOwn ? 'text-white' : 'text-ctrl-accent hover:text-ctrl-accent2'}
+                          codeCls={isOwn ? 'bg-white/15' : 'bg-ctrl-overlay/10'}
+                        />
+                      )}
 
-                      </div>
+                      <ChatMessageAttachments attachments={m.attachments} isOwn={isOwn} />
 
-                    )}
-
-                  </div>
-
-                )}
-
-                {!isOwn && (
-
-                  <div className="font-mono text-[9px] tracking-wide uppercase mb-0.5 flex items-center gap-1.5 text-ctrl-text2 pr-5">
-
-                    {m.author_name}
-
-                  </div>
-
-                )}
-
-                {editingId !== m.id && (
-                  <MessageReplyQuote
-                    message={m}
-                    mine={isOwn}
-                    onClick={() => {
-                      if (!m.reply_to_id) return
-                      document.getElementById(`msg-${m.reply_to_id}`)?.scrollIntoView({
-                        behavior: 'smooth',
-                        block: 'center',
-                      })
-                    }}
-                  />
-                )}
-
-                {editingId === m.id ? (
-                  <div className="pr-5" onClick={e => e.stopPropagation()}>
-                    {editError && (
-                      <div className="text-ctrl-danger text-[10px] font-mono mb-2">{editError}</div>
-                    )}
-                    <textarea
-                      className="w-full min-h-[60px] bg-ctrl-panel border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[16px] lg:text-[13px] font-sans outline-none resize-y focus:border-ctrl-accent"
-                      value={editText}
-                      disabled={editSaving}
-                      autoFocus
-                      onChange={e => setEditText(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Escape') cancelEdit()
-                        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                          e.preventDefault()
-                          const el = e.target
-                          const start = el.selectionStart ?? editText.length
-                          const end = el.selectionEnd ?? start
-                          const next = `${editText.slice(0, start)}\n${editText.slice(end)}`
-                          setEditText(next)
-                          requestAnimationFrame(() => {
-                            el.selectionStart = el.selectionEnd = start + 1
-                          })
-                          return
-                        }
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault()
-                          saveEdit(m)
-                        }
-                      }}
-                    />
-                    <div className="flex gap-2 mt-2 justify-end">
-                      <button
-                        type="button"
-                        className="text-[10px] font-mono text-ctrl-text2 hover:text-ctrl-text transition-colors"
-                        disabled={editSaving}
-                        onClick={cancelEdit}
-                      >
-                        Zrušit
-                      </button>
-                      <button
-                        type="button"
-                        className="text-[10px] font-mono text-ctrl-accent hover:text-ctrl-accent2 transition-colors disabled:opacity-50"
-                        disabled={editSaving || !canEditMessage(m) || (!editText.trim() && !(m.attachments?.length))}
-                        onClick={() => saveEdit(m)}
-                      >
-                        {editSaving ? '…' : 'Uložit'}
-                      </button>
+                      {endsGroup && !editing && (
+                        <div className={cn('mt-0.5 text-[11px] tabular-nums', isOwn ? 'text-right text-white/70' : 'text-ctrl-text3')}>
+                          {formatMessageTimeLabel(m)}
+                        </div>
+                      )}
                     </div>
+
+                    {confirming && (
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <span className="text-[12px] text-ctrl-text2">Smazat tuhle zprávu?</span>
+                        <button
+                          type="button"
+                          className="border border-ctrl-border bg-transparent text-ctrl-text2 text-[12px] px-2.5 py-1 cursor-pointer rounded-md hover:text-ctrl-text"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Ne
+                        </button>
+                        <button
+                          type="button"
+                          className="border-0 bg-ctrl-danger text-white text-[12px] font-semibold px-2.5 py-1 cursor-pointer rounded-md"
+                          onClick={() => deleteMessage(m)}
+                        >
+                          Smazat
+                        </button>
+                      </div>
+                    )}
                   </div>
-                ) : m.text ? (
-                  <div className={cn(
-                    'text-[13px] leading-normal whitespace-pre-wrap break-words',
-                    isOwn ? 'text-ctrl-text pr-5' : mentionedMe ? 'text-ctrl-text' : 'text-ctrl-text2'
-                  )}>
-                    {renderMentionText(m.text, memberNameSet, profile.name, memberByMentionKey, openMemberFromMention)}
-                  </div>
-                ) : null}
-                <ChatMessageAttachments attachments={m.attachments} isOwn={isOwn} />
 
-                <div className={cn('font-mono text-[9px] text-ctrl-text2 mt-1', isOwn && 'text-right')}>
-                  {formatMessageTimeLabel(m)}
-                </div>
+                  {canWrite && !editing && (
+                    <div
+                      className={cn(
+                        'relative self-center flex items-center gap-0.5 transition-opacity duration-150 max-[900px]:hidden',
+                        menuOpen
+                          ? 'opacity-100'
+                          : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+                      )}
+                      data-chat-message-actions
+                      onMouseDown={e => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        className={ACTION_BTN_CLS}
+                        aria-label="Odpovědět"
+                        title="Odpovědět"
+                        onClick={() => startReply(m)}
+                      >
+                        <IconReply className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        className={cn(ACTION_BTN_CLS, menuOpen && 'bg-ctrl-overlay/[0.06] text-ctrl-text')}
+                        aria-label="Další akce"
+                        aria-expanded={menuOpen}
+                        aria-haspopup="menu"
+                        onClick={() => {
+                          setConfirmDeleteId(null)
+                          setOpenMenuId(menuOpen ? null : m.id)
+                        }}
+                      >
+                        <IconMore className="w-4 h-4" />
+                      </button>
 
-              </div>
+                      {menuOpen && (
+                        <div
+                          role="menu"
+                          className={cn(
+                            'absolute z-30 min-w-[170px] p-1 bg-ctrl-panel2 border border-ctrl-border rounded-xl shadow-pop',
+                            idx < 3 ? 'top-full mt-1' : 'bottom-full mb-1',
+                            isOwn ? 'right-0' : 'left-0'
+                          )}
+                        >
+                          <button type="button" role="menuitem" className={MENU_ITEM_CLS} onClick={() => startReply(m)}>
+                            <IconReply className="w-4 h-4" /> Odpovědět
+                          </button>
+                          <button type="button" role="menuitem" className={MENU_ITEM_CLS} onClick={() => pinMessage(m, !m.pinned)}>
+                            <IconPin className="w-4 h-4" /> {m.pinned ? 'Odepnout' : 'Připnout'}
+                          </button>
+                          {isOwn && (
+                            <>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className={cn(MENU_ITEM_CLS, !editable && 'opacity-40 cursor-not-allowed hover:bg-transparent')}
+                                title={editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání'}
+                                disabled={!editable}
+                                onClick={() => startEdit(m)}
+                              >
+                                <IconPencil className="w-4 h-4" /> Upravit
+                              </button>
+                              <div className="h-px bg-ctrl-border my-1 mx-1" />
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className={cn(MENU_ITEM_CLS, 'text-ctrl-danger hover:text-ctrl-danger hover:bg-[rgb(var(--ctrl-danger)/0.1)]')}
+                                onClick={() => {
+                                  setOpenMenuId(null)
+                                  setConfirmDeleteId(m.id)
+                                }}
+                              >
+                                <IconTrash className="w-4 h-4" /> Smazat
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </SwipeableMessage>
+              </Fragment>
+            )
+          })}
 
-              {isOwn && (
-                <ChatUserAvatar
-                  initials={m.author_initials}
-                  isOwn
-                  status={status}
-                  isOnline={isOnline}
-                  onClick={() => openMemberProfile(m.author_id)}
-                />
-              )}
-
-            </div>
-            </Fragment>
-
-          )
-
-        })}
-
-        <div ref={bottomRef} />
-
+          <div ref={bottomRef} />
+        </div>
       </div>
 
       {canWrite ? (
-        <div className="shrink-0 pt-3 border-t border-ctrl-border mt-1">
-          {pendingFiles.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-2">
-              {pendingFiles.map((f, i) => (
-                <span
-                  key={`${f.name}-${i}`}
-                  className="inline-flex items-center gap-1.5 text-[10px] font-mono py-1 px-2 bg-ctrl-panel border border-ctrl-border text-ctrl-text2"
-                >
-                  📎 {f.name}
-                  <button
-                    type="button"
-                    className="text-ctrl-text3 hover:text-ctrl-danger"
-                    aria-label="Odebrat soubor"
-                    onClick={() => setPendingFiles(prev => prev.filter((_, j) => j !== i))}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-          {uploadError && (
-            <div className="text-ctrl-danger text-[11px] font-mono mb-2">{uploadError}</div>
-          )}
-          <ReplyComposerBanner reply={replyingTo} onCancel={() => setReplyingTo(null)} />
-          <div className="flex gap-2 relative items-end">
-            {mentionCandidates.length > 0 && (
-              <div className="absolute bottom-full left-0 right-0 mb-1 bg-ctrl-panel2 border border-ctrl-border shadow-[0_-4px_16px_rgba(0,0,0,0.4)] z-50 max-h-[200px] overflow-y-auto">
-                {mentionCandidates.map(c => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    className="w-full text-left py-2 px-3 text-[12px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-150 flex items-center gap-2"
-                    onMouseDown={e => { e.preventDefault(); selectMention(c) }}
-                  >
-                    <span className="text-ctrl-accent font-bold">@</span>
-                    <span>{c.name}</span>
-                  </button>
-                ))}
-              </div>
+        <div className="shrink-0 px-4 pb-4 pt-2 max-[900px]:px-3 max-[900px]:pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+          <div className="max-w-3xl mx-auto w-full">
+            {uploadError && (
+              <div className="text-ctrl-danger text-[12px] mb-2">{uploadError}</div>
             )}
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              className="hidden"
-              accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"
-              onChange={e => {
-                addPendingFiles(Array.from(e.target.files || []))
-                e.target.value = ''
-              }}
-            />
-            <button
-              type="button"
-              className="shrink-0 border border-ctrl-border bg-ctrl-panel text-ctrl-text2 py-3 px-3.5 text-[13px] hover:border-ctrl-accent hover:text-ctrl-accent transition-all duration-200 disabled:opacity-50"
-              title="Přiložit soubor"
-              disabled={uploading || pendingFiles.length >= MAX_ATTACHMENTS_PER_MESSAGE}
-              onClick={() => fileInputRef.current?.click()}
-            >
-              📎
-            </button>
-            <textarea
-              ref={inputRef}
-              rows={1}
-              className="flex-1 bg-ctrl-panel border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug"
-              placeholder="Napiš zprávu… nebo @jméno pro zmínku"
-              value={input}
-              disabled={uploading}
-              onChange={handleInputChange}
-              onKeyDown={e => {
-                if (mentionCandidates.length > 0) {
-                  if (e.key === 'Escape') { e.preventDefault(); setMentionSearch(null); return }
-                  if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
-                    e.preventDefault()
-                    selectMention(mentionCandidates[0])
-                    return
-                  }
-                }
-                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                  e.preventDefault()
-                  const el = e.target
-                  const start = el.selectionStart ?? input.length
-                  const end = el.selectionEnd ?? start
-                  const next = `${input.slice(0, start)}\n${input.slice(end)}`
-                  handleInputChange({ target: { value: next, selectionStart: start + 1 } })
-                  requestAnimationFrame(() => {
-                    el.selectionStart = el.selectionEnd = start + 1
-                  })
-                  return
-                }
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault()
-                  sendMessage()
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="border-0 py-3 px-5 text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-mono transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={uploading || (!input.trim() && !pendingFiles.length)}
-              onClick={sendMessage}
-            >
-              {uploading ? '…' : '→'}
-            </button>
+            <ReplyComposerBanner reply={replyingTo} onCancel={() => setReplyingTo(null)} />
+            <div className="relative">
+              {mentionCandidates.length > 0 && (
+                <div className="absolute bottom-full left-0 right-0 mb-2 p-1 bg-ctrl-panel2 border border-ctrl-border rounded-xl shadow-pop z-50 max-h-[240px] overflow-y-auto">
+                  {mentionCandidates.map(c => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={MENU_ITEM_CLS}
+                      onMouseDown={e => { e.preventDefault(); selectMention(c) }}
+                    >
+                      <span className="w-6 h-6 rounded-full bg-ctrl-panel3 text-ctrl-text2 text-[10px] font-semibold flex items-center justify-center shrink-0">
+                        {c.id === '__vsichni__' ? '@' : getInitials(c.name)}
+                      </span>
+                      <span className="truncate">{c.id === '__vsichni__' ? 'všichni v buňce' : c.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="bg-ctrl-bg2 border border-ctrl-border rounded-2xl transition-colors duration-150 focus-within:border-ctrl-accent/60 max-[900px]:bg-transparent max-[900px]:border-0 max-[900px]:rounded-none">
+                {pendingFiles.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 px-3 pt-3 max-[900px]:px-1 max-[900px]:pt-0 max-[900px]:pb-2">
+                    {pendingFiles.map((f, i) => (
+                      <span
+                        key={`${f.name}-${i}`}
+                        className="inline-flex items-center gap-1.5 max-w-[240px] text-[12px] py-1 pl-2.5 pr-1 bg-ctrl-panel2 border border-ctrl-border text-ctrl-text2 rounded-full"
+                      >
+                        <IconPaperclip className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{f.name}</span>
+                        <button
+                          type="button"
+                          className="w-5 h-5 rounded-full flex items-center justify-center text-ctrl-text3 hover:text-ctrl-text hover:bg-ctrl-overlay/[0.06]"
+                          aria-label="Odebrat soubor"
+                          onClick={() => setPendingFiles(prev => prev.filter((_, j) => j !== i))}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <div className="flex items-end gap-1 p-1.5 max-[900px]:gap-2 max-[900px]:p-0">
+                  <div className="flex-1 min-w-0 flex items-end gap-1 max-[900px]:min-h-[48px] max-[900px]:py-1.5 max-[900px]:pl-1.5 max-[900px]:pr-4 max-[900px]:bg-ctrl-panel2 max-[900px]:rounded-[24px]">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    className="hidden"
+                    accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt"
+                    onChange={e => {
+                      addPendingFiles(Array.from(e.target.files || []))
+                      e.target.value = ''
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border-0 bg-transparent text-ctrl-text3 cursor-pointer transition-colors hover:text-ctrl-text hover:bg-ctrl-overlay/[0.05] disabled:opacity-40 max-[900px]:rounded-full max-[900px]:text-ctrl-text2"
+                    title="Přiložit soubor"
+                    aria-label="Přiložit soubor"
+                    disabled={uploading || pendingFiles.length >= MAX_ATTACHMENTS_PER_MESSAGE}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <IconPaperclip className="w-[18px] h-[18px]" />
+                  </button>
+                  <textarea
+                    ref={inputRef}
+                    rows={1}
+                    className="flex-1 min-w-0 bg-transparent border-0 text-ctrl-text py-2 px-1 text-[16px] lg:text-[14px] font-sans outline-none resize-none min-h-[36px] max-h-[40vh] leading-snug placeholder:text-ctrl-text3 max-[900px]:max-h-[30vh]"
+                    placeholder={`Napsat do ${bucket}…  (@ pro zmínku)`}
+                    value={input}
+                    disabled={uploading}
+                    onChange={handleInputChange}
+                    onKeyDown={e => {
+                      if (mentionCandidates.length > 0) {
+                        if (e.key === 'Escape') { e.preventDefault(); setMentionSearch(null); return }
+                        if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+                          e.preventDefault()
+                          selectMention(mentionCandidates[0])
+                          return
+                        }
+                      }
+                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault()
+                        const el = e.target
+                        const start = el.selectionStart ?? input.length
+                        const end = el.selectionEnd ?? start
+                        const nextText = `${input.slice(0, start)}\n${input.slice(end)}`
+                        handleInputChange({ target: { value: nextText, selectionStart: start + 1 } })
+                        requestAnimationFrame(() => {
+                          el.selectionStart = el.selectionEnd = start + 1
+                        })
+                        return
+                      }
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault()
+                        sendMessage()
+                      }
+                    }}
+                  />
+                  </div>
+                  <button
+                    type="button"
+                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-xl border-0 bg-ctrl-accent text-white cursor-pointer transition-colors hover:bg-ctrl-accent2 disabled:bg-ctrl-panel3 disabled:text-ctrl-text3 disabled:cursor-not-allowed max-[900px]:w-12 max-[900px]:h-12 max-[900px]:rounded-full max-[900px]:disabled:bg-ctrl-accent max-[900px]:disabled:text-white max-[900px]:disabled:opacity-60"
+                    aria-label="Odeslat"
+                    disabled={uploading || (!input.trim() && !pendingFiles.length)}
+                    onClick={sendMessage}
+                  >
+                    {uploading ? <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> : <IconSend className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+              <div className="mt-1.5 px-1 text-[11px] text-ctrl-text3 max-[900px]:hidden">
+                Enter odešle · Shift+Enter nový řádek · podporuje **tučné**, `kód` a odrážky
+              </div>
+            </div>
           </div>
         </div>
       ) : (
-
-        <div className="py-3 text-ctrl-text2 text-xs font-mono border-t border-ctrl-border">
-
-          // Pozorovatel — pouze čtení
-
+        <div className="shrink-0 py-3 px-4 text-center text-ctrl-text3 text-[13px] border-t border-ctrl-border">
+          Jako pozorovatel můžeš chat jen číst.
         </div>
-
       )}
+
+      {actionSheet && (() => {
+        const m = actionSheet.message
+        const isOwn = String(m.author_id).toLowerCase() === String(profile.id).toLowerCase()
+        const editable = isOwn && canEditMessage(m)
+        const actions = [
+          ...(canWrite ? [{ label: 'Odpovědět', Icon: IconReply, onClick: () => startReply(m) }] : []),
+          ...(m.text ? [{
+            label: 'Kopírovat',
+            Icon: IconCopy,
+            onClick: () => navigator.clipboard?.writeText(m.text).catch(() => {}),
+          }] : []),
+          ...(canWrite ? [{ label: m.pinned ? 'Odepnout' : 'Připnout', Icon: IconPin, onClick: () => pinMessage(m, !m.pinned) }] : []),
+          ...(canWrite && isOwn ? [
+            {
+              label: 'Upravit',
+              Icon: IconPencil,
+              disabled: !editable,
+              title: editable ? undefined : 'Úpravu lze provést do 10 minut od odeslání',
+              onClick: () => startEdit(m),
+            },
+            { label: 'Smazat', Icon: IconTrash, danger: true, onClick: () => setConfirmDeleteId(m.id) },
+          ] : []),
+        ]
+        if (!actions.length) return null
+        return (
+          <MessageActionSheet
+            anchorRect={actionSheet.rect}
+            mine={isOwn}
+            actions={actions}
+            onClose={() => setActionSheet(null)}
+            preview={(
+              <div className={cn(
+                'px-3.5 py-2 rounded-[18px] text-[14px] leading-relaxed',
+                isOwn ? 'bg-ctrl-accent text-white rounded-br-md' : 'bg-ctrl-bg3 border border-ctrl-border text-ctrl-text rounded-bl-md'
+              )}>
+                {!isOwn && (
+                  <div className="mb-0.5 text-[12px] font-medium text-ctrl-text2">{m.author_name}</div>
+                )}
+                {m.text ? (
+                  <RichText
+                    text={m.text}
+                    renderText={renderMessageText}
+                    linkCls={isOwn ? 'text-white' : 'text-ctrl-accent'}
+                    codeCls={isOwn ? 'bg-white/15' : 'bg-ctrl-overlay/10'}
+                  />
+                ) : (
+                  <div className={isOwn ? 'text-white/80' : 'text-ctrl-text2'}>
+                    Příloha ({m.attachments?.length || 0})
+                  </div>
+                )}
+                <div className={cn('mt-0.5 text-[11px] tabular-nums', isOwn ? 'text-right text-white/70' : 'text-ctrl-text3')}>
+                  {formatMessageTimeLabel(m)}
+                </div>
+              </div>
+            )}
+          />
+        )
+      })()}
 
       {selectedMember && (
         <MemberModal
@@ -929,9 +1065,26 @@ export function Chat({ profile, activeBucket }) {
           onClose={() => setSelectedMember(null)}
         />
       )}
-
     </div>
-
   )
+}
 
+function ChatSkeleton() {
+  const rows = [
+    { own: false, w: 'w-56' },
+    { own: false, w: 'w-72' },
+    { own: true, w: 'w-48' },
+    { own: false, w: 'w-64' },
+    { own: true, w: 'w-80' },
+  ]
+  return (
+    <div className="flex flex-col gap-4 p-5 bg-ctrl-panel/50 border border-ctrl-border rounded-xl" aria-label="Načítám zprávy" aria-busy>
+      {rows.map((r, i) => (
+        <div key={i} className={cn('flex items-end gap-2', r.own && 'flex-row-reverse')}>
+          {!r.own && <div className="w-[30px] h-[30px] rounded-full bg-ctrl-panel3 animate-pulse" />}
+          <div className={cn('h-10 rounded-[18px] bg-ctrl-panel3 animate-pulse', r.w, 'max-w-[70%]')} />
+        </div>
+      ))}
+    </div>
+  )
 }

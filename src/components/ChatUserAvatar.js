@@ -10,7 +10,7 @@ export function ChatUserAvatar({ initials, isOwn, status = 'active', isOnline = 
         onClick={onClick}
         onKeyDown={onClick ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(e) } } : undefined}
         className={cn(
-          'w-full h-full flex items-center justify-center text-[11px] font-bold font-mono border',
+          'w-full h-full rounded-full flex items-center justify-center text-[11px] font-semibold border',
           isOwn
             ? 'bg-ctrl-accent text-white border-ctrl-accent'
             : 'bg-ctrl-panel3 text-ctrl-text2 border-ctrl-border',

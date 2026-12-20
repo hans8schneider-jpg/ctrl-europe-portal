@@ -14,7 +14,7 @@ const GLOBAL_OPTIONS = [
 ];
 
 const fieldCls =
-  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)] disabled:opacity-60";
+  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] disabled:opacity-60 rounded-lg";
 
 const selectCls = cn(fieldCls, "cursor-pointer text-xs");
 
@@ -114,7 +114,7 @@ export function MemberRightsEditor({ member }) {
       )}
       <div className="space-y-4">
         <label className="block">
-          <span className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5 block">
+          <span className="text-[11px] text-ctrl-text2 mb-1.5 block">
             Globální vrstva
           </span>
           <select
@@ -139,7 +139,7 @@ export function MemberRightsEditor({ member }) {
         <label className={cn("flex items-start gap-2.5", isSelf ? "cursor-default" : "cursor-pointer")}>
           <input
             type="checkbox"
-            className="mt-0.5 accent-[#2A6BFF]"
+            className="mt-0.5 accent-[#3b74ff]"
             checked={draft.seeAll}
             disabled={saving || isSelf}
             onChange={(e) => {
@@ -162,15 +162,15 @@ export function MemberRightsEditor({ member }) {
           </p>
         ) : (
           <div className="space-y-2">
-            <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+            <div className="text-[11px] text-ctrl-text2">
               Buňky a postavení
             </div>
             {draft.memberships.map((row, index) => {
               const used = draft.memberships.map((item) => item.bucket);
               return (
-                <div key={`${row.bucket}-${index}`} className="border border-ctrl-border bg-ctrl-bg2/30 p-2.5">
+                <div key={`${row.bucket}-${index}`} className="border border-ctrl-border bg-ctrl-bg2/30 p-2.5 rounded-lg">
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="font-mono text-[9px] tracking-[1.5px] uppercase text-ctrl-text3">
+                    <span className="text-[11px] text-ctrl-text3">
                       {index === 0 ? "Hlavní buňka" : "Další buňka"}
                     </span>
                     {!isSelf && (
@@ -178,7 +178,7 @@ export function MemberRightsEditor({ member }) {
                         {index > 0 && (
                           <button
                             type="button"
-                            className="font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 border border-ctrl-border px-1.5 py-1 hover:border-ctrl-accent hover:text-ctrl-accent"
+                            className="text-[11px] text-ctrl-text2 border border-ctrl-border px-1.5 py-1 hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
                             disabled={saving}
                             onClick={() => {
                               setDraft((prev) => {
@@ -195,7 +195,7 @@ export function MemberRightsEditor({ member }) {
                         )}
                         <button
                           type="button"
-                          className="font-mono text-[9px] tracking-wide uppercase text-ctrl-text3 border border-ctrl-border px-1.5 py-1 hover:border-ctrl-danger hover:text-ctrl-danger"
+                          className="text-[11px] text-ctrl-text3 border border-ctrl-border px-1.5 py-1 hover:border-ctrl-danger hover:text-ctrl-danger rounded-lg"
                           disabled={saving}
                           onClick={() => {
                             setDraft((prev) => ({
@@ -213,7 +213,7 @@ export function MemberRightsEditor({ member }) {
                   </div>
                   <div className="grid gap-2 min-[700px]:grid-cols-2">
                     <label className="block min-w-0">
-                      <span className="font-mono text-[9px] tracking-[1px] uppercase text-ctrl-text3 mb-1 block">Buňka</span>
+                      <span className="text-[11px] text-ctrl-text3 mb-1 block">Buňka</span>
                       <select
                         className={selectCls}
                         value={row.bucket}
@@ -231,7 +231,7 @@ export function MemberRightsEditor({ member }) {
                       </select>
                     </label>
                     <label className="block min-w-0">
-                      <span className="font-mono text-[9px] tracking-[1px] uppercase text-ctrl-text3 mb-1 block">Postavení</span>
+                      <span className="text-[11px] text-ctrl-text3 mb-1 block">Postavení</span>
                       <select
                         className={selectCls}
                         value={row.layer}
@@ -252,7 +252,7 @@ export function MemberRightsEditor({ member }) {
             {!isSelf && (
               <button
                 type="button"
-                className="font-mono text-[9px] tracking-[1.5px] uppercase py-2 px-2.5 text-ctrl-text2 border border-dashed border-ctrl-border hover:border-ctrl-accent hover:text-ctrl-accent disabled:opacity-40"
+                className="text-[11px] py-2 px-2.5 text-ctrl-text2 border border-dashed border-ctrl-border hover:border-ctrl-accent hover:text-ctrl-accent disabled:opacity-40 rounded-lg"
                 disabled={saving || draft.memberships.length >= bucketNames.length}
                 onClick={() => {
                   setDraft((prev) => ({
@@ -271,13 +271,13 @@ export function MemberRightsEditor({ member }) {
           </div>
         )}
 
-        {error && <p className="text-[12px] font-mono text-ctrl-danger">{error}</p>}
-        {notice && <p className="text-[12px] font-mono text-ctrl-success">{notice}</p>}
+        {error && <p className="text-[12px] text-ctrl-danger">{error}</p>}
+        {notice && <p className="text-[12px] text-ctrl-success">{notice}</p>}
 
         {!isSelf && (
           <button
             type="button"
-            className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
             disabled={saving || !dirty}
             onClick={save}
           >

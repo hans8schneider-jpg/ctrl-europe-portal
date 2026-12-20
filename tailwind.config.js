@@ -1,36 +1,39 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: ['./src/**/*.{js,jsx,ts,tsx}', './public/index.html'],
+  // Bucket color classes stored in the `buckets` table that no longer appear in source.
+  safelist: [
+    'bg-[#2A6BFF]',
+    'text-[#2A6BFF]',
+    'border-[#2A6BFF]',
+    'bg-[rgba(42,107,255,0.15)]',
+    'bg-[rgba(42,107,255,0.13)]',
+    'border-[rgba(42,107,255,0.31)]',
+    'border-[rgba(42,107,255,0.27)]',
+    'shadow-[0_0_0_1px_rgba(42,107,255,0.5)]',
+  ],
   theme: {
     extend: {
       colors: {
-        ctrl: {
-          bg: '#050508',
-          bg2: '#08080f',
-          bg3: '#0d0d18',
-          panel: '#0f0f1a',
-          panel2: '#141428',
-          panel3: '#191932',
-          border: '#1a1a30',
-          border2: '#222240',
-          accent: '#2A6BFF',
-          accent2: '#1a4fd4',
-          text: '#eaeaf5',
-          text2: '#b0b0cc',
-          text3: '#8888a8',
-          danger: '#ff3366',
-          success: '#00e5a0',
-          warning: '#ffb800',
-          info: '#00c9ff',
-        },
+        ctrl: Object.fromEntries(
+          [
+            'bg', 'bg2', 'bg3', 'panel', 'panel2', 'panel3', 'border', 'border2',
+            'accent', 'accent2', 'text', 'text2', 'text3',
+            'danger', 'success', 'warning', 'info', 'violet', 'orange', 'overlay',
+          ].map(name => [name, `rgb(var(--ctrl-${name}) / <alpha-value>)`])
+        ),
       },
       fontFamily: {
-        sans: ['Montserrat', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+      },
+      boxShadow: {
+        card: 'var(--ctrl-shadow-card)',
+        pop: 'var(--ctrl-shadow-pop)',
       },
       keyframes: {
         fadeIn: {
-          from: { opacity: '0', transform: 'translateY(8px)' },
+          from: { opacity: '0', transform: 'translateY(4px)' },
           to: { opacity: '1', transform: 'translateY(0)' },
         },
         slideIn: {
@@ -68,7 +71,7 @@ module.exports = {
         },
       },
       animation: {
-        'fade-in': 'fadeIn 0.3s ease forwards',
+        'fade-in': 'fadeIn 0.2s ease-out forwards',
         'slide-in': 'slideIn 0.25s ease forwards',
         'pulse-slow': 'pulse 1.5s infinite',
         glow: 'glow 2s infinite',
@@ -78,5 +81,9 @@ module.exports = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    ({ addVariant }) => {
+      addVariant('light', ":root[data-theme='light'] &")
+    },
+  ],
 }

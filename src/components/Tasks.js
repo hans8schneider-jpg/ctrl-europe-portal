@@ -38,8 +38,8 @@ function TaskRow({ task, isDoneTab, canToggle, members, onSelect, onToggle }) {
       role="button"
       tabIndex={0}
       className={cn(
-        'group py-4 px-5 flex items-start gap-3.5 mb-2.5 rounded-md border transition-all duration-200 cursor-pointer',
-        'hover:-translate-y-px hover:shadow-[0_4px_20px_rgba(0,0,0,0.25)]',
+        'group py-4 px-5 flex items-start gap-3.5 mb-2.5 rounded-xl border transition-all duration-200 cursor-pointer',
+        'shadow-card hover:shadow-pop',
         isDoneTab
           ? 'bg-ctrl-bg2/40 border-ctrl-border border-l-[3px] border-l-ctrl-success/60 hover:border-ctrl-border2'
           : 'bg-ctrl-panel border-ctrl-border border-l-[3px] border-l-ctrl-accent hover:border-ctrl-border2'
@@ -77,7 +77,7 @@ function TaskRow({ task, isDoneTab, canToggle, members, onSelect, onToggle }) {
           <div
             className={cn(
               'text-[14px] font-semibold leading-snug transition-colors duration-200',
-              task.done ? 'line-through text-ctrl-text2' : 'text-ctrl-text group-hover:text-white'
+              task.done ? 'line-through text-ctrl-text2' : 'text-ctrl-text'
             )}
           >
             {task.name}
@@ -97,21 +97,21 @@ function TaskRow({ task, isDoneTab, canToggle, members, onSelect, onToggle }) {
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {assigneeName && (
-            <span className="font-mono text-[10px] text-ctrl-text2 tracking-wide">
-              <span className="text-ctrl-text3 uppercase text-[9px] mr-1">Přiřazeno</span>
+            <span className="text-[11px] text-ctrl-text2">
+              <span className="text-ctrl-text3 text-[11px] mr-1">Přiřazeno</span>
               {assigneeName}
             </span>
           )}
           {task.due && (
-            <span className="font-mono text-[10px] text-ctrl-text2 tracking-wide">
-              <span className="text-ctrl-text3 uppercase text-[9px] mr-1">Termín</span>
+            <span className="text-[11px] text-ctrl-text2">
+              <span className="text-ctrl-text3 text-[11px] mr-1">Termín</span>
               {task.due}
             </span>
           )}
         </div>
 
         {task.done && task.completed_at && (
-          <div className="mt-2 inline-flex items-center gap-1.5 font-mono text-[10px] text-ctrl-success bg-[rgba(0,229,160,0.08)] py-1 px-2 rounded">
+          <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-ctrl-success bg-[rgb(var(--ctrl-success)/0.08)] py-1 px-2 rounded">
             <span className="font-bold">✓</span>
             <span>
               Splněno {formatDate(task.completed_at)}
@@ -246,9 +246,9 @@ export function Tasks({
         <button
           type="button"
           className={cn(
-            'flex items-center gap-2 py-2 px-4 font-mono text-[10px] tracking-[2px] uppercase rounded transition-all duration-200',
+            'flex items-center gap-2 py-2 px-4 text-[11px] rounded transition-all duration-200',
             activeTab === 'open'
-              ? 'bg-[rgba(42,107,255,0.15)] text-ctrl-accent shadow-sm'
+              ? 'bg-[rgb(var(--ctrl-accent)/0.15)] text-ctrl-accent shadow-sm'
               : 'text-ctrl-text2 hover:text-ctrl-text'
           )}
           onClick={() => setActiveTab('open')}
@@ -256,7 +256,7 @@ export function Tasks({
           Otevřené
           <span
             className={cn(
-              'tabular-nums py-0.5 px-1.5 text-[9px] rounded',
+              'tabular-nums py-0.5 px-1.5 text-[11px] rounded',
               activeTab === 'open' ? 'bg-ctrl-accent/20 text-ctrl-accent' : 'bg-ctrl-panel text-ctrl-text3'
             )}
           >
@@ -266,9 +266,9 @@ export function Tasks({
         <button
           type="button"
           className={cn(
-            'flex items-center gap-2 py-2 px-4 font-mono text-[10px] tracking-[2px] uppercase rounded transition-all duration-200',
+            'flex items-center gap-2 py-2 px-4 text-[11px] rounded transition-all duration-200',
             activeTab === 'done'
-              ? 'bg-[rgba(0,229,160,0.12)] text-ctrl-success shadow-sm'
+              ? 'bg-[rgb(var(--ctrl-success)/0.12)] text-ctrl-success shadow-sm'
               : 'text-ctrl-text2 hover:text-ctrl-text'
           )}
           onClick={() => setActiveTab('done')}
@@ -276,7 +276,7 @@ export function Tasks({
           Splněné
           <span
             className={cn(
-              'tabular-nums py-0.5 px-1.5 text-[9px] rounded',
+              'tabular-nums py-0.5 px-1.5 text-[11px] rounded',
               activeTab === 'done' ? 'bg-ctrl-success/20 text-ctrl-success' : 'bg-ctrl-panel text-ctrl-text3'
             )}
           >
@@ -285,16 +285,16 @@ export function Tasks({
         </button>
       </div>
         {canAdd && profile.layer !== 'pozorovatel' && (
-          <button className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 hover:-translate-y-px" onClick={() => setShowAdd(v => !v)}>+ PŘIDAT ÚKOL</button>
+          <button className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 rounded-lg" onClick={() => setShowAdd(v => !v)}>+ Přidat úkol</button>
         )}
       </div>
 
       {showAdd && canAdd && (
-        <div className="bg-ctrl-panel border border-ctrl-accent p-4 mb-3.5 animate-fade-in">
+        <div className="bg-ctrl-panel border border-ctrl-accent p-4 mb-3.5 animate-fade-in rounded-xl">
           <div className="flex gap-2.5 mb-2.5 flex-wrap">
-            <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]" placeholder="Název úkolu..." value={newTask.name} onChange={e => setNewTask(p => ({ ...p, name: e.target.value }))} />
+            <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg" placeholder="Název úkolu..." value={newTask.name} onChange={e => setNewTask(p => ({ ...p, name: e.target.value }))} />
             <select
-              className="flex-1 min-w-[140px] max-w-[180px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent"
+              className="flex-1 min-w-[140px] max-w-[180px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent rounded-lg"
               value={newTask.assignee_id}
               onChange={e => setNewTask(p => ({ ...p, assignee_id: e.target.value }))}
             >
@@ -306,10 +306,10 @@ export function Tasks({
                 </option>
               ))}
             </select>
-            <input className="flex-1 min-w-[140px] max-w-[120px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]" placeholder="Termín..." value={newTask.due} onChange={e => setNewTask(p => ({ ...p, due: e.target.value }))} />
+            <input className="flex-1 min-w-[140px] max-w-[120px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg" placeholder="Termín..." value={newTask.due} onChange={e => setNewTask(p => ({ ...p, due: e.target.value }))} />
           </div>
           <textarea
-            className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)] min-h-[80px] resize-y mb-2.5"
+            className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] min-h-[80px] resize-y mb-2.5 rounded-lg"
             placeholder="Popis úkolu..."
             value={newTask.description}
             onChange={e => setNewTask(p => ({ ...p, description: e.target.value }))}
@@ -317,18 +317,18 @@ export function Tasks({
           />
           <div className="flex gap-2.5 mb-2.5 flex-wrap">
             <input
-              className="flex-1 min-w-[120px] max-w-[200px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]"
+              className="flex-1 min-w-[120px] max-w-[200px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg"
               placeholder="Štítek (volitelné)…"
               value={newTask.tag}
               onChange={e => setNewTask(p => ({ ...p, tag: e.target.value }))}
             />
-            <select className="bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent" value={newTask.priority} onChange={e => setNewTask(p => ({ ...p, priority: e.target.value }))}>
+            <select className="bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent rounded-lg" value={newTask.priority} onChange={e => setNewTask(p => ({ ...p, priority: e.target.value }))}>
               {PRIORITY_OPTIONS.map(p => (
                 <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>
               ))}
             </select>
-            <button className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 hover:-translate-y-px" onClick={addTask}>PŘIDAT</button>
-            <button className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text" onClick={() => setShowAdd(false)}>ZRUŠIT</button>
+            <button className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 rounded-lg" onClick={addTask}>Přidat</button>
+            <button className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg" onClick={() => setShowAdd(false)}>Zrušit</button>
           </div>
         </div>
       )}
@@ -361,13 +361,13 @@ export function Tasks({
           className={cn(
             'py-10 px-6 text-center rounded-md border border-dashed',
             activeTab === 'open'
-              ? 'border-ctrl-accent/30 bg-[rgba(42,107,255,0.04)]'
-              : 'border-ctrl-success/25 bg-[rgba(0,229,160,0.04)]'
+              ? 'border-ctrl-accent/30 bg-[rgb(var(--ctrl-accent)/0.04)]'
+              : 'border-ctrl-success/25 bg-[rgb(var(--ctrl-success)/0.04)]'
           )}
         >
           <div
             className={cn(
-              'font-mono text-[10px] tracking-[2px] uppercase mb-2',
+              'text-[11px] mb-2',
               activeTab === 'open' ? 'text-ctrl-accent' : 'text-ctrl-success'
             )}
           >

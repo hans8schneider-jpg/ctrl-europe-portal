@@ -10,7 +10,7 @@ const REPORT_TYPES = [
 ]
 
 const inputCls =
-  'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]'
+  'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg'
 
 export function ReportModal({ profile, onClose }) {
   const [type, setType] = useState('bug')
@@ -46,7 +46,7 @@ export function ReportModal({ profile, onClose }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[var(--mobile-nav-h,70px)]"
       onClick={onClose}
     >
       <div
@@ -62,33 +62,33 @@ export function ReportModal({ profile, onClose }) {
           >
             ×
           </button>
-          <Sec className="!mb-2">REPORT</Sec>
+          <Sec className="!mb-2">Chyba</Sec>
           <p className="text-[13px] text-ctrl-text2 leading-relaxed pr-8">
-            Nahlás chybu na webu nebo navrhni změnu. Report uvidí správa portálu.
+            Nahlás chybu na webu nebo navrhni změnu. Hlášení uvidí správa portálu.
           </p>
         </div>
 
         {success ? (
           <div className="px-6 py-10 text-center">
-            <div className="font-mono text-4xl text-ctrl-success mb-3">✓</div>
-            <div className="text-[15px] font-bold mb-2">Děkujeme za report</div>
+            <div className="text-4xl text-ctrl-success mb-3 tabular-nums">✓</div>
+            <div className="text-[15px] font-bold mb-2">Děkujeme za hlášení</div>
             <p className="text-[13px] text-ctrl-text2 mb-6">
               Tvůj {type === 'bug' ? 'nahlášený problém' : 'nápad'} byl uložen. Správa portálu ho projde.
             </p>
             <button
               type="button"
-              className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2"
+              className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 rounded-lg"
               onClick={onClose}
             >
-              ZAVŘÍT
+              Zavřít
             </button>
           </div>
         ) : (
           <form className="flex flex-col min-h-0 flex-1 overflow-y-auto" onSubmit={submit}>
             <div className="px-6 py-4 flex flex-col gap-4">
               <div>
-                <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
-                  Typ reportu
+                <div className="text-[11px] text-ctrl-text2 mb-2">
+                  Typ hlášení
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   {REPORT_TYPES.map(opt => (
@@ -96,22 +96,22 @@ export function ReportModal({ profile, onClose }) {
                       key={opt.value}
                       type="button"
                       className={cn(
-                        'text-left py-3 px-3 border cursor-pointer transition-all duration-200 bg-transparent',
+                        'text-left py-3 px-3 border cursor-pointer transition-all duration-200 bg-transparent rounded-lg',
                         type === opt.value
-                          ? 'border-ctrl-accent bg-[rgba(42,107,255,0.08)] text-ctrl-text'
+                          ? 'border-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.08)] text-ctrl-text'
                           : 'border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2'
                       )}
                       onClick={() => setType(opt.value)}
                     >
                       <div className="text-[13px] font-bold mb-0.5">{opt.label}</div>
-                      <div className="font-mono text-[9px] tracking-wide opacity-80">{opt.desc}</div>
+                      <div className="text-[11px] opacity-80">{opt.desc}</div>
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <label className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5 block">
+                <label className="text-[11px] text-ctrl-text2 mb-1.5 block">
                   Nadpis (volitelné)
                 </label>
                 <input
@@ -124,7 +124,7 @@ export function ReportModal({ profile, onClose }) {
               </div>
 
               <div>
-                <label className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5 block">
+                <label className="text-[11px] text-ctrl-text2 mb-1.5 block">
                   Popis *
                 </label>
                 <textarea
@@ -142,7 +142,7 @@ export function ReportModal({ profile, onClose }) {
               </div>
 
               {error && (
-                <p className="font-mono text-[11px] text-ctrl-danger tracking-wide">{error}</p>
+                <p className="text-[11px] text-ctrl-danger">{error}</p>
               )}
             </div>
 
@@ -150,16 +150,16 @@ export function ReportModal({ profile, onClose }) {
               <button
                 type="submit"
                 disabled={submitting}
-                className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
               >
-                {submitting ? 'ODESÍLÁM...' : 'ODESLAT REPORT'}
+                {submitting ? 'Odesílám...' : 'Odeslat hlášení'}
               </button>
               <button
                 type="button"
-                className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text"
+                className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg"
                 onClick={onClose}
               >
-                ZRUŠIT
+                Zrušit
               </button>
             </div>
           </form>

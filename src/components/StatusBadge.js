@@ -13,7 +13,7 @@ export function StatusBadge({ status = 'active', isOnline = true, size = 'sm', c
 
   return (
     <span
-      className={cn('shrink-0', SIZE_CLS[size], badgeCls, className)}
+      className={cn('shrink-0 rounded-full', SIZE_CLS[size], badgeCls, className)}
       aria-hidden
     />
   )

@@ -11,13 +11,14 @@ import {
   getSidebarBucketSections,
   isDeveloper,
 } from "../../lib/permissions";
-import { ROLE_LABELS, roleBadgeCls } from "../../constants/roles";
+import { ROLE_LABELS } from "../../constants/roles";
 import { getStatusMeta } from "../../constants/status";
 import { useAppData } from "../../context/AppDataContext";
 import { MobileBottomNav } from "../MobileBottomNav";
 import { MyTasksNav } from "../MyTasksNav";
 import { NotificationsDropdown } from "../NotificationsDropdown";
 import { ReportModal } from "../ReportModal";
+import { WorkReportReminderModal } from "../WorkReportReminderModal";
 import { docsOrigin } from "../../docs/hosts";
 import {
   IconAdmin,
@@ -25,9 +26,17 @@ import {
   IconCells,
   IconDashboard,
   IconChat,
+  IconLogout,
+  IconMoon,
+  IconSun,
   IconProfile,
   IconReport,
+  IconDocument,
+  IconSidebar,
 } from "../icons/NavIcons";
+import { StatusBadge } from "../StatusBadge";
+import { useTheme } from "../../lib/theme";
+import { shouldShowReportReminder } from "../../lib/workReports";
 
 function IconDocs({ className = "w-[18px] h-[18px] shrink-0" }) {
   return (
@@ -68,10 +77,14 @@ function IconNewsletter({ className = "w-[18px] h-[18px] shrink-0" }) {
   );
 }
 
+const NAV_BADGE_CLS =
+  "min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-[11px] font-semibold tabular-nums shrink-0";
+
 const NAV_MAIN = [
   { path: "/", label: "Nástěnka", Icon: IconDashboard, end: true },
   { path: "/bunky", label: "Buňky", Icon: IconCells },
   { path: "/chat", label: "Chat", Icon: IconChat },
+  { path: "/reporty", label: "Pracovní reporty", Icon: IconDocument },
   { path: "/profil", label: "Profil", Icon: IconProfile },
 ];
 
@@ -90,6 +103,7 @@ const PAGE_TITLES = {
   "/bunky": "Buňky",
   "/chat": "Chat",
   "/moje-ukoly": "Moje úkoly",
+  "/reporty": "Pracovní reporty",
   "/profil": "Profil",
   "/admin": "Admin",
   "/newsletter": "Newsletter",
@@ -111,9 +125,89 @@ export function AppLayout() {
     bucketCatalogVersion,
   } = useAppData();
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(() => {
+    try {
+      return localStorage.getItem("ctrl-sidebar-hidden") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [workReportReminder, setWorkReportReminder] = useState(null);
   const profileMenuRef = useRef(null);
   const isFirstPath = useRef(true);
+
+  useEffect(() => {
+    if (!profile?.id) return;
+    let cancelled = false;
+    (async () => {
+      const { data: release, error: releaseError } = await supabase
+        .from("feature_releases")
+        .select("released")
+        .eq("key", "work_reports")
+        .maybeSingle();
+      const reportsReleased = !releaseError && release?.released === true;
+      let reminderError = null;
+      if (reportsReleased) {
+        const reminderResult = await supabase.rpc("enqueue_work_report_reminders");
+        reminderError = reminderResult.error;
+      }
+      const [{ data: lastReports }, { data: acks }] = await Promise.all([
+        supabase
+          .from("work_reports")
+          .select("created_at")
+          .eq("author_id", profile.id)
+          .order("created_at", { ascending: false })
+          .limit(1),
+        supabase
+          .from("work_report_reminder_acks")
+          .select("cycle_key")
+          .eq("profile_id", profile.id),
+      ]);
+      if (cancelled) return;
+      const lastReportAt = lastReports?.[0]?.created_at || null;
+      const ackKeys = new Set((acks || []).map((a) => a.cycle_key));
+      const check = shouldShowReportReminder({ lastReportAt });
+      if (reportsReleased && check.show && reminderError) {
+        const { data: existing } = await supabase
+          .from("notifications")
+          .select("id")
+          .eq("type", "work_report_reminder")
+          .eq("user_target", profile.id)
+          .eq("ref_id", check.cycleKey)
+          .limit(1);
+        if (!existing?.length) {
+          await supabase.from("notifications").insert([
+            {
+              user_target: profile.id,
+              type: "work_report_reminder",
+              title: "Připomínka: pracovní report",
+              body: "Je čas poslat pracovní report za aktuální cyklus.",
+              ref_id: check.cycleKey,
+            },
+          ]);
+        }
+      }
+      if (cancelled) return;
+      if (check.show && !ackKeys.has(check.cycleKey)) {
+        setWorkReportReminder(check.cycleKey);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.id]);
+
+  const dismissWorkReportReminder = async () => {
+    const cycleKey = workReportReminder;
+    setWorkReportReminder(null);
+    if (!cycleKey || !profile?.id) return;
+    await supabase.from("work_report_reminder_acks").upsert({
+      profile_id: profile.id,
+      cycle_key: cycleKey,
+      shown_at: new Date().toISOString(),
+    });
+  };
 
   useEffect(() => {
     if (!profile) return;
@@ -140,6 +234,27 @@ export function AppLayout() {
       document.body.style.overflow = "";
       document.documentElement.style.overscrollBehavior = "";
     };
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("ctrl-sidebar-hidden", sidebarHidden ? "1" : "0");
+    } catch {
+      /* úložiště nemusí být dostupné */
+    }
+  }, [sidebarHidden]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      if (e.key.toLowerCase() !== "b") return;
+      if (window.matchMedia("(max-width: 900px)").matches) return;
+      e.preventDefault();
+      setSidebarHidden((hidden) => !hidden);
+      setProfileMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   useEffect(() => {
@@ -186,36 +301,40 @@ export function AppLayout() {
   const renderBucketNavItem = (b) => {
     const bucketOpenCount = openCountByBucket[b] || 0;
     const bucketMentionCount = mentionCountByBucket[b] || 0;
-    const hasBoth = bucketOpenCount > 0 && bucketMentionCount > 0;
+    const slug = bucketToSlug(b);
     return (
-      <div
-        key={b}
-        className={bucketLinkCls(bucketToSlug(b))}
-        onClick={() => navigate(bucketPath(b))}
-        role="link"
-        tabIndex={0}
-        onKeyDown={(e) => e.key === "Enter" && navigate(bucketPath(b))}
-      >
-        <div className={cn("w-1.5 h-1.5 shrink-0", bucketDotCls(b))} />
-        <span className="text-[11px]">{b}</span>
-        {bucketMentionCount > 0 && (
-          <span className="absolute right-3.5 top-1/2 -translate-y-1/2 bg-ctrl-accent text-white text-[9px] min-w-4 h-4 flex items-center justify-center rounded-lg font-mono animate-badge-pop">
-            @
-          </span>
-        )}
-        {bucketOpenCount > 0 && (
-          <span
-            className={cn(
-              "absolute top-1/2 -translate-y-1/2 bg-ctrl-danger text-white text-[9px] min-w-4 h-4 flex items-center justify-center rounded-lg font-mono animate-badge-pop",
-              hasBoth ? "right-10" : "right-3.5",
-            )}
-          >
-            {bucketOpenCount > 9 ? "9+" : bucketOpenCount}
-          </span>
-        )}
-      </div>
+      <NavLink key={b} to={bucketPath(b)} className={() => navItemCls(activeBucketSlug === slug)}>
+        <span className="w-4 flex justify-center shrink-0">
+          <span className={cn("w-2 h-2 rounded-full", bucketDotCls(b))} />
+        </span>
+        <span className="truncate">{b}</span>
+        <span className="ml-auto flex items-center gap-1 shrink-0">
+          {bucketMentionCount > 0 && (
+            <span className={cn(NAV_BADGE_CLS, "bg-ctrl-accent text-white")}>@</span>
+          )}
+          {bucketOpenCount > 0 && (
+            <span className={cn(NAV_BADGE_CLS, "bg-ctrl-panel3 text-ctrl-text2")}>
+              {bucketOpenCount > 9 ? "9+" : bucketOpenCount}
+            </span>
+          )}
+        </span>
+      </NavLink>
     );
   };
+
+  const fullBleed = location.pathname.startsWith("/chat");
+  const mobileChatThread =
+    /^\/chat\/.+/.test(location.pathname) ||
+    (Boolean(activeBucket) &&
+      new URLSearchParams(location.search).get("tab") === "chat");
+  const showMobileNav = !mobileChatThread && !activeBucket;
+
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--mobile-nav-h",
+      showMobileNav ? "70px" : "0px",
+    );
+  }, [showMobileNav]);
 
   const headerTitle =
     activeBucket ||
@@ -235,250 +354,251 @@ export function AppLayout() {
     return true;
   });
 
-  const navLinkCls = ({ isActive }) =>
+  const navItemCls = (isActive) =>
     cn(
-      "flex items-center gap-2.5 py-2.5 px-5 cursor-pointer text-ctrl-text2 text-xs font-semibold tracking-wide uppercase border-l-2 border-transparent transition-all duration-200 relative hover:text-ctrl-text hover:bg-[rgba(42,107,255,0.05)] hover:translate-x-0.5",
-      isActive &&
-        "text-ctrl-accent border-l-ctrl-accent bg-[rgba(42,107,255,0.1)]",
+      "mx-2 flex items-center gap-2.5 h-8 px-2.5 rounded-md cursor-pointer text-[13px] font-medium text-ctrl-text2 transition-colors duration-150 hover:bg-ctrl-overlay/[0.04] hover:text-ctrl-text",
+      isActive && "bg-ctrl-overlay/[0.07] text-ctrl-text",
     );
+  const navLinkCls = ({ isActive }) => navItemCls(isActive);
 
-  const bucketLinkCls = (slug) =>
-    cn(
-      "flex items-center gap-2.5 py-2.5 px-5 cursor-pointer text-ctrl-text2 text-xs font-semibold tracking-wide uppercase border-l-2 border-transparent transition-all duration-200 relative hover:text-ctrl-text hover:bg-[rgba(42,107,255,0.05)] hover:translate-x-0.5",
-      activeBucketSlug === slug &&
-        "text-ctrl-accent border-l-ctrl-accent bg-[rgba(42,107,255,0.1)]",
-    );
+  const sectionLabel = (label) => (
+    <div className="px-5 pt-5 pb-1.5 text-[11px] font-medium text-ctrl-text3">{label}</div>
+  );
+
+  const [theme, setTheme] = useTheme();
+  const menuItemCls =
+    "w-full flex items-center gap-2.5 h-9 px-3 rounded-md bg-transparent border-0 text-[13px] text-ctrl-text2 cursor-pointer text-left transition-colors duration-150 hover:bg-ctrl-overlay/[0.05] hover:text-ctrl-text";
 
   return (
     <div className="flex min-h-screen max-[900px]:h-dvh max-[900px]:max-h-dvh max-[900px]:min-h-0 max-[900px]:flex-col max-[900px]:overflow-hidden max-[900px]:overscroll-none">
-      <aside className="w-[230px] min-h-screen bg-ctrl-panel border-r border-ctrl-border flex flex-col fixed left-0 top-0 bottom-0 z-[200] max-[900px]:hidden">
-        <div className="py-6 px-5 pb-4 border-b border-ctrl-border relative overflow-hidden">
-          <div className="relative inline-block cursor-default">
-            <img
-              src="/ctrl_logo_bez_pozadi.png"
-              alt="CTRL"
-              className="h-9 w-auto"
-            />
-          </div>
-          <div className="font-mono text-[9px] tracking-[2px] text-ctrl-text2 uppercase mt-0.5">
-            Members Portal
-          </div>
+      <aside
+        id="app-sidebar"
+        className={cn(
+          "w-[240px] min-h-screen bg-ctrl-bg2 light:bg-ctrl-bg3 border-r border-ctrl-border flex flex-col fixed left-0 top-0 bottom-0 z-[200] transition-transform duration-200 ease-out max-[900px]:hidden",
+          sidebarHidden && "-translate-x-full",
+        )}
+        aria-hidden={sidebarHidden || undefined}
+        inert={sidebarHidden ? "" : undefined}
+      >
+        <div className="h-[56px] pl-5 pr-2 flex items-center gap-2.5 shrink-0">
+          <img src="/ctrl_logo_bez_pozadi.png" alt="CTRL" className="h-6 w-auto" />
+          <span className="text-[12px] font-medium text-ctrl-text3 pt-0.5">Portál</span>
+          <button
+            type="button"
+            className="ml-auto w-8 h-8 flex items-center justify-center rounded-md border-0 bg-transparent text-ctrl-text3 cursor-pointer transition-colors duration-150 hover:bg-ctrl-overlay/[0.05] hover:text-ctrl-text"
+            onClick={() => {
+              setSidebarHidden(true);
+              setProfileMenuOpen(false);
+            }}
+            aria-label="Skrýt postranní panel"
+            aria-controls="app-sidebar"
+            aria-expanded={!sidebarHidden}
+            title="Skrýt postranní panel (Ctrl+B)"
+          >
+            <IconSidebar />
+          </button>
         </div>
 
-        <nav className="flex-1 py-2.5 overflow-y-auto">
-          <div className="py-2.5 px-5 pb-1 font-mono text-[8px] tracking-[3px] text-ctrl-text3 uppercase">
-            Navigace
+        <nav className="flex-1 pb-3 overflow-y-auto">
+          <div className="pt-1">
+            {NAV_MAIN.map((n) => (
+              <NavLink key={n.path} to={n.path} end={n.end} className={navLinkCls}>
+                <n.Icon className="w-4 h-4 shrink-0" />
+                <span>{n.label}</span>
+                {n.path === "/chat" && chatUnreadTotal > 0 && (
+                  <span className={cn(NAV_BADGE_CLS, "ml-auto bg-ctrl-accent text-white")}>
+                    {chatUnreadTotal > 9 ? "9+" : chatUnreadTotal}
+                  </span>
+                )}
+              </NavLink>
+            ))}
+            <MyTasksNav variant="sidebar" navLinkCls={navLinkCls} />
+            <a href={docsOrigin()} className={navLinkCls({ isActive: false })}>
+              <IconDocs className="w-4 h-4 shrink-0" />
+              <span>Dokumenty</span>
+            </a>
           </div>
-          {NAV_MAIN.map((n) => (
-            <NavLink
-              key={n.path}
-              to={n.path}
-              end={n.end}
-              className={navLinkCls}
-            >
-              <n.Icon />
-              <span>{n.label}</span>
-              {n.path === "/chat" && chatUnreadTotal > 0 && (
-                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 bg-ctrl-danger text-white text-[9px] min-w-4 h-4 flex items-center justify-center rounded-lg font-mono animate-badge-pop">
-                  {chatUnreadTotal > 9 ? "9+" : chatUnreadTotal}
-                </span>
-              )}
-            </NavLink>
-          ))}
-          <a href={docsOrigin()} className={navLinkCls({ isActive: false })}>
-            <IconDocs />
-            <span>Dokumenty</span>
-          </a>
 
           {adminNav.length > 0 && (
             <>
-              <div className="py-2.5 px-5 pb-1 font-mono text-[8px] tracking-[3px] text-ctrl-text3 uppercase">
-                Správa
-              </div>
+              {sectionLabel("Správa")}
               {adminNav.map((n) => (
-                <NavLink
-                  key={n.path}
-                  to={n.path}
-                  end={n.end}
-                  className={navLinkCls}
-                >
-                  <n.Icon />
+                <NavLink key={n.path} to={n.path} end={n.end} className={navLinkCls}>
+                  <n.Icon className="w-4 h-4 shrink-0" />
                   <span>{n.label}</span>
                 </NavLink>
               ))}
             </>
           )}
 
-          <div className="py-2.5 px-5 pb-1 font-mono text-[8px] tracking-[3px] text-ctrl-text3 uppercase">
-            Úkoly
-          </div>
-          <MyTasksNav variant="sidebar" navLinkCls={navLinkCls} />
-
           {teamBuckets.length > 0 && (
             <>
-              <div className="py-2.5 px-5 pb-1 font-mono text-[8px] tracking-[3px] text-ctrl-text3 uppercase">
-                Týmové buňky
-              </div>
+              {sectionLabel("Týmové buňky")}
               {teamBuckets.map(renderBucketNavItem)}
             </>
           )}
 
           {specialBuckets.length > 0 && (
             <>
-              <div className="py-2.5 px-5 pb-1 font-mono text-[8px] tracking-[3px] text-ctrl-text3 uppercase">
-                Orgány
-              </div>
+              {sectionLabel("Orgány")}
               {specialBuckets.map(renderBucketNavItem)}
             </>
           )}
 
           {otherBuckets.length > 0 && (
             <>
-              <div className="py-2.5 px-5 pb-1 font-mono text-[8px] tracking-[3px] text-ctrl-text3 uppercase">
-                Ostatní
-              </div>
+              {sectionLabel("Ostatní")}
               {otherBuckets.map(renderBucketNavItem)}
             </>
           )}
         </nav>
 
-        <div
-          className="border-t border-ctrl-border relative shrink-0"
-          ref={profileMenuRef}
-        >
+        <div className="relative shrink-0 p-2 border-t border-ctrl-border" ref={profileMenuRef}>
           {profileMenuOpen && (
-            <div className="absolute bottom-full left-0 right-0 bg-ctrl-panel border-t border-ctrl-border">
+            <div
+              className="absolute bottom-full left-2 right-2 mb-1 p-1 bg-ctrl-panel2 border border-ctrl-border rounded-xl shadow-pop animate-fade-in"
+              role="menu"
+            >
               <button
                 type="button"
-                className="w-full flex items-center gap-2.5 py-2.5 px-5 bg-transparent border-0 border-b border-ctrl-border text-ctrl-text2 text-xs font-semibold tracking-wide uppercase cursor-pointer font-mono text-left transition-all duration-200 hover:text-ctrl-text hover:bg-[rgba(42,107,255,0.05)]"
+                className={menuItemCls}
                 onClick={() => {
                   setProfileMenuOpen(false);
                   navigate("/profil");
                 }}
               >
-                <IconProfile />
+                <IconProfile className="w-4 h-4 shrink-0" />
                 <span>Profil</span>
               </button>
               <button
                 type="button"
-                className="w-full flex items-center gap-2.5 py-2.5 px-5 bg-transparent border-0 border-b border-ctrl-border text-ctrl-text2 text-xs font-semibold tracking-wide uppercase cursor-pointer font-mono text-left transition-all duration-200 hover:text-ctrl-warning hover:bg-[rgba(255,184,0,0.05)]"
+                className={menuItemCls}
                 onClick={() => {
                   setProfileMenuOpen(false);
                   setReportModalOpen(true);
                 }}
               >
-                <IconReport />
-                <span>Report</span>
+                <IconReport className="w-4 h-4 shrink-0" />
+                <span>Nahlásit chybu</span>
               </button>
               <button
                 type="button"
-                className="w-full bg-transparent border-0 text-ctrl-text2 py-2.5 px-5 text-[10px] tracking-[2px] uppercase cursor-pointer font-mono text-left transition-all duration-200 hover:text-ctrl-danger hover:bg-[rgba(255,51,102,0.05)]"
+                className={menuItemCls}
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+              >
+                {theme === "dark" ? (
+                  <IconSun className="w-4 h-4 shrink-0" />
+                ) : (
+                  <IconMoon className="w-4 h-4 shrink-0" />
+                )}
+                <span>{theme === "dark" ? "Světlý režim" : "Tmavý režim"}</span>
+              </button>
+              <div className="h-px bg-ctrl-border my-1 mx-1" />
+              <button
+                type="button"
+                className={cn(menuItemCls, "hover:text-ctrl-danger")}
                 onClick={() => {
                   setProfileMenuOpen(false);
                   handleLogout();
                 }}
               >
-                ODHLÁSIT SE
+                <IconLogout className="w-4 h-4 shrink-0" />
+                <span>Odhlásit se</span>
               </button>
             </div>
           )}
           <button
             type="button"
             className={cn(
-              "w-full flex items-center gap-2.5 py-3.5 px-5 bg-transparent border-0 cursor-pointer text-left transition-all duration-200 hover:bg-[rgba(42,107,255,0.05)]",
-              profileMenuOpen && "bg-[rgba(42,107,255,0.08)]",
-              location.pathname === "/profil" &&
-                !profileMenuOpen &&
-                "bg-[rgba(42,107,255,0.1)]",
+              "w-full flex items-center gap-2.5 p-2 rounded-lg bg-transparent border-0 cursor-pointer text-left transition-colors duration-150 hover:bg-ctrl-overlay/[0.04]",
+              (profileMenuOpen || location.pathname === "/profil") && "bg-ctrl-overlay/[0.06]",
             )}
             onClick={() => setProfileMenuOpen((open) => !open)}
             aria-expanded={profileMenuOpen}
             aria-haspopup="menu"
           >
-            <div
-              className={cn(
-                "w-9 h-9 shrink-0 flex items-center justify-center text-[13px] font-bold font-mono",
-                bucketMemberAvCls(profile.bucket),
-              )}
-            >
-              {getInitials(profile.name)}
+            <div className="relative shrink-0">
+              <div
+                className={cn(
+                  "w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-semibold",
+                  bucketMemberAvCls(profile.bucket),
+                )}
+              >
+                {getInitials(profile.name)}
+              </div>
+              <StatusBadge
+                status={profile.status || "active"}
+                className="absolute -bottom-0.5 -right-0.5"
+              />
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-[13px] font-bold truncate">
-                {profile.name}
-              </div>
-              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                <span
-                  className={cn(
-                    "font-mono text-[9px] py-0.5 px-[7px] tracking-wide uppercase",
-                    roleBadgeCls(profile.layer),
-                  )}
-                >
-                  {ROLE_LABELS[profile.layer]}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <div
-                    className={cn(
-                      "w-[7px] h-[7px] rounded-full shrink-0",
-                      (profile.status || "active") === "active" &&
-                        "bg-ctrl-success shadow-[0_0_6px_#00e5a0]",
-                      profile.status === "away" && "bg-ctrl-warning",
-                      profile.status === "needs_help" &&
-                        "bg-ctrl-danger animate-pulse",
-                    )}
-                  />
-                  <span className="font-mono text-[9px] text-ctrl-text2 tracking-wide">
-                    {myStatus.label}
-                  </span>
-                </div>
+              <div className="text-[13px] font-semibold text-ctrl-text truncate">{profile.name}</div>
+              <div className="text-[12px] text-ctrl-text3 truncate">
+                {ROLE_LABELS[profile.layer]} · {myStatus.label}
               </div>
             </div>
           </button>
         </div>
       </aside>
 
-      <div className="ml-[230px] flex-1 min-h-screen animate-fade-in max-[900px]:ml-0 max-[900px]:min-h-0 max-[900px]:flex max-[900px]:flex-col max-[900px]:overflow-hidden">
-        <header className="h-[54px] bg-ctrl-panel border-b border-ctrl-border flex items-center px-7 gap-0 sticky top-0 z-[100] shrink-0 backdrop-blur-md max-[900px]:px-4 max-[900px]:h-[50px]">
+      <div
+        className={cn(
+          "flex-1 min-w-0 min-h-screen transition-[margin] duration-200 ease-out max-[900px]:ml-0 max-[900px]:min-h-0 max-[900px]:flex max-[900px]:flex-col max-[900px]:overflow-hidden",
+          sidebarHidden ? "ml-0" : "ml-[240px]",
+        )}
+      >
+        <header
+          className={cn(
+            "h-[56px] bg-ctrl-bg/80 border-b border-ctrl-border flex items-center px-8 sticky top-0 z-[100] shrink-0 backdrop-blur-md max-[900px]:px-4 max-[900px]:h-[52px]",
+            mobileChatThread && "max-[900px]:hidden",
+          )}
+        >
+          {sidebarHidden && (
+            <button
+              type="button"
+              className="hidden min-[901px]:flex items-center justify-center w-8 h-8 -ml-2 mr-2 shrink-0 rounded-md border-0 bg-transparent text-ctrl-text2 cursor-pointer transition-colors duration-150 hover:bg-ctrl-overlay/[0.05] hover:text-ctrl-text"
+              onClick={() => setSidebarHidden(false)}
+              aria-label="Zobrazit postranní panel"
+              aria-controls="app-sidebar"
+              aria-expanded={false}
+              title="Zobrazit postranní panel (Ctrl+B)"
+            >
+              <IconSidebar />
+            </button>
+          )}
           {activeBucket && (
             <>
               <button
                 type="button"
-                className="flex items-center gap-1.5 shrink-0 py-1.5 pl-2 pr-2.5 mr-3 rounded-md border border-ctrl-border bg-[rgba(42,107,255,0.06)] text-ctrl-text2 cursor-pointer transition-all duration-200 hover:text-ctrl-accent hover:border-[rgba(42,107,255,0.35)] hover:bg-[rgba(42,107,255,0.12)] max-[480px]:px-2 max-[480px]:mr-2"
+                className="flex items-center gap-1.5 shrink-0 h-8 pl-1.5 pr-2.5 mr-2 rounded-md border-0 bg-transparent text-ctrl-text2 text-[13px] cursor-pointer transition-colors duration-150 hover:bg-ctrl-overlay/[0.05] hover:text-ctrl-text max-[480px]:pr-1.5"
                 onClick={() => navigate("/bunky")}
                 aria-label="Zpět na Buňky"
               >
                 <IconArrowLeft />
-                <span className="font-mono text-[10px] tracking-[2px] uppercase max-[480px]:sr-only">
-                  Buňky
-                </span>
+                <span className="max-[480px]:sr-only">Buňky</span>
               </button>
-              <div
-                className="w-px h-5 bg-ctrl-border shrink-0 mr-3 max-[480px]:mr-2"
-                aria-hidden
-              />
+              <span className="text-ctrl-text3 mr-2 max-[480px]:hidden" aria-hidden>/</span>
             </>
           )}
-          <span className="font-mono text-[10px] tracking-[3px] uppercase text-ctrl-text2 truncate min-w-0">
-            [CTRL] · {headerTitle}
-          </span>
+          <h1 className="text-[15px] font-semibold text-ctrl-text truncate min-w-0">{headerTitle}</h1>
           <div className="ml-auto flex items-center gap-2 shrink-0 pl-3">
             <a
               href={docsOrigin()}
-              className="inline-flex items-center min-[901px]:hidden font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text2 hover:text-ctrl-accent"
+              className="inline-flex items-center min-[901px]:hidden text-[12px] font-medium text-ctrl-text2 hover:text-ctrl-accent"
             >
               Dokumenty
             </a>
             {admin && (
-              <span className="text-[9px] py-0.5 px-2 font-mono tracking-wide bg-ctrl-danger text-white">
-                ADMIN
+              <span className="text-[11px] font-medium py-0.5 px-2 rounded-md border border-ctrl-border text-ctrl-text2">
+                Admin
               </span>
             )}
             {!admin &&
               adminPanelAccess &&
               (isDeveloper(getEffectiveLayer(profile)) ||
                 canSeeAllBuckets(profile)) && (
-              <span className="text-[9px] py-0.5 px-2 font-mono tracking-wide bg-ctrl-info text-white">
-                DEV
+              <span className="text-[11px] font-medium py-0.5 px-2 rounded-md border border-ctrl-border text-ctrl-text2">
+                Dev
               </span>
             )}
             <NotificationsDropdown
@@ -488,17 +608,40 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="p-7 animate-fade-in max-[900px]:flex max-[900px]:flex-col max-[900px]:flex-1 max-[900px]:min-h-0 max-[900px]:overflow-y-auto max-[900px]:overscroll-y-contain max-[900px]:p-4">
-          <Outlet />
+        <main
+          className={cn(
+            "animate-fade-in max-[900px]:flex max-[900px]:flex-col max-[900px]:flex-1 max-[900px]:min-h-0 max-[900px]:overflow-y-auto max-[900px]:overscroll-y-contain",
+            mobileChatThread ? "max-[900px]:p-0" : "max-[900px]:p-4",
+            activeBucket &&
+              !mobileChatThread &&
+              "max-[900px]:pb-[max(1rem,env(safe-area-inset-bottom))]",
+            !fullBleed && "px-8 py-7",
+          )}
+        >
+          <div
+            className={cn(
+              "mx-auto w-full max-[900px]:flex max-[900px]:flex-col max-[900px]:flex-1 max-[900px]:min-h-0",
+              !fullBleed && "max-w-[1640px]",
+            )}
+          >
+            <Outlet />
+          </div>
         </main>
       </div>
 
-      <MobileBottomNav activeBucketSlug={activeBucketSlug} />
+      {showMobileNav && <MobileBottomNav activeBucketSlug={activeBucketSlug} />}
 
       {reportModalOpen && (
         <ReportModal
           profile={profile}
           onClose={() => setReportModalOpen(false)}
+        />
+      )}
+
+      {workReportReminder && (
+        <WorkReportReminderModal
+          cycleKey={workReportReminder}
+          onDismiss={dismissWorkReportReminder}
         />
       )}
     </div>

@@ -26,17 +26,17 @@ function MembersSheet({ members, bucket, onlineCount, onMemberClick, onClose }) 
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-end justify-center bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      className="fixed inset-0 z-[90] flex items-end justify-center bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[var(--mobile-nav-h,70px)]"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg bg-ctrl-panel border border-ctrl-border border-b-0 animate-slide-up max-h-[min(70vh,28rem)] flex flex-col"
+        className="w-full max-w-lg bg-ctrl-panel border border-ctrl-border border-b-0 animate-slide-up max-h-[min(70vh,28rem)] flex flex-col rounded-lg"
         onClick={e => e.stopPropagation()}
         role="dialog"
         aria-label="Členové buňky"
       >
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-ctrl-border bg-ctrl-bg2/30 shrink-0">
-          <span className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text3">
+          <span className="text-[11px] text-ctrl-text3">
             Členové
             <span className="ml-1.5 text-ctrl-text2 tabular-nums">{members.length}</span>
             <span className="mx-1.5 text-ctrl-text3/40">·</span>
@@ -47,7 +47,7 @@ function MembersSheet({ members, bucket, onlineCount, onMemberClick, onClose }) 
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 flex items-center justify-center text-ctrl-text3 hover:text-ctrl-text transition-colors"
+            className="rounded-full w-7 h-7 flex items-center justify-center text-ctrl-text3 hover:text-ctrl-text transition-colors"
             aria-label="Zavřít"
           >
             ✕
@@ -61,7 +61,7 @@ function MembersSheet({ members, bucket, onlineCount, onMemberClick, onClose }) 
               <button
                 key={m.id}
                 type="button"
-                className="w-full flex items-center gap-3 text-left px-4 py-2.5 hover:bg-[rgba(42,107,255,0.08)] transition-colors min-w-0"
+                className="w-full flex items-center gap-3 text-left px-4 py-2.5 hover:bg-[rgb(var(--ctrl-accent)/0.08)] transition-colors min-w-0"
                 onClick={() => {
                   onClose()
                   onMemberClick(m)
@@ -70,7 +70,7 @@ function MembersSheet({ members, bucket, onlineCount, onMemberClick, onClose }) 
                 <div className="relative shrink-0">
                   <div
                     className={cn(
-                      'w-8 h-8 flex items-center justify-center font-bold font-mono text-[9px] border',
+                      'rounded-full w-8 h-8 flex items-center justify-center font-bold text-[11px] border',
                       bucketMemberAvCls(bucket),
                       leader && cn('border-[2px] border-solid', bucketLeaderRingCls(bucket))
                     )}
@@ -85,7 +85,7 @@ function MembersSheet({ members, bucket, onlineCount, onMemberClick, onClose }) 
                 </div>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] text-ctrl-text truncate">{m.name}</span>
-                  <span className="block font-mono text-[8px] tracking-wide uppercase text-ctrl-text3 mt-0.5">
+                  <span className="block text-[10px] text-ctrl-text3 mt-0.5">
                     {leader ? 'Vedoucí' : 'Člen'}
                     {!online && ' · offline'}
                   </span>
@@ -108,14 +108,14 @@ function MemberTile({ member, bucket, online, leader, onClick }) {
       title={member.name}
       className={cn(
         'group flex flex-col shrink-0 w-[4.5rem] cursor-pointer',
-        'hover:bg-[rgba(42,107,255,0.06)] transition-colors duration-200',
+        'hover:bg-[rgb(var(--ctrl-accent)/0.06)] transition-colors duration-200',
         !online && 'opacity-40 hover:opacity-55'
       )}
     >
       <div className="relative flex items-center justify-center p-2.5 pb-2">
         <div
           className={cn(
-            'w-9 h-9 flex items-center justify-center font-bold font-mono text-[10px] border',
+            'rounded-full w-9 h-9 flex items-center justify-center font-bold text-[11px] border',
             bucketMemberAvCls(bucket),
             leader && cn('border-[3px] border-solid', bucketLeaderRingCls(bucket))
           )}
@@ -129,7 +129,7 @@ function MemberTile({ member, bucket, online, leader, onClick }) {
         />
       </div>
       <div className="px-1 py-1.5 border-t border-ctrl-border/70 bg-ctrl-bg2/50">
-        <span className="block font-mono text-[8px] text-center truncate uppercase tracking-[1px] text-ctrl-text2 group-hover:text-ctrl-text">
+        <span className="block text-[10px] text-center truncate text-ctrl-text2 group-hover:text-ctrl-text">
           {firstName(member.name)}
         </span>
       </div>
@@ -149,7 +149,7 @@ function BucketMemberStripMobile({ members, bucket, onMemberClick }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="shrink-0 font-mono text-[9px] tracking-[1.5px] uppercase text-ctrl-accent hover:text-ctrl-text border border-ctrl-border px-2.5 py-1.5 bg-ctrl-bg2/40 hover:bg-[rgba(42,107,255,0.08)] hover:border-ctrl-border2 transition-colors duration-200"
+        className="shrink-0 text-[11px] text-ctrl-accent hover:text-ctrl-text border border-ctrl-border px-2.5 py-1.5 bg-ctrl-bg2/40 hover:bg-[rgb(var(--ctrl-accent)/0.08)] hover:border-ctrl-border2 transition-colors duration-200 rounded-lg"
       >
         Zobrazit členy
       </button>
@@ -175,12 +175,12 @@ function BucketMemberStripDesktop({ members, bucket, onMemberClick, max = 8 }) {
   if (sorted.length === 0) return null
 
   return (
-    <div className="border border-ctrl-border bg-ctrl-bg2/30">
+    <div className="border border-ctrl-border bg-ctrl-bg2/30 rounded-lg">
       <div className="flex items-center justify-between gap-4 px-2.5 py-1 border-b border-ctrl-border bg-ctrl-panel2/25">
-        <span className="font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3">
+        <span className="text-[10px] text-ctrl-text3">
           Členové
         </span>
-        <span className="font-mono text-[8px] tracking-[1.5px] uppercase tabular-nums">
+        <span className="text-[10px] tabular-nums">
           <span className={onlineCount > 0 ? 'text-ctrl-success' : 'text-ctrl-text3'}>
             {onlineCount} online
           </span>
@@ -204,7 +204,7 @@ function BucketMemberStripDesktop({ members, bucket, onMemberClick, max = 8 }) {
         })}
         {extra > 0 && (
           <div
-            className="flex flex-col items-center justify-center shrink-0 w-10 font-mono text-[9px] text-ctrl-text3 tabular-nums"
+            className="flex flex-col items-center justify-center shrink-0 w-10 text-[11px] text-ctrl-text3 tabular-nums"
             title={`${extra} dalších členů`}
           >
             +{extra}
@@ -221,15 +221,15 @@ export function BucketMembersPanel({ members, bucket, onMemberClick }) {
   const onlineCount = sorted.filter(m => isUserOnline(m.last_seen)).length
 
   return (
-    <div className="border border-ctrl-border bg-ctrl-panel">
+    <div className="border border-ctrl-border bg-ctrl-panel rounded-lg">
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-ctrl-border">
-        <span className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text2">
+        <span className="text-[11px] text-ctrl-text2">
           Členové
           <span className="ml-1.5 text-ctrl-text3 tabular-nums">{sorted.length}</span>
         </span>
         <span
           className={cn(
-            'font-mono text-[9px] tracking-[1.5px] uppercase tabular-nums',
+            'text-[11px] tabular-nums',
             onlineCount > 0 ? 'text-ctrl-success' : 'text-ctrl-text3'
           )}
         >
@@ -237,7 +237,7 @@ export function BucketMembersPanel({ members, bucket, onMemberClick }) {
         </span>
       </div>
       {sorted.length === 0 ? (
-        <p className="px-4 py-5 text-[12px] text-ctrl-text3 italic">V buňce zatím nikdo není.</p>
+        <p className="px-4 py-5 text-[12px] text-ctrl-text3">V buňce zatím nikdo není.</p>
       ) : (
         <ul className="py-1 max-h-[60vh] overflow-y-auto">
           {sorted.map(m => {
@@ -249,14 +249,14 @@ export function BucketMembersPanel({ members, bucket, onMemberClick }) {
                   type="button"
                   onClick={() => onMemberClick(m)}
                   className={cn(
-                    'w-full flex items-center gap-3 text-left px-4 py-2 min-w-0 transition-colors hover:bg-[rgba(42,107,255,0.08)]',
+                    'w-full flex items-center gap-3 text-left px-4 py-2 min-w-0 transition-colors hover:bg-[rgb(var(--ctrl-accent)/0.08)]',
                     !online && 'opacity-60 hover:opacity-100'
                   )}
                 >
                   <div className="relative shrink-0">
                     <div
                       className={cn(
-                        'w-8 h-8 flex items-center justify-center font-bold font-mono text-[9px] border',
+                        'rounded-full w-8 h-8 flex items-center justify-center font-bold text-[11px] border',
                         bucketMemberAvCls(bucket),
                         leader && cn('border-[2px] border-solid', bucketLeaderRingCls(bucket))
                       )}
@@ -271,7 +271,7 @@ export function BucketMembersPanel({ members, bucket, onMemberClick }) {
                   </div>
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] text-ctrl-text truncate">{m.name}</span>
-                    <span className="block font-mono text-[8px] tracking-wide uppercase text-ctrl-text3 mt-0.5">
+                    <span className="block text-[10px] text-ctrl-text3 mt-0.5">
                       {leader ? 'Vedoucí' : 'Člen'}
                     </span>
                   </span>

@@ -2,12 +2,18 @@ import { useEffect, useRef, useState } from 'react'
 import { Sec } from './ui/Sec'
 import { normalizeContactEmail, verifyAccountEmail } from '../lib/verifyAccountEmail'
 
-const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]'
-const toggleCls = 'border-0 py-1.5 px-3 text-[10px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text'
-const primaryCls = 'border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0'
-const secondaryCls = 'py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed'
+const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg'
+const toggleCls = 'shrink-0 py-1.5 px-3 text-xs font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg'
+const primaryCls = 'border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 rounded-lg'
+const secondaryCls = 'py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed rounded-lg'
 
-export function EmailChange({ email, open, onOpenChange, onChanged }) {
+export function EmailChange({
+  email,
+  open,
+  onOpenChange,
+  onChanged,
+  className = 'bg-ctrl-panel border border-ctrl-border p-5 rounded-xl',
+}) {
   const [step, setStep] = useState('email')
   const [draft, setDraft] = useState('')
   const [pendingEmail, setPendingEmail] = useState('')
@@ -92,26 +98,26 @@ export function EmailChange({ email, open, onOpenChange, onChanged }) {
   }
 
   return (
-    <div id="zmenit-email" className="bg-ctrl-panel border border-ctrl-border p-5">
+    <div id="zmenit-email" className={className}>
       <div className="flex justify-between items-center gap-3">
-        <Sec className="!mb-0">ZMĚNIT E-MAIL</Sec>
+        <Sec className="!mb-0">Změnit e-mail</Sec>
         <button
           type="button"
           className={toggleCls}
           onClick={() => (open ? close() : onOpenChange(true))}
         >
-          {open ? 'ZRUŠIT' : 'ZMĚNIT'}
+          {open ? 'Zrušit' : 'Změnit'}
         </button>
       </div>
-      <p className="text-xs text-ctrl-text2 mt-2 leading-relaxed break-all">
+      <p className="text-xs text-ctrl-text2 mt-2 leading-relaxed break-words">
         {email
-          ? <>Současný e-mail je <span className="text-ctrl-text">{email}</span>. Novou adresu potvrdíš kódem, který na ni pošleme.</>
+          ? <>Současný e-mail je <span className="text-ctrl-text break-all">{email}</span>. Novou adresu potvrdíš kódem, který na ni pošleme.</>
           : 'E-mail u účtu ještě není. Novou adresu potvrdíš kódem, který na ni pošleme.'}
       </p>
-      {msg && <div className="text-ctrl-success font-mono text-[11px] mt-2.5">✓ {msg}</div>}
+      {msg && <div className="text-ctrl-success text-[11px] mt-2.5">✓ {msg}</div>}
       {open && step === 'email' && (
         <div className="mt-3.5 animate-fade-in">
-          <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5">Nový e-mail</div>
+          <div className="text-[11px] text-ctrl-text2 mb-1.5">Nový e-mail</div>
           <input
             ref={emailInputRef}
             className={`${inputCls} mb-3.5`}
@@ -123,9 +129,9 @@ export function EmailChange({ email, open, onOpenChange, onChanged }) {
             autoComplete="email"
             disabled={loading}
           />
-          {error && <div className="text-ctrl-danger font-mono text-[11px] mb-2.5">// {error}</div>}
+          {error && <div className="text-ctrl-danger text-[11px] mb-2.5">{error}</div>}
           <button type="button" className={primaryCls} onClick={sendCode} disabled={loading}>
-            {loading ? 'POSÍLÁM...' : 'POSLAT KÓD'}
+            {loading ? 'Posílám...' : 'Poslat kód'}
           </button>
         </div>
       )}
@@ -134,7 +140,7 @@ export function EmailChange({ email, open, onOpenChange, onChanged }) {
           <p className="text-xs text-ctrl-text2 mb-3 leading-relaxed break-all">
             Kód je na cestě na <span className="text-ctrl-text">{pendingEmail}</span>. Platí 15 minut.
           </p>
-          <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5">Kód</div>
+          <div className="text-[11px] text-ctrl-text2 mb-1.5">Kód</div>
           <input
             ref={codeInputRef}
             className={`${inputCls} mb-3.5 tracking-[4px]`}
@@ -146,10 +152,10 @@ export function EmailChange({ email, open, onOpenChange, onChanged }) {
             placeholder="000000"
             disabled={loading}
           />
-          {error && <div className="text-ctrl-danger font-mono text-[11px] mb-2.5">// {error}</div>}
+          {error && <div className="text-ctrl-danger text-[11px] mb-2.5">{error}</div>}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={primaryCls} onClick={confirmCode} disabled={loading}>
-              {loading ? 'OVĚŘUJI...' : 'OVĚŘIT E-MAIL'}
+              {loading ? 'Ověřuji...' : 'Ověřit e-mail'}
             </button>
             <button
               type="button"
@@ -157,7 +163,7 @@ export function EmailChange({ email, open, onOpenChange, onChanged }) {
               onClick={() => { setStep('email'); setError(''); setCode('') }}
               disabled={loading}
             >
-              JINÝ E-MAIL
+              Jiný e-mail
             </button>
           </div>
         </div>

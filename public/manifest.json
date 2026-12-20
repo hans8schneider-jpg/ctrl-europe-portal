@@ -4,8 +4,8 @@
   "description": "Členský portál CTRL Europe Team. Dashboard, úkoly, buňky a interní komunikace pro členy spolku.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#050508",
-  "theme_color": "#050508",
+  "background_color": "#080b16",
+  "theme_color": "#080b16",
   "orientation": "portrait-primary",
   "icons": [
     {

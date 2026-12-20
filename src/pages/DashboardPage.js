@@ -1,22 +1,25 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { Sec } from '../components/ui/Sec'
 import { EventModal } from '../components/EventModal'
 import { NewsListModal } from '../components/NewsListModal'
 import { EventsCalendar } from '../components/EventsCalendar'
-import { TextWithLinks } from '../components/TextWithLinks'
-import { cn } from '../lib/utils'
-import { formatDate } from '../lib/format'
+import { IconActivity, IconCheckCircle, IconProfile, IconTasks } from '../components/icons/NavIcons'
+import { NewsItem } from '../components/NewsItem'
 import { canManageNews, isAdmin } from '../lib/permissions'
 import { canViewerSeeTask } from '../lib/tasks'
 import { getMyAssignedOpenTasks } from '../lib/tasks'
-import { newsDotCls } from '../constants/styles'
 import { useAppData } from '../context/AppDataContext'
+import { cycleStartDate, currentReportCycleKey, formatCycleDateCs } from '../lib/workReports'
 
 const NEWS_PREVIEW_COUNT = 3
 
 export function DashboardPage() {
+  const navigate = useNavigate()
   const { profile, tasks, news, setNews, events, setEvents, members, loadNotifications } = useAppData()
+  const [reportMissing, setReportMissing] = useState(null)
+  const cycleLabel = formatCycleDateCs(currentReportCycleKey())
   const myOpenTasks = useMemo(
     () => getMyAssignedOpenTasks(tasks, profile),
     [tasks, profile]
@@ -32,6 +35,26 @@ export function DashboardPage() {
   const canEditNews = canManageNews(profile.layer)
   const admin = isAdmin(profile.layer)
 
+  useEffect(() => {
+    if (!profile?.id) return
+    let cancelled = false
+    ;(async () => {
+      const { data } = await supabase
+        .from('work_reports')
+        .select('created_at')
+        .eq('author_id', profile.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+      if (cancelled) return
+      const last = data?.[0]?.created_at
+      const cycleStart = cycleStartDate()
+      setReportMissing(!last || new Date(last) < cycleStart)
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [profile?.id])
+
   const isCellScoped = ['vedouci', 'clen'].includes(profile.layer)
   const profileBuckets = (profile.memberships ?? []).map(m => m.bucket)
   const taskInProfileBuckets = (t) => profileBuckets.includes(t.bucket_target)
@@ -42,8 +65,10 @@ export function DashboardPage() {
     canViewerSeeTask(t, profile)
   )
   const deleteNews = async (id) => {
-    await supabase.from('news').delete().eq('id', id)
+    const { data, error } = await supabase.from('news').delete().eq('id', id).select('id')
+    if (error || !data?.length) return false
     setNews(prev => prev.filter(n => n.id !== id))
+    return true
   }
 
   const addNews = async () => {
@@ -85,112 +110,122 @@ export function DashboardPage() {
   return (
     <div className="animate-fade-in">
       <div className="mb-6">
-        <div className="text-[22px] font-extrabold mb-1">
-          Vítej zpět, {profile.name.split(' ')[0]} 👋
-        </div>
-        <div className="font-mono text-[11px] text-ctrl-accent tracking-[2px] mt-1 max-[900px]:text-[10px]">"Take control before someone else does."</div>
+        <h2 className="text-[22px] font-semibold tracking-tight">
+          Vítej zpět, {profile.name.split(' ')[0]}
+        </h2>
+        <div className="text-[13px] text-ctrl-text3 mt-0.5">Přehled toho, co se v CTRL děje.</div>
       </div>
+
+      {reportMissing && (
+        <button
+          type="button"
+          onClick={() => navigate('/reporty')}
+          className="w-full text-left mb-6 p-4 bg-[rgb(var(--ctrl-warning)/0.07)] border border-[rgb(var(--ctrl-warning)/0.3)] transition-colors hover:bg-[rgb(var(--ctrl-warning)/0.11)] rounded-xl"
+        >
+          <div className="text-[12px] font-medium text-ctrl-warning mb-1">
+            Pracovní report chybí
+          </div>
+          <div className="text-[14px] font-semibold mb-1">
+            Ještě jsi neposlal/a report za cyklus od {cycleLabel}
+          </div>
+          <div className="text-[12px] text-ctrl-text2">
+            Otevři pracovní reporty a odešli ho. Tady uvidíš i to, komu dalšímu chybí.
+          </div>
+        </button>
+      )}
 
       <div className="grid grid-cols-4 gap-3 mb-6 max-[900px]:grid-cols-2 max-[900px]:gap-2">
-        <div className="p-5 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-accent relative overflow-hidden transition-all duration-[250ms] hover:border-ctrl-border2 hover:-translate-y-px max-[900px]:p-3.5">
-          <div className="font-mono text-4xl font-bold leading-none mb-1 max-[900px]:text-[26px] text-ctrl-accent">{totalOpen}</div>
-          <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">Otevřené úkoly</div>
-        </div>
-        <div className="p-5 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-success relative overflow-hidden transition-all duration-[250ms] hover:border-ctrl-border2 hover:-translate-y-px max-[900px]:p-3.5">
-          <div className="font-mono text-4xl font-bold leading-none mb-1 max-[900px]:text-[26px] text-ctrl-success">{totalDone}</div>
-          <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">Splněné úkoly</div>
-        </div>
-        <div className="p-5 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-warning relative overflow-hidden transition-all duration-[250ms] hover:border-ctrl-border2 hover:-translate-y-px max-[900px]:p-3.5">
-          <div className="font-mono text-4xl font-bold leading-none mb-1 max-[900px]:text-[26px] text-ctrl-warning">
-            {myOpenTasks.length}
+        {[
+          { value: totalOpen, label: 'Otevřené úkoly', icon: <IconTasks className="w-[18px] h-[18px]" />, tone: 'bg-ctrl-accent/15 text-ctrl-accent' },
+          { value: totalDone, label: 'Splněné úkoly', icon: <IconCheckCircle className="w-[18px] h-[18px]" />, tone: 'bg-ctrl-success/15 text-ctrl-success' },
+          { value: myOpenTasks.length, label: 'Moje úkoly', icon: <IconProfile className="w-[18px] h-[18px]" />, tone: 'bg-ctrl-violet/15 text-ctrl-violet' },
+          { value: activeMembers, label: 'Aktivní tento týden', icon: <IconActivity className="w-[18px] h-[18px]" />, tone: 'bg-ctrl-orange/15 text-ctrl-orange' },
+        ].map(stat => (
+          <div key={stat.label} className="p-5 bg-ctrl-panel border border-ctrl-border rounded-xl shadow-card flex items-start justify-between gap-3 max-[900px]:p-3.5">
+            <div className="min-w-0">
+              <div className="text-[28px] font-semibold leading-none tracking-tight text-ctrl-text max-[900px]:text-[24px] tabular-nums">{stat.value}</div>
+              <div className="text-[13px] text-ctrl-text2 mt-2">{stat.label}</div>
+            </div>
+            <span className={`w-9 h-9 shrink-0 rounded-lg flex items-center justify-center max-[900px]:w-8 max-[900px]:h-8 ${stat.tone}`}>
+              {stat.icon}
+            </span>
           </div>
-          <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">Moje úkoly</div>
-        </div>
-        <div className="p-5 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-info relative overflow-hidden transition-all duration-[250ms] hover:border-ctrl-border2 hover:-translate-y-px max-[900px]:p-3.5">
-          <div className="font-mono text-4xl font-bold leading-none mb-1 max-[900px]:text-[26px] text-ctrl-info">{activeMembers}</div>
-          <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">Aktivní tento týden</div>
-        </div>
+        ))}
       </div>
 
-      <div className="grid grid-cols-2 gap-5 max-[900px]:grid-cols-1 max-[900px]:gap-8">
+      <div className="grid grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] gap-5 max-[900px]:grid-cols-1 max-[900px]:gap-8">
         <section className="min-w-0">
           <div className="flex justify-between items-center gap-3 mb-3.5 max-[900px]:mb-4">
-            <Sec className="!mb-0">OZNÁMENÍ</Sec>
+            <Sec className="!mb-0">Oznámení</Sec>
             {canEditNews && (
-              <button className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 hover:-translate-y-px text-[10px] py-1.5 px-3 shrink-0" onClick={() => setShowAddNews(v => !v)}>+ PŘIDAT</button>
+              <button className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 text-[11px] py-1.5 px-3 shrink-0 rounded-lg" onClick={() => setShowAddNews(v => !v)}>+ Přidat</button>
             )}
           </div>
 
           {showAddNews && (
-            <div className="bg-ctrl-panel border border-ctrl-accent p-4 mb-3.5 animate-fade-in">
+            <div className="bg-ctrl-panel border border-ctrl-accent p-4 mb-3.5 animate-fade-in rounded-xl">
               <div className="flex gap-2.5 mb-2.5 flex-wrap">
-                <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]" placeholder="Nadpis..." value={newNews.title} onChange={e => setNewNews(p => ({ ...p, title: e.target.value }))} />
-                <input className="flex-1 min-w-[140px] max-w-[100px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]" placeholder="Tag..." value={newNews.tag} onChange={e => setNewNews(p => ({ ...p, tag: e.target.value }))} />
-                <select className="bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent" value={newNews.type} onChange={e => setNewNews(p => ({ ...p, type: e.target.value }))}>
+                <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg" placeholder="Nadpis..." value={newNews.title} onChange={e => setNewNews(p => ({ ...p, title: e.target.value }))} />
+                <input className="flex-1 min-w-[140px] max-w-[100px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg" placeholder="Tag..." value={newNews.tag} onChange={e => setNewNews(p => ({ ...p, tag: e.target.value }))} />
+                <select className="bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent rounded-lg" value={newNews.type} onChange={e => setNewNews(p => ({ ...p, type: e.target.value }))}>
                   <option value="accent">Modrá</option>
                   <option value="warn">Žlutá</option>
                   <option value="ok">Zelená</option>
                 </select>
               </div>
               <div className="flex gap-2.5 mb-2.5 flex-wrap">
-                <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]" placeholder="Text oznámení... (odkaz: [text](https://...))" value={newNews.body} onChange={e => setNewNews(p => ({ ...p, body: e.target.value }))} />
+                <textarea className="flex-1 min-w-[140px] min-h-[96px] resize-y bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans leading-relaxed outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg" placeholder="Text oznámení… (odrážky, **tučně**, odkaz: [text](https://…))" value={newNews.body} onChange={e => setNewNews(p => ({ ...p, body: e.target.value }))} />
               </div>
               <div className="flex gap-2">
-                <button className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 hover:-translate-y-px disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0" onClick={addNews} disabled={addingNews}>{addingNews ? 'PŘIDÁVÁM...' : 'PŘIDAT'}</button>
-                <button className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text" onClick={() => setShowAddNews(false)}>ZRUŠIT</button>
+                <button className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 rounded-lg" onClick={addNews} disabled={addingNews}>{addingNews ? 'Přidávám...' : 'Přidat'}</button>
+                <button className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg" onClick={() => setShowAddNews(false)}>Zrušit</button>
               </div>
             </div>
           )}
 
-          {news.slice(0, NEWS_PREVIEW_COUNT).map(n => (
-            <div key={n.id} className="py-4 px-5 flex gap-3 bg-ctrl-panel border border-ctrl-border mb-2.5 transition-all duration-200 animate-slide-in hover:border-ctrl-border2 max-[900px]:py-4 max-[900px]:px-4 max-[900px]:gap-3.5 max-[900px]:mb-3">
-              <div className={cn('w-[7px] h-[7px] mt-[5px] shrink-0', newsDotCls(n.type))} />
-              <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-bold mb-0.5 max-[900px]:text-sm max-[900px]:leading-snug max-[900px]:mb-1">{n.title}</div>
-                <TextWithLinks text={n.body} className="text-xs text-ctrl-text2 leading-normal max-[900px]:text-[13px] max-[900px]:leading-relaxed" />
-                <div className="font-mono text-[9px] text-ctrl-text3 mt-1 tracking-wide max-[900px]:text-[10px] max-[900px]:mt-2">{formatDate(n.created_at)} · {n.tag}</div>
-              </div>
-              {canEditNews && <div className="text-[11px] text-ctrl-text3 cursor-pointer ml-auto py-0.5 px-1.5 transition-colors duration-200 shrink-0 hover:text-ctrl-danger" onClick={() => deleteNews(n.id)}>✕</div>}
-            </div>
-          ))}
+          <div className="flex flex-col gap-2.5">
+            {news.slice(0, NEWS_PREVIEW_COUNT).map(n => (
+              <NewsItem key={n.id} item={n} canDelete={canEditNews} onDelete={deleteNews} />
+            ))}
+          </div>
           {news.length === 0 && <div className="text-ctrl-text2 text-xs py-2">Žádná oznámení.</div>}
           {news.length > NEWS_PREVIEW_COUNT && (
             <button
               type="button"
               onClick={() => setNewsListOpen(true)}
-              className="mt-1 font-mono text-[10px] tracking-[2px] uppercase text-ctrl-accent bg-transparent border-0 cursor-pointer p-0 hover:text-ctrl-text transition-colors duration-200"
+              className="mt-3 text-[13px] font-medium text-ctrl-accent bg-transparent border-0 cursor-pointer p-0 hover:text-ctrl-text transition-colors duration-200"
             >
-              {`Zobrazit více (${news.length})`}
+              {`Všechna oznámení (${news.length})`}
             </button>
           )}
         </section>
 
         <section className="min-w-0">
           <div className="flex justify-between items-center gap-3 mb-3.5 max-[900px]:mb-4">
-            <Sec className="!mb-0">KALENDÁŘ AKCÍ</Sec>
-            {admin && <button className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 hover:-translate-y-px text-[10px] py-1.5 px-3 shrink-0" onClick={() => setShowAddEvent(v => !v)}>+ PŘIDAT</button>}
+            <Sec className="!mb-0">Kalendář akcí</Sec>
+            {admin && <button className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 text-[11px] py-1.5 px-3 shrink-0 rounded-lg" onClick={() => setShowAddEvent(v => !v)}>+ Přidat</button>}
           </div>
 
           {showAddEvent && (
-            <div className="bg-ctrl-panel border border-ctrl-accent p-4 mb-3.5 animate-fade-in">
+            <div className="bg-ctrl-panel border border-ctrl-accent p-4 mb-3.5 animate-fade-in rounded-xl">
               <div className="flex gap-2.5 mb-2.5 flex-wrap">
-                <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]" placeholder="Název akce..." value={newEvent.title} onChange={e => setNewEvent(p => ({ ...p, title: e.target.value }))} />
-                <select className="bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent" value={newEvent.type} onChange={e => setNewEvent(p => ({ ...p, type: e.target.value }))}>
+                <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg" placeholder="Název akce..." value={newEvent.title} onChange={e => setNewEvent(p => ({ ...p, title: e.target.value }))} />
+                <select className="bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent rounded-lg" value={newEvent.type} onChange={e => setNewEvent(p => ({ ...p, type: e.target.value }))}>
                   <option value="event">Akce</option>
                   <option value="deadline">Deadline</option>
                   <option value="meeting">Schůzka</option>
                 </select>
               </div>
               <div className="flex gap-2.5 mb-2.5 flex-wrap">
-                <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]" type="date" value={newEvent.date} onChange={e => setNewEvent(p => ({ ...p, date: e.target.value }))} />
-                <input className="flex-1 min-w-[140px] max-w-[120px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]" type="time" value={newEvent.time} onChange={e => setNewEvent(p => ({ ...p, time: e.target.value }))} />
+                <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg" type="date" value={newEvent.date} onChange={e => setNewEvent(p => ({ ...p, date: e.target.value }))} />
+                <input className="flex-1 min-w-[140px] max-w-[120px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg" type="time" value={newEvent.time} onChange={e => setNewEvent(p => ({ ...p, time: e.target.value }))} />
               </div>
               <div className="flex gap-2.5 mb-2.5 flex-wrap">
-                <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]" placeholder="Popis..." value={newEvent.description} onChange={e => setNewEvent(p => ({ ...p, description: e.target.value }))} />
+                <input className="flex-1 min-w-[140px] bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg" placeholder="Popis..." value={newEvent.description} onChange={e => setNewEvent(p => ({ ...p, description: e.target.value }))} />
               </div>
               <div className="flex gap-2">
-                <button className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 hover:-translate-y-px" onClick={addEvent}>PŘIDAT</button>
-                <button className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text" onClick={() => setShowAddEvent(false)}>ZRUŠIT</button>
+                <button className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 rounded-lg" onClick={addEvent}>Přidat</button>
+                <button className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg" onClick={() => setShowAddEvent(false)}>Zrušit</button>
               </div>
             </div>
           )}
@@ -198,13 +233,6 @@ export function DashboardPage() {
           <EventsCalendar events={events} onSelectEvent={setSelectedEvent} />
         </section>
       </div>
-
-      <section className="mt-8">
-        <Sec>ČLÁNKY</Sec>
-        <div className="flex flex-col items-center justify-center py-12 px-6 bg-ctrl-panel border border-ctrl-border border-dashed text-center gap-2">
-          <div className="font-mono text-[10px] tracking-[3px] uppercase text-ctrl-text3">Články se chystají</div>
-        </div>
-      </section>
 
       {selectedEvent && (
         <EventModal event={selectedEvent} onClose={() => setSelectedEvent(null)} />

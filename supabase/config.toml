@@ -15,3 +15,12 @@ verify_jwt = true
 
 [functions.create-member]
 verify_jwt = true
+
+[functions.finalize-document-signature]
+verify_jwt = true
+
+[functions.document-public-action]
+verify_jwt = false
+
+[functions.admin-document-action]
+verify_jwt = true

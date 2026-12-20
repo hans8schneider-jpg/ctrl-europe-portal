@@ -22,9 +22,8 @@ function MyTaskRow({ task, profile, onOpen }) {
       role="button"
       tabIndex={0}
       className={cn(
-        'group py-4 px-5 flex items-start gap-3.5 mb-2.5 rounded-md border transition-all duration-200 cursor-pointer',
-        'bg-ctrl-panel border-ctrl-border border-l-[3px] border-l-ctrl-warning hover:border-ctrl-border2',
-        'hover:-translate-y-px hover:shadow-[0_4px_20px_rgba(0,0,0,0.25)]'
+        'group py-4 px-5 flex items-start gap-3.5 mb-2 rounded-xl border transition-colors duration-150 cursor-pointer',
+        'bg-ctrl-panel border-ctrl-border hover:border-ctrl-border2 hover:bg-ctrl-panel2/60'
       )}
       onClick={() => onOpen(task)}
       onKeyDown={e => {
@@ -35,7 +34,7 @@ function MyTaskRow({ task, profile, onOpen }) {
       }}
     >
       <div className="flex-1 min-w-0">
-        <div className="text-[14px] font-semibold leading-snug text-ctrl-text group-hover:text-white transition-colors duration-200 mb-1">
+        <div className="text-[14px] font-semibold leading-snug text-ctrl-text transition-colors duration-200 mb-1">
           {task.name}
         </div>
         {task.description && (
@@ -43,16 +42,16 @@ function MyTaskRow({ task, profile, onOpen }) {
             {task.description}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-ctrl-text2 tracking-wide">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ctrl-text2">
           {bucket && (
             <span>
-              <span className="text-ctrl-text3 uppercase text-[9px] mr-1">Buňka</span>
+              <span className="text-ctrl-text3 text-[11px] mr-1">Buňka</span>
               {bucket}
             </span>
           )}
           {task.due && (
             <span>
-              <span className="text-ctrl-text3 uppercase text-[9px] mr-1">Termín</span>
+              <span className="text-ctrl-text3 text-[11px] mr-1">Termín</span>
               {task.due}
             </span>
           )}
@@ -93,7 +92,7 @@ export function MyTasksPage() {
 
       {myOpenTasks.length > 0 ? (
         <>
-          <div className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text3 mb-4">
+          <div className="text-[11px] text-ctrl-text3 mb-4">
             {myOpenTasks.length}{' '}
             {myOpenTasks.length === 1 ? 'úkol' : myOpenTasks.length < 5 ? 'úkoly' : 'úkolů'}
           </div>
@@ -102,8 +101,8 @@ export function MyTasksPage() {
           ))}
         </>
       ) : (
-        <div className="py-12 px-6 text-center rounded-md border border-dashed border-ctrl-warning/30 bg-[rgba(255,184,0,0.04)]">
-          <div className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-warning mb-2">
+        <div className="py-12 px-6 text-center rounded-md border border-dashed border-ctrl-warning/30 bg-[rgb(var(--ctrl-warning)/0.04)]">
+          <div className="text-[11px] text-ctrl-warning mb-2">
             Žádné přiřazené úkoly
           </div>
           <p className="text-[13px] text-ctrl-text2">

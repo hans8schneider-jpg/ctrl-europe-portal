@@ -22,7 +22,7 @@ function NotificationInfoDialog({ onClose }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[var(--mobile-nav-h,70px)]"
       onClick={onClose}
     >
       <div
@@ -41,7 +41,7 @@ function NotificationInfoDialog({ onClose }) {
           >
             ×
           </button>
-          <div id="notification-info-title" className="font-mono text-[9px] tracking-[3px] uppercase text-ctrl-text2 pr-10">
+          <div id="notification-info-title" className="text-[11px] text-ctrl-text2 pr-10">
             Jak oznámení fungují
           </div>
         </div>
@@ -107,7 +107,7 @@ function NotificationTypeRow({
       <div className="flex-1 min-w-0">
         <span className="text-[13px] font-medium text-ctrl-text">{label}</span>
         {pushOnly && (
-          <span className="ml-2 font-mono text-[9px] tracking-wide uppercase text-ctrl-text3">
+          <span className="ml-2 text-[11px] text-ctrl-text3">
             jen push
           </span>
         )}
@@ -123,7 +123,7 @@ function NotificationTypeRow({
         </div>
         <div className="w-12 flex justify-center">
           {pushOnly ? (
-            <span className="font-mono text-[11px] text-ctrl-text3 leading-[22px]">—</span>
+            <span className="text-[11px] text-ctrl-text3 leading-[22px]">—</span>
           ) : (
             <ToggleSwitch
               checked={inappChecked}
@@ -190,7 +190,7 @@ export function NotificationSettings({ profile }) {
   const pushToggleDisabled = !pushActive
 
   return (
-    <div className="bg-ctrl-panel border border-ctrl-border p-5">
+    <div className="bg-ctrl-panel border border-ctrl-border p-5 rounded-xl">
       <Sec>Oznámení</Sec>
 
       <PushNotifications
@@ -204,15 +204,15 @@ export function NotificationSettings({ profile }) {
         <button
           type="button"
           onClick={() => setInfoOpen(true)}
-          className="shrink-0 font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 bg-ctrl-bg2/50 cursor-pointer transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+          className="shrink-0 text-[11px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 bg-ctrl-bg2/50 cursor-pointer transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
         >
           Jak to funguje
         </button>
         <div className="flex items-center gap-3 shrink-0">
-          <span className="w-12 text-center font-mono text-[8px] tracking-[1px] uppercase text-ctrl-text2">
+          <span className="w-12 text-center text-[10px] text-ctrl-text2">
             Push
           </span>
-          <span className="w-12 text-center font-mono text-[8px] tracking-[1px] uppercase text-ctrl-text2">
+          <span className="w-12 text-center text-[10px] text-ctrl-text2">
             Zvonek
           </span>
         </div>
@@ -237,7 +237,7 @@ export function NotificationSettings({ profile }) {
       </div>
 
       {error && (
-        <div className="text-ctrl-danger font-mono text-[11px] mt-3">// {error}</div>
+        <div className="text-ctrl-danger text-[11px] mt-3">{error}</div>
       )}
 
       {infoOpen && <NotificationInfoDialog onClose={() => setInfoOpen(false)} />}

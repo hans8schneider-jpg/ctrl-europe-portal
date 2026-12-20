@@ -11,7 +11,7 @@ function StatusDot({ status, className }) {
     <span
       className={cn(
         'w-[7px] h-[7px] rounded-full shrink-0',
-        status === 'active' && 'bg-ctrl-success shadow-[0_0_6px_#00e5a0]',
+        status === 'active' && 'bg-ctrl-success',
         status === 'away' && 'bg-ctrl-warning',
         status === 'needs_help' && 'bg-ctrl-danger animate-pulse',
         className
@@ -116,7 +116,7 @@ export function StatusPicker({ value, onChange, disabled = false, className }) {
             }
           : { position: 'fixed', left: -9999, top: -9999, visibility: 'hidden', zIndex: 350 }
       }
-      className="bg-ctrl-panel border border-ctrl-border shadow-[0_12px_40px_rgba(0,0,0,0.45)] animate-fade-in"
+      className="bg-ctrl-panel border border-ctrl-border shadow-[0_12px_40px_rgba(0,0,0,0.45)] animate-fade-in rounded-lg"
     >
       {Object.entries(STATUS_CONFIG).map(([key, opt]) => {
         const selected = key === value
@@ -126,8 +126,8 @@ export function StatusPicker({ value, onChange, disabled = false, className }) {
               type="button"
               className={cn(
                 'w-full flex items-start gap-2.5 py-2.5 px-3 text-left border-0 bg-transparent cursor-pointer transition-colors duration-150',
-                'hover:bg-[rgba(42,107,255,0.06)]',
-                selected && 'bg-[rgba(42,107,255,0.08)]'
+                'hover:bg-[rgb(var(--ctrl-accent)/0.06)]',
+                selected && 'bg-[rgb(var(--ctrl-accent)/0.08)]'
               )}
               onClick={() => pick(key)}
             >
@@ -142,13 +142,13 @@ export function StatusPicker({ value, onChange, disabled = false, className }) {
                   {opt.label}
                 </span>
                 {opt.hint && (
-                  <span className="block font-mono text-[9px] text-ctrl-text2 tracking-wide mt-0.5 leading-snug">
+                  <span className="block text-[11px] text-ctrl-text2 mt-0.5 leading-snug">
                     {opt.hint}
                   </span>
                 )}
               </span>
               {selected && (
-                <span className={cn('font-mono text-[10px] shrink-0 mt-0.5', opt.textCls)} aria-hidden>
+                <span className={cn('text-[11px] shrink-0 mt-0.5', opt.textCls)} aria-hidden>
                   ✓
                 </span>
               )}
@@ -169,9 +169,9 @@ export function StatusPicker({ value, onChange, disabled = false, className }) {
         aria-expanded={open}
         aria-controls={listId}
         className={cn(
-          'w-full flex items-center gap-2.5 py-2.5 px-3 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text text-left transition-all duration-200',
+          'w-full flex items-center gap-2.5 py-2.5 px-3 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text text-left transition-all duration-200 rounded-lg',
           'hover:border-ctrl-border2 disabled:opacity-50 disabled:cursor-not-allowed',
-          open && 'border-ctrl-accent shadow-[0_0_0_2px_rgba(42,107,255,0.1)]'
+          open && 'border-ctrl-accent shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)]'
         )}
         onClick={() => !disabled && setOpen(o => !o)}
       >
@@ -181,7 +181,7 @@ export function StatusPicker({ value, onChange, disabled = false, className }) {
         </span>
         <span
           className={cn(
-            'font-mono text-[10px] text-ctrl-text2 transition-transform duration-200 shrink-0',
+            'text-[11px] text-ctrl-text2 transition-transform duration-200 shrink-0',
             open && 'rotate-180'
           )}
           aria-hidden

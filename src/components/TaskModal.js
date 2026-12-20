@@ -19,14 +19,23 @@ function DetailRow({ label, children }) {
   if (children == null || children === '') return null
   return (
     <div>
-      <div className="font-mono text-[9px] text-ctrl-text3 tracking-[2px] uppercase">{label}</div>
+      <div className="text-[11px] text-ctrl-text3">{label}</div>
       <div className="text-[13px] font-medium mt-0.5 text-ctrl-text leading-relaxed">{children}</div>
     </div>
   )
 }
 
+function MetaLine({ label, children }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-2.5 px-3">
+      <dt className="text-[12px] text-ctrl-text3 shrink-0">{label}</dt>
+      <dd className="text-[13px] font-medium text-ctrl-text text-right min-w-0 truncate">{children}</dd>
+    </div>
+  )
+}
+
 const fieldSelectCls =
-  'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans rounded outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)] cursor-pointer'
+  'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans rounded outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] cursor-pointer'
 
 export function TaskModal({
   task,
@@ -47,6 +56,7 @@ export function TaskModal({
   const [priority, setPriority] = useState('normal')
   const [metaSaving, setMetaSaving] = useState(false)
   const [metaError, setMetaError] = useState(null)
+  const [editingMeta, setEditingMeta] = useState(false)
 
   const canManage = canManageTasks(profile, task?.bucket_target || activeBucket)
   const canComment = profile?.layer !== 'pozorovatel'
@@ -76,6 +86,7 @@ export function TaskModal({
     setCommentDraft('')
     setMetaError(null)
     setCommentError(null)
+    setEditingMeta(false)
     loadComments()
   }, [task, loadComments])
 
@@ -149,6 +160,14 @@ export function TaskModal({
       return
     }
     if (data) onTaskUpdated?.(data)
+    setEditingMeta(false)
+  }
+
+  const cancelMetaEdit = () => {
+    setAssigneeId(task.assignee_id ? String(task.assignee_id) : '')
+    setPriority(task.priority || 'normal')
+    setMetaError(null)
+    setEditingMeta(false)
   }
 
   const addComment = async () => {
@@ -180,24 +199,73 @@ export function TaskModal({
     assigneeId !== (task.assignee_id ? String(task.assignee_id) : '') ||
     priority !== (task.priority || 'normal')
 
-  const sectionTitle = 'font-mono text-[10px] text-ctrl-text2 tracking-[2px] uppercase'
+  const sectionTitle = 'text-[11px] text-ctrl-text2'
   const ghostBtn =
-    'py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text'
+    'py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg'
+
+  const metaEditor = (
+    <>
+      <div>
+        <div className="text-[11px] text-ctrl-text3 mb-1.5">Přiřazeno</div>
+        <select
+          className={fieldSelectCls}
+          value={assigneeId}
+          onChange={e => setAssigneeId(e.target.value)}
+        >
+          <option value="">Nepřiřazeno</option>
+          {bucketMembers.map(m => (
+            <option key={m.id} value={m.id}>
+              {m.name}
+              {m.layer === 'vedouci' && m.bucket === (task.bucket_target || activeBucket)
+                ? ' · vedoucí'
+                : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <div className="text-[11px] text-ctrl-text3 mb-1.5">Priorita</div>
+        <select
+          className={fieldSelectCls}
+          value={priority}
+          onChange={e => setPriority(e.target.value)}
+        >
+          {PRIORITY_OPTIONS.map(p => (
+            <option key={p} value={p}>
+              {PRIORITY_LABELS[p]}
+            </option>
+          ))}
+        </select>
+      </div>
+      {metaError && <p className="text-[12px] text-ctrl-danger">{metaError}</p>}
+    </>
+  )
+
+  const saveMetaBtn = (
+    <button
+      type="button"
+      disabled={metaSaving || !metaDirty}
+      className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 rounded-lg"
+      onClick={saveMetadata}
+    >
+      {metaSaving ? 'Ukládám…' : 'Uložit změny'}
+    </button>
+  )
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[70px]"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:z-[350] max-[900px]:p-0 max-[900px]:bg-ctrl-panel"
       onClick={onClose}
     >
       <div
-        className="bg-ctrl-panel border border-ctrl-border rounded-lg w-full max-w-[780px] max-h-[88vh] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.6)] flex flex-col"
+        className="bg-ctrl-panel border border-ctrl-border rounded-lg w-full max-w-[780px] max-h-[88vh] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.6)] flex flex-col max-[900px]:h-full max-[900px]:max-h-none max-[900px]:max-w-none max-[900px]:rounded-none max-[900px]:border-0 max-[900px]:shadow-none"
         onClick={e => e.stopPropagation()}
       >
         {/* Hlavička: stav, název */}
-        <div className="relative px-6 pt-5 pb-4 border-b border-ctrl-border">
+        <div className="relative px-6 pt-5 pb-4 border-b border-ctrl-border max-[900px]:px-4 max-[900px]:pt-[max(1rem,env(safe-area-inset-top))]">
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded bg-transparent border border-ctrl-border text-ctrl-text2 text-lg leading-none cursor-pointer transition-colors hover:border-ctrl-text2 hover:text-ctrl-text"
+            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded bg-transparent border border-ctrl-border text-ctrl-text2 text-lg leading-none cursor-pointer transition-colors hover:border-ctrl-text2 hover:text-ctrl-text max-[900px]:top-[max(0.75rem,env(safe-area-inset-top))] max-[900px]:right-3 max-[900px]:w-9 max-[900px]:h-9"
             aria-label="Zavřít"
           >
             ×
@@ -207,24 +275,24 @@ export function TaskModal({
             <div className="flex flex-wrap items-center gap-2 mb-2.5">
               <span
                 className={cn(
-                  'font-mono text-[9px] py-1 px-2.5 tracking-[1.5px] uppercase',
+                  'text-[11px] py-1 px-2.5',
                   task.done
-                    ? 'bg-[rgba(0,229,160,0.12)] text-ctrl-success'
-                    : 'bg-[rgba(42,107,255,0.12)] text-ctrl-accent'
+                    ? 'bg-[rgb(var(--ctrl-success)/0.12)] text-ctrl-success'
+                    : 'bg-[rgb(var(--ctrl-accent)/0.12)] text-ctrl-accent'
                 )}
               >
                 {task.done ? 'Splněno' : 'Otevřený'}
               </span>
               {tagLabel && <span className={tagCls[task.tag] || tagCls.other}>{tagLabel}</span>}
               {task.bucket_target && task.bucket_target !== 'all' && (
-                <span className="font-mono text-[10px] text-ctrl-text3 tracking-[1px] uppercase">
+                <span className="text-[11px] text-ctrl-text3">
                   {task.bucket_target}
                 </span>
               )}
             </div>
             <h2
               className={cn(
-                'font-sans text-xl font-bold leading-snug tracking-normal text-ctrl-text',
+                'font-sans text-xl font-bold leading-snug tracking-normal text-ctrl-text max-[900px]:text-lg',
                 task.done && 'line-through text-ctrl-text2'
               )}
             >
@@ -234,9 +302,41 @@ export function TaskModal({
         </div>
 
         {/* Tělo: vlevo obsah, vpravo vlastnosti */}
-        <div className="flex-1 min-h-0 overflow-y-auto md:overflow-hidden grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_240px]">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain min-[901px]:overflow-hidden grid grid-cols-1 content-start min-[901px]:grid-cols-[minmax(0,1fr)_240px]">
           {/* Levý sloupec */}
-          <div className="px-6 py-5 md:overflow-y-auto flex flex-col gap-6 min-w-0">
+          <div className="px-6 py-5 min-[901px]:overflow-y-auto flex flex-col gap-6 min-w-0 max-[900px]:px-4 max-[900px]:py-4 max-[900px]:gap-5">
+            {/* Mobil: kompaktní přehled vlastností místo formuláře */}
+            <section className="min-[901px]:hidden rounded-lg border border-ctrl-border bg-ctrl-bg2/40 overflow-hidden">
+              {editingMeta && canManage ? (
+                <div className="p-3 flex flex-col gap-3">
+                  {metaEditor}
+                  <div className="flex gap-2 justify-end">
+                    <button type="button" className={ghostBtn} onClick={cancelMetaEdit}>
+                      Zrušit
+                    </button>
+                    {saveMetaBtn}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <dl className="divide-y divide-ctrl-border">
+                    <MetaLine label="Přiřazeno">{assigneeName || 'Nepřiřazeno'}</MetaLine>
+                    <MetaLine label="Priorita">{priorityLabel}</MetaLine>
+                    {task.due && <MetaLine label="Termín">{task.due}</MetaLine>}
+                  </dl>
+                  {canManage && (
+                    <button
+                      type="button"
+                      className="w-full py-2.5 text-[12px] font-semibold text-ctrl-accent bg-transparent border-0 border-t border-ctrl-border cursor-pointer font-sans"
+                      onClick={() => setEditingMeta(true)}
+                    >
+                      Upravit
+                    </button>
+                  )}
+                </>
+              )}
+            </section>
+
             <section>
               <h3 className={cn(sectionTitle, 'mb-2')}>Popis</h3>
               {task.description ? (
@@ -244,7 +344,7 @@ export function TaskModal({
                   {task.description}
                 </p>
               ) : (
-                <p className="text-[13px] text-ctrl-text3 italic">Bez popisu</p>
+                <p className="text-[13px] text-ctrl-text3">Bez popisu</p>
               )}
             </section>
 
@@ -257,9 +357,9 @@ export function TaskModal({
               </h3>
 
               {commentsLoading ? (
-                <p className="text-[12px] text-ctrl-text3 italic">Načítám…</p>
+                <p className="text-[12px] text-ctrl-text3">Načítám…</p>
               ) : comments.length === 0 ? (
-                <p className="text-[12px] text-ctrl-text3 italic mb-3">Zatím žádné komentáře.</p>
+                <p className="text-[12px] text-ctrl-text3 mb-3">Zatím žádné komentáře.</p>
               ) : (
                 <ul className="flex flex-col gap-2.5 mb-4">
                   {comments.map(c => {
@@ -281,7 +381,7 @@ export function TaskModal({
                           <span className="text-[12px] font-semibold text-ctrl-text">
                             {author?.name || 'Člen'}
                           </span>
-                          <span className="font-mono text-[9px] text-ctrl-text3 shrink-0">
+                          <span className="text-[11px] text-ctrl-text3 shrink-0">
                             {time}
                           </span>
                         </div>
@@ -296,81 +396,49 @@ export function TaskModal({
 
               {canComment && (
                 <div className="flex flex-col gap-2">
-                  <textarea
-                    className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)] min-h-[72px] resize-y rounded"
-                    placeholder="Napiš interní komentář…"
-                    value={commentDraft}
-                    onChange={e => setCommentDraft(e.target.value)}
-                    rows={3}
-                  />
+                  <div className="flex items-end gap-2">
+                    <textarea
+                      className="flex-1 min-w-0 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] min-h-[38px] resize-none rounded-lg max-[900px]:text-[16px]"
+                      placeholder="Napiš interní komentář…"
+                      value={commentDraft}
+                      onChange={e => setCommentDraft(e.target.value)}
+                      rows={commentDraft.includes('\n') || commentDraft.length > 50 ? 3 : 1}
+                    />
+                    <button
+                      type="button"
+                      disabled={commentSaving || !commentDraft.trim()}
+                      className={cn(ghostBtn, 'shrink-0 disabled:opacity-40')}
+                      onClick={addComment}
+                    >
+                      {commentSaving ? 'Odesílám…' : 'Odeslat'}
+                    </button>
+                  </div>
                   {commentError && <p className="text-[12px] text-ctrl-danger">{commentError}</p>}
-                  <button
-                    type="button"
-                    disabled={commentSaving || !commentDraft.trim()}
-                    className={cn(ghostBtn, 'self-end disabled:opacity-40 !py-2 !px-4 !text-[10px]')}
-                    onClick={addComment}
-                  >
-                    {commentSaving ? 'ODESÍLÁM…' : 'PŘIDAT KOMENTÁŘ'}
-                  </button>
                 </div>
               )}
             </section>
+
+            <div className="min-[901px]:hidden text-[11px] text-ctrl-text3 leading-relaxed">
+              Vytvořeno {createdLabel || '—'}
+              {creator?.name && ` · ${creator.name}`}
+              {task.done && task.completed_at && (
+                <div>
+                  Splněno {formatDate(task.completed_at)}
+                  {completor?.name && ` · ${completor.name}`}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Pravý sloupec: vlastnosti */}
-          <aside className="px-5 py-5 border-t md:border-t-0 md:border-l border-ctrl-border bg-ctrl-bg2/30 md:overflow-y-auto flex flex-col gap-5">
+          <aside className="hidden min-[901px]:flex px-5 py-5 border-l border-ctrl-border bg-ctrl-bg2/30 overflow-y-auto flex-col gap-5">
             <section className="flex flex-col gap-4">
               <h3 className={sectionTitle}>Detaily</h3>
 
               {canManage ? (
                 <>
-                  <div>
-                    <div className="font-mono text-[9px] text-ctrl-text3 tracking-[2px] uppercase mb-1.5">
-                      Přiřazeno
-                    </div>
-                    <select
-                      className={fieldSelectCls}
-                      value={assigneeId}
-                      onChange={e => setAssigneeId(e.target.value)}
-                    >
-                      <option value="">Nepřiřazeno</option>
-                      {bucketMembers.map(m => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                          {m.layer === 'vedouci' && m.bucket === (task.bucket_target || activeBucket)
-                            ? ' · vedoucí'
-                            : ''}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <div className="font-mono text-[9px] text-ctrl-text3 tracking-[2px] uppercase mb-1.5">
-                      Priorita
-                    </div>
-                    <select
-                      className={fieldSelectCls}
-                      value={priority}
-                      onChange={e => setPriority(e.target.value)}
-                    >
-                      {PRIORITY_OPTIONS.map(p => (
-                        <option key={p} value={p}>
-                          {PRIORITY_LABELS[p]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  {metaError && <p className="text-[12px] text-ctrl-danger">{metaError}</p>}
-                  {metaDirty && (
-                    <button
-                      type="button"
-                      disabled={metaSaving}
-                      className="border-0 py-2 px-4 text-[10px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50"
-                      onClick={saveMetadata}
-                    >
-                      {metaSaving ? 'UKLÁDÁM…' : 'ULOŽIT ZMĚNY'}
-                    </button>
-                  )}
+                  {metaEditor}
+                  {metaDirty && saveMetaBtn}
                 </>
               ) : (
                 <>
@@ -402,22 +470,27 @@ export function TaskModal({
           </aside>
         </div>
 
-        <div className="px-6 py-3.5 border-t border-ctrl-border flex gap-2.5 justify-end">
-          <button type="button" className={ghostBtn} onClick={onClose}>
-            ZAVŘÍT
+        <div
+          className={cn(
+            'px-6 py-3.5 border-t border-ctrl-border flex gap-2.5 justify-end max-[900px]:px-4 max-[900px]:pb-[max(0.875rem,env(safe-area-inset-bottom))]',
+            !canToggle && 'max-[900px]:hidden'
+          )}
+        >
+          <button type="button" className={cn(ghostBtn, 'max-[900px]:hidden')} onClick={onClose}>
+            Zavřít
           </button>
           {canToggle && (
             <button
               type="button"
               className={cn(
-                'py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200',
+                'py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 rounded-lg max-[900px]:flex-1 max-[900px]:py-3',
                 task.done
                   ? 'bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text'
                   : 'border-0 bg-ctrl-success text-black hover:opacity-90'
               )}
               onClick={() => onToggle?.(task)}
             >
-              {task.done ? 'OZNAČIT JAKO OTEVŘENÝ' : 'OZNAČIT JAKO SPLNĚNÝ'}
+              {task.done ? 'Označit jako otevřený' : 'Označit jako splněný'}
             </button>
           )}
         </div>

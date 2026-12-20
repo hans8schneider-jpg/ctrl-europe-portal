@@ -1,24 +1,24 @@
 import { cn } from '../lib/utils'
 
 export const priorityCls = {
-  low: cn('font-mono text-[9px] py-0.5 px-2 tracking-wide uppercase shrink-0', 'bg-ctrl-panel2 text-ctrl-text3'),
-  normal: cn('font-mono text-[9px] py-0.5 px-2 tracking-wide uppercase shrink-0', 'bg-ctrl-panel2 text-ctrl-text2'),
-  high: cn('font-mono text-[9px] py-0.5 px-2 tracking-wide uppercase shrink-0', 'bg-[rgba(255,184,0,0.12)] text-ctrl-warning'),
-  urgent: cn('font-mono text-[9px] py-0.5 px-2 tracking-wide uppercase shrink-0', 'bg-[rgba(255,51,102,0.12)] text-ctrl-danger'),
+  low: cn('text-[11px] py-0.5 px-2 shrink-0', 'bg-ctrl-panel2 text-ctrl-text3'),
+  normal: cn('text-[11px] py-0.5 px-2 shrink-0', 'bg-ctrl-panel2 text-ctrl-text2'),
+  high: cn('text-[11px] py-0.5 px-2 shrink-0', 'bg-[rgb(var(--ctrl-warning)/0.12)] text-ctrl-warning'),
+  urgent: cn('text-[11px] py-0.5 px-2 shrink-0', 'bg-[rgb(var(--ctrl-danger)/0.12)] text-ctrl-danger'),
 }
 
 export const tagCls = {
-  podcast: cn('font-mono text-[9px] py-0.5 px-2 tracking-wide uppercase shrink-0', 'bg-[rgba(180,79,255,0.12)] text-[#b44fff]'),
-  research: cn('font-mono text-[9px] py-0.5 px-2 tracking-wide uppercase shrink-0', 'bg-[rgba(0,229,160,0.1)] text-ctrl-success'),
-  social: cn('font-mono text-[9px] py-0.5 px-2 tracking-wide uppercase shrink-0', 'bg-[rgba(255,184,0,0.1)] text-ctrl-warning'),
-  event: cn('font-mono text-[9px] py-0.5 px-2 tracking-wide uppercase shrink-0', 'bg-[rgba(255,51,102,0.1)] text-ctrl-danger'),
-  other: cn('font-mono text-[9px] py-0.5 px-2 tracking-wide uppercase shrink-0', 'bg-ctrl-panel2 text-ctrl-text2'),
+  podcast: cn('text-[11px] py-0.5 px-2 shrink-0', 'bg-ctrl-violet/[0.12] text-ctrl-violet'),
+  research: cn('text-[11px] py-0.5 px-2 shrink-0', 'bg-[rgb(var(--ctrl-success)/0.1)] text-ctrl-success'),
+  social: cn('text-[11px] py-0.5 px-2 shrink-0', 'bg-[rgb(var(--ctrl-warning)/0.1)] text-ctrl-warning'),
+  event: cn('text-[11px] py-0.5 px-2 shrink-0', 'bg-[rgb(var(--ctrl-danger)/0.1)] text-ctrl-danger'),
+  other: cn('text-[11px] py-0.5 px-2 shrink-0', 'bg-ctrl-panel2 text-ctrl-text2'),
 }
 
 export const eventTypeCls = {
-  event: cn('font-mono text-[9px] py-0.5 px-[7px] tracking-wide uppercase shrink-0', 'bg-[rgba(42,107,255,0.12)] text-ctrl-accent'),
-  deadline: cn('font-mono text-[9px] py-0.5 px-[7px] tracking-wide uppercase shrink-0', 'bg-[rgba(255,51,102,0.1)] text-ctrl-danger'),
-  meeting: cn('font-mono text-[9px] py-0.5 px-[7px] tracking-wide uppercase shrink-0', 'bg-[rgba(0,229,160,0.1)] text-ctrl-success'),
+  event: cn('text-[11px] py-0.5 px-[7px] shrink-0', 'bg-[rgb(var(--ctrl-accent)/0.12)] text-ctrl-accent'),
+  deadline: cn('text-[11px] py-0.5 px-[7px] shrink-0', 'bg-ctrl-orange/[0.12] text-ctrl-orange'),
+  meeting: cn('text-[11px] py-0.5 px-[7px] shrink-0', 'bg-[rgb(var(--ctrl-success)/0.1)] text-ctrl-success'),
 }
 
 export const lastSeenCls = (kind) => ({
@@ -41,7 +41,7 @@ export const STATUS_OPT_CLS = {
 }
 
 export const STATUS_BADGE_CLS = {
-  active: 'bg-ctrl-success shadow-[0_0_6px_#00e5a0]',
+  active: 'bg-ctrl-success',
   away: 'bg-ctrl-warning',
   needs_help: 'bg-ctrl-danger animate-pulse',
 }

@@ -19,12 +19,12 @@ export const ROLE_LABELS = {
 }
 
 export const ROLE_BADGE_CLS = {
-  admin: 'bg-[rgba(255,51,102,0.12)] text-ctrl-danger',
+  admin: 'bg-[rgb(var(--ctrl-danger)/0.12)] text-ctrl-danger',
   developer: 'bg-[rgba(0,212,255,0.12)] text-ctrl-info',
   predsednictvo: 'bg-[rgba(180,79,255,0.12)] text-[#b44fff]',
   zastupce_predsednictva: 'bg-[rgba(119,68,255,0.12)] text-[#7744ff]',
-  vedouci: 'bg-[rgba(42,107,255,0.12)] text-ctrl-accent',
-  clen: 'bg-[rgba(0,229,160,0.12)] text-ctrl-success',
+  vedouci: 'bg-[rgb(var(--ctrl-accent)/0.12)] text-ctrl-accent',
+  clen: 'bg-[rgb(var(--ctrl-success)/0.12)] text-ctrl-success',
   pozorovatel: 'bg-ctrl-panel2 text-ctrl-text2',
 }
 

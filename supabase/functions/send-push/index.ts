@@ -103,6 +103,14 @@ function notificationUrl(notification: NotificationRow, portalUrl: string) {
     return `${base}/chat/skupina/${refId}`;
   }
 
+  if (type === "work_report" || type === "work_report_reminder") {
+    return `${base}/reporty`;
+  }
+
+  if (type === "document") {
+    return `${base}/profil`;
+  }
+
   if ((type === "task" || type === "mention" || type === "chat") && bucketTarget) {
     return `${base}/bunka/${bucketToSlug(bucketTarget)}`;
   }
@@ -205,7 +213,14 @@ Deno.serve(async (req) => {
       continue;
     }
 
-    if (notification.created_by && String(notification.created_by) === String(row.user_id)) {
+    const targetedAtThisUser =
+      notification.user_target &&
+      String(notification.user_target) === String(row.user_id);
+    if (
+      notification.created_by &&
+      String(notification.created_by) === String(row.user_id) &&
+      !targetedAtThisUser
+    ) {
       skipped += 1;
       continue;
     }

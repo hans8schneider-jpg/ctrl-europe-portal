@@ -17,6 +17,8 @@ import { PeoplePage } from './pages/PeoplePage'
 import { FirstLoginOnboarding } from './components/FirstLoginOnboarding'
 import { canAccessAdminPanel } from './lib/permissions'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
+import { PublicDocumentPage } from './pages/PublicDocumentPage'
+import { WorkReportsPage } from './pages/WorkReportsPage'
 import { isDocsHost } from './docs/hosts'
 import { DocsApp } from './docs/DocsApp'
 
@@ -26,7 +28,7 @@ function LoadingScreen() {
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-ctrl-bg gap-4">
       <img src="/ctrl_logo_bez_pozadi.png" alt="CTRL" className="h-20 w-auto" />
-      <div className="font-mono text-[11px] tracking-[3px] text-ctrl-text2 uppercase animate-pulse-slow">Načítám portál...</div>
+      <div className="text-[11px] text-ctrl-text2 animate-pulse-slow">Načítám portál...</div>
     </div>
   )
 }
@@ -66,6 +68,7 @@ function AuthenticatedApp() {
         <Route path="moje-ukoly" element={<MyTasksPage />} />
         <Route path="bunka/:slug" element={<BucketPage />} />
         <Route path="profil" element={<ProfilePage />} />
+        <Route path="reporty" element={<WorkReportsPage />} />
         <Route path="admin" element={<AdminRoute />} />
         <Route path="uzivatele" element={<Navigate to="/admin" replace />} />
         <Route path="newsletter" element={<NewsletterRoute />} />
@@ -116,7 +119,19 @@ function LegacyChatRedirect() {
 
 function PortalGate({ session, authLoading, recovery, onRecoveryDone }) {
   const navigate = useNavigate()
-  const onReset = window.location.pathname === '/obnovit-heslo'
+  const pathname = window.location.pathname
+  const onReset = pathname === '/obnovit-heslo'
+  const onPublicDoc = pathname.startsWith('/dokument/')
+
+  if (onPublicDoc) {
+    return (
+      <Routes>
+        <Route path="/dokument/:token" element={<PublicDocumentPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    )
+  }
+
   if (onReset || recovery) {
     return (
       <ResetPasswordPage
