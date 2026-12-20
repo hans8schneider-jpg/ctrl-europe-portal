@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { useAppData } from '../context/AppDataContext'
-import { Sec } from '../components/ui/Sec'
 import { ChatUserAvatar } from '../components/ChatUserAvatar'
 import { ChatPersonCard } from '../components/ChatPersonCard'
 import { autosizeTextarea, cn, getInitials, isUserOnline } from '../lib/utils'
@@ -11,6 +10,8 @@ import { canEditMessage, formatChatDayLabel, formatMessageTimeLabel, messageDayK
 import { buildReplySnapshot } from '../lib/messageReply'
 import { MessageReplyQuote, ReplyComposerBanner } from '../components/MessageReplyQuote'
 import { PinnedMessageBanner } from '../components/PinnedMessageBanner'
+import { RichText } from '../components/RichText'
+import { IconMore, IconSend, IconSmile } from '../components/icons/NavIcons'
 import { bucketDotCls } from '../constants/buckets'
 import { ensureDirectConversation, fetchPartnerReadAt, findDirectConversation, markDirectConversationRead } from '../lib/directChat'
 import { createGroupConversation, listMyGroupConversations, updateGroupMembers } from '../lib/groupChat'
@@ -33,26 +34,6 @@ const GROUP_ORDER = [
   'Marketing',
   'Technologie',
 ]
-
-function linkify(text, mine) {
-  if (!text) return null
-  return text.split(/(https?:\/\/\S+)/g).map((part, index) => {
-    if (!/^https?:\/\//.test(part)) return part
-    return (
-      <a
-        key={index}
-        href={part}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={mine
-          ? 'text-white underline break-all'
-          : 'text-ctrl-accent underline hover:text-ctrl-accent2 break-all'}
-      >
-        {part}
-      </a>
-    )
-  })
-}
 
 function teamNames(member) {
   const names = (member.memberships ?? []).map(m => m.bucket).filter(Boolean)
@@ -156,16 +137,16 @@ function PersonRow({ member, active, picked, creatingGroup, unread = 0, onClick 
       aria-pressed={creatingGroup ? picked : undefined}
       aria-label={showUnread ? `${member.name}, ${unreadLabel(unread)}` : undefined}
       className={cn(
-        'relative w-full text-left pl-3 pr-7 py-2.5 flex items-center gap-2.5 border-0 cursor-pointer bg-transparent transition-colors duration-150',
+        'relative w-full text-left pl-2.5 pr-8 py-2 flex items-center gap-3 border-0 cursor-pointer rounded-lg transition-colors duration-150',
         active || (creatingGroup && picked)
-          ? 'bg-[rgba(42,107,255,0.16)] shadow-[inset_2px_0_0_#2A6BFF]'
-          : 'hover:bg-[rgba(42,107,255,0.05)]',
+          ? 'bg-ctrl-accent/[0.14] shadow-[inset_3px_0_0_rgb(var(--ctrl-accent))]'
+          : 'bg-transparent hover:bg-ctrl-overlay/[0.04]',
       )}
       onClick={onClick}
     >
       {creatingGroup && (
         <span className={cn(
-          'w-3.5 h-3.5 shrink-0 border',
+          'w-4 h-4 shrink-0 border rounded',
           picked ? 'bg-ctrl-accent border-ctrl-accent' : 'border-ctrl-border2 bg-transparent',
         )} aria-hidden />
       )}
@@ -177,24 +158,19 @@ function PersonRow({ member, active, picked, creatingGroup, unread = 0, onClick 
       <span className="min-w-0">
         <span className={cn(
           'block text-[13px] font-semibold truncate',
-          (active || (creatingGroup && picked)) && 'text-ctrl-accent',
+          (active || (creatingGroup && picked)) ? 'text-ctrl-accent' : showUnread && 'text-ctrl-text',
         )}>
           {member.name}
         </span>
-        <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+        <span className="block text-[11px] text-ctrl-text2 truncate">
           {member.role}
         </span>
       </span>
       {showUnread ? (
-        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-ctrl-danger text-white text-[9px] font-mono tabular-nums">
+        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[18px] h-[18px] px-1.5 font-semibold flex items-center justify-center rounded-full bg-ctrl-danger text-white text-[11px] tabular-nums">
           {unread > 99 ? '99+' : unread}
         </span>
-      ) : active && !creatingGroup && (
-        <span
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-ctrl-accent shadow-[0_0_8px_2px_rgba(42,107,255,0.9)]"
-          aria-hidden
-        />
-      )}
+      ) : null}
     </button>
   )
 }
@@ -269,12 +245,12 @@ function GroupInfoSheet({
             ×
           </button>
           <div className="flex items-center gap-3 pr-10">
-            <span className="w-12 h-12 shrink-0 flex items-center justify-center text-[14px] font-bold font-mono border border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.12)] rounded-full">
+            <span className="w-12 h-12 shrink-0 flex items-center justify-center text-[14px] font-bold border border-ctrl-accent text-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.12)] rounded-full">
               {getInitials(chat.name)}
             </span>
             <div className="min-w-0">
               <h2 id="group-info-title" className="text-[17px] font-bold truncate">{chat.name}</h2>
-              <div className="font-mono text-[9px] tracking-wide uppercase text-ctrl-text2">
+              <div className="text-[11px] text-ctrl-text2">
                 {peopleCount(chat.member_ids?.length || 0)}
               </div>
             </div>
@@ -282,7 +258,7 @@ function GroupInfoSheet({
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3">
-          <div className="font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 mb-2">Členové</div>
+          <div className="text-[10px] text-ctrl-text3 mb-2">Členové</div>
           <div className="flex flex-col">
             {current.map(person => {
               const mine = sameId(person.id, meId)
@@ -302,12 +278,12 @@ function GroupInfoSheet({
                       <span className="block text-[13px] font-semibold truncate">
                         {person.name}
                         {mine && (
-                          <span className="ml-1.5 font-mono text-[9px] tracking-wide uppercase text-ctrl-text3">
+                          <span className="ml-1.5 text-[11px] text-ctrl-text3">
                             ty
                           </span>
                         )}
                       </span>
-                      <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                      <span className="block text-[11px] text-ctrl-text2 truncate">
                         {person.role}
                       </span>
                     </span>
@@ -315,7 +291,7 @@ function GroupInfoSheet({
                   {!mine && (
                     <button
                       type="button"
-                      className="shrink-0 border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono px-2.5 py-1.5 cursor-pointer hover:border-ctrl-danger hover:text-ctrl-danger disabled:opacity-50"
+                      className="shrink-0 border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] px-2.5 py-1.5 cursor-pointer hover:border-ctrl-danger hover:text-ctrl-danger disabled:opacity-50 rounded-lg"
                       disabled={Boolean(busyId)}
                       onClick={() => onRemove(person.id)}
                     >
@@ -328,9 +304,9 @@ function GroupInfoSheet({
           </div>
 
           <div className="mt-4 pt-3 border-t border-ctrl-border">
-            <div className="font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 mb-2">Přidat</div>
+            <div className="text-[10px] text-ctrl-text3 mb-2">Přidat</div>
             <input
-              className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2.5 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent"
+              className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2.5 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent rounded-lg"
               placeholder="Hledat jméno"
               value={query}
               onChange={event => onQuery(event.target.value)}
@@ -347,13 +323,13 @@ function GroupInfoSheet({
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-semibold truncate">{person.name}</span>
-                  <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                  <span className="block text-[11px] text-ctrl-text2 truncate">
                     {person.role}
                   </span>
                 </span>
                 <button
                   type="button"
-                  className="shrink-0 border border-ctrl-accent bg-[rgba(42,107,255,0.16)] text-ctrl-accent text-[11px] font-mono px-2.5 py-1.5 cursor-pointer hover:bg-ctrl-accent hover:text-white disabled:opacity-50"
+                  className="shrink-0 border border-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.16)] text-ctrl-accent text-[11px] px-2.5 py-1.5 cursor-pointer hover:bg-ctrl-accent hover:text-white disabled:opacity-50 rounded-lg"
                   disabled={Boolean(busyId)}
                   onClick={() => onAdd(person)}
                 >
@@ -362,7 +338,7 @@ function GroupInfoSheet({
               </div>
             ))}
           </div>
-          {error && <div className="mt-3 text-ctrl-danger text-[11px] font-mono">{error}</div>}
+          {error && <div className="mt-3 text-ctrl-danger text-[11px]">{error}</div>}
         </div>
       </div>
     </div>,
@@ -429,6 +405,39 @@ export function PeoplePage() {
   const activeGroup = groupChats.find(chat => String(chat.id) === String(groupId)) ?? null
   const groupMissing = Boolean(groupId && groupsLoaded && !activeGroup)
   const threadOpen = Boolean(selected || groupId)
+  const lastChatKey = `ctrl-last-chat:${profile.id}`
+
+  useEffect(() => {
+    const path = selected ? `/chat/${selected.id}` : activeGroup ? `/chat/skupina/${activeGroup.id}` : null
+    if (!path) return
+    try {
+      localStorage.setItem(lastChatKey, path)
+    } catch {}
+  }, [selected, activeGroup, lastChatKey])
+
+  useEffect(() => {
+    if (!groupMissing) return
+    try {
+      if (localStorage.getItem(lastChatKey) === `/chat/skupina/${groupId}`) localStorage.removeItem(lastChatKey)
+    } catch {}
+  }, [groupMissing, groupId, lastChatKey])
+
+  // On mobile, /chat is the conversation list itself, so only desktop jumps straight into a thread.
+  useEffect(() => {
+    if (userId || groupId) return
+    if (!window.matchMedia('(min-width: 901px)').matches) return
+    let lastPath = null
+    try {
+      lastPath = localStorage.getItem(lastChatKey)
+    } catch {}
+    if (lastPath) {
+      navigate(lastPath, { replace: true })
+      return
+    }
+    if (!partnersLoaded || partners.length === 0) return
+    const latest = [...partners].sort((a, b) => String(b.lastAt || '').localeCompare(String(a.lastAt || '')))[0]
+    if (latest?.otherId) navigate(`/chat/${latest.otherId}`, { replace: true })
+  }, [userId, groupId, lastChatKey, partnersLoaded, partners, navigate])
 
   const partnerIds = useMemo(
     () => new Set(partners.map(partner => String(partner.otherId).toLowerCase())),
@@ -1129,37 +1138,37 @@ export function PeoplePage() {
   }
 
   return (
-    <div className="grid grid-cols-[280px_minmax(0,1fr)] gap-4 h-[calc(100vh-140px)] max-[900px]:grid-cols-1 max-[900px]:grid-rows-[minmax(0,1fr)] max-[900px]:h-auto max-[900px]:min-h-0 max-[900px]:flex-1 max-[900px]:overflow-hidden">
+    <div className="grid grid-cols-[300px_minmax(0,1fr)] min-[1400px]:grid-cols-[340px_minmax(0,1fr)] h-[calc(100dvh-56px)] max-[900px]:grid-cols-1 max-[900px]:grid-rows-[minmax(0,1fr)] max-[900px]:h-auto max-[900px]:min-h-0 max-[900px]:flex-1 max-[900px]:overflow-hidden">
       <aside className={cn(
-        'bg-ctrl-panel border border-ctrl-border flex flex-col min-h-0 overflow-hidden',
+        'bg-ctrl-bg2 light:bg-ctrl-panel2 border-r border-ctrl-border flex flex-col min-h-0 overflow-hidden max-[900px]:bg-ctrl-panel max-[900px]:border max-[900px]:rounded-xl',
         threadOpen && 'max-[900px]:hidden',
       )}>
-        <div className="shrink-0 p-3 border-b border-ctrl-border">
-          <div className="flex items-center gap-2 mb-2">
-            <Sec className="!mb-0 flex-1 min-w-0">Chat</Sec>
+        <div className="shrink-0 px-3 pb-2">
+          <div className="flex items-center gap-2 h-[60px] -mx-3 px-4 mb-3 border-b border-ctrl-border">
+            <div className="flex-1 min-w-0 text-[15px] font-semibold text-ctrl-text">Zprávy</div>
             <button
               type="button"
               aria-pressed={creatingGroup}
               className={cn(
-                'shrink-0 border font-mono text-[9px] tracking-[1.2px] uppercase px-2.5 py-1 cursor-pointer',
+                'shrink-0 border text-[12px] font-medium px-2.5 h-7 cursor-pointer rounded-lg transition-colors',
                 creatingGroup
                   ? 'border-ctrl-border bg-transparent text-ctrl-text2 hover:border-ctrl-danger hover:text-ctrl-danger'
-                  : 'border-ctrl-accent bg-[rgba(42,107,255,0.16)] text-ctrl-accent hover:bg-ctrl-accent hover:text-white',
+                  : 'border-ctrl-border bg-transparent text-ctrl-text2 hover:border-ctrl-accent hover:text-ctrl-accent',
               )}
               onClick={() => (creatingGroup ? cancelGroup() : setCreatingGroup(true))}
             >
-              {creatingGroup ? 'Zrušit' : 'Vytvořit skupinu'}
+              {creatingGroup ? 'Zrušit' : '+ Skupina'}
             </button>
           </div>
           <input
-            className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent"
+            className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent rounded-lg"
             placeholder={creatingGroup ? 'Hledat jméno do skupiny' : 'Najít člověka a začít chat'}
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
           {creatingGroup && (
             <input
-              className="w-full mt-2 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent"
+              className="w-full mt-2 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent rounded-lg"
               placeholder="Název skupiny"
               maxLength={60}
               value={groupName}
@@ -1167,14 +1176,13 @@ export function PeoplePage() {
             />
           )}
           {(groupError || partnerError) && !creatingGroup && (
-            <div className="mt-2 text-ctrl-danger text-[11px] font-mono">{groupError || partnerError}</div>
+            <div className="mt-2 text-ctrl-danger text-[11px]">{groupError || partnerError}</div>
           )}
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-2 pb-2">
           {visibleGroupChats.length > 0 && (
             <div>
-              <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-ctrl-accent" />
+              <div className="px-4 pt-4 pb-1.5 text-[11px] font-medium text-ctrl-text3">
                 Skupiny
               </div>
               {visibleGroupChats.map(chat => {
@@ -1187,10 +1195,10 @@ export function PeoplePage() {
                     aria-current={active ? 'true' : undefined}
                     aria-label={unread > 0 ? `${chat.name}, ${unreadLabel(unread)}` : undefined}
                     className={cn(
-                      'relative w-full text-left pl-3 pr-7 py-2.5 flex items-center gap-2.5 border-0 cursor-pointer bg-transparent transition-colors duration-150',
+                      'relative w-full text-left pl-2.5 pr-8 py-2 flex items-center gap-3 border-0 cursor-pointer rounded-lg transition-colors duration-150',
                       active
-                        ? 'bg-[rgba(42,107,255,0.16)] shadow-[inset_2px_0_0_#2A6BFF]'
-                        : 'hover:bg-[rgba(42,107,255,0.05)]',
+                        ? 'bg-ctrl-accent/[0.14] shadow-[inset_3px_0_0_rgb(var(--ctrl-accent))]'
+                        : 'bg-transparent hover:bg-ctrl-overlay/[0.04]',
                     )}
                     onClick={() => {
                       cancelGroup()
@@ -1198,7 +1206,7 @@ export function PeoplePage() {
                       navigate(`/chat/skupina/${chat.id}`)
                     }}
                   >
-                    <span className="w-[30px] h-[30px] shrink-0 flex items-center justify-center text-[11px] font-bold font-mono border border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.12)]">
+                    <span className="w-[34px] h-[34px] shrink-0 flex items-center justify-center text-[11px] font-semibold text-ctrl-violet bg-ctrl-violet/15 rounded-full">
                       {getInitials(chat.name)}
                     </span>
                     <span className="min-w-0">
@@ -1208,19 +1216,14 @@ export function PeoplePage() {
                       )}>
                         {chat.name}
                       </span>
-                      <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                      <span className="block text-[11px] text-ctrl-text2 truncate">
                         {groupMemberLine(chat, members, profile.id)}
                       </span>
                     </span>
                     {unread > 0 ? (
-                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[16px] h-4 px-1 flex items-center justify-center rounded-full bg-ctrl-danger text-white text-[9px] font-mono tabular-nums">
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 min-w-[18px] h-[18px] px-1.5 font-semibold flex items-center justify-center rounded-full bg-ctrl-danger text-white text-[11px] tabular-nums">
                         {unread > 99 ? '99+' : unread}
                       </span>
-                    ) : active ? (
-                      <span
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-ctrl-accent shadow-[0_0_8px_2px_rgba(42,107,255,0.9)]"
-                        aria-hidden
-                      />
                     ) : null}
                   </button>
                 )
@@ -1229,8 +1232,8 @@ export function PeoplePage() {
           )}
           {creatingGroup && groupPickerPeople.map(([group, list]) => (
             <div key={group}>
-              <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
-                <span className={cn('w-1.5 h-1.5', bucketDotCls(group))} />
+              <div className="px-4 pt-4 pb-1.5 text-[11px] font-medium text-ctrl-text3 flex items-center gap-2">
+                <span className={cn('w-1.5 h-1.5 rounded-full', bucketDotCls(group))} />
                 {group}
               </div>
               {list.map(member => (
@@ -1251,8 +1254,7 @@ export function PeoplePage() {
           )}
           {!creatingGroup && !searching && inboxPeople.length > 0 && (
             <div>
-              <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-ctrl-accent" />
+              <div className="px-4 pt-4 pb-1.5 text-[11px] font-medium text-ctrl-text3">
                 Konverzace
               </div>
               {inboxPeople.map(member => (
@@ -1271,8 +1273,7 @@ export function PeoplePage() {
           )}
           {!creatingGroup && searching && existingSearch.length > 0 && (
             <div>
-              <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-ctrl-accent" />
+              <div className="px-4 pt-4 pb-1.5 text-[11px] font-medium text-ctrl-text3">
                 Konverzace
               </div>
               {existingSearch.map(member => (
@@ -1291,8 +1292,7 @@ export function PeoplePage() {
           )}
           {!creatingGroup && searching && newSearch.length > 0 && (
             <div>
-              <div className="px-3 pt-3 pb-1 font-mono text-[8px] tracking-[2px] uppercase text-ctrl-text3 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-ctrl-text3" />
+              <div className="px-4 pt-4 pb-1.5 text-[11px] font-medium text-ctrl-text3">
                 Začít chat
               </div>
               {newSearch.map(member => (
@@ -1322,16 +1322,16 @@ export function PeoplePage() {
         </div>
         {creatingGroup && (
           <div className="shrink-0 p-3 border-t border-ctrl-border">
-            {groupError && <div className="text-ctrl-danger text-[11px] font-mono mb-2">{groupError}</div>}
+            {groupError && <div className="text-ctrl-danger text-[11px] mb-2">{groupError}</div>}
             <button
               type="button"
-              className="w-full border-0 py-2.5 text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-mono bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50"
+              className="w-full border-0 py-2.5 text-[13px] font-semibold cursor-pointer bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 rounded-lg"
               disabled={savingGroup || pickedIds.length < 2 || !groupName.trim()}
               onClick={submitGroup}
             >
               {savingGroup ? '…' : 'Založit skupinu'}
             </button>
-            <div className="mt-2 font-mono text-[9px] tracking-wide text-ctrl-text2">
+            <div className="mt-2 text-[11px] text-ctrl-text2">
               {pickedIds.length < 2
                 ? 'Hledej jména a vyber aspoň dva další lidi. Chat uvidí jen oni a ty.'
                 : `Ve skupině budeš ty a ${peopleCount(pickedIds.length)}.`}
@@ -1341,7 +1341,7 @@ export function PeoplePage() {
       </aside>
 
       <section className={cn(
-        'bg-ctrl-panel border border-ctrl-border flex flex-col min-h-0 min-w-0 overflow-hidden',
+        'bg-ctrl-panel flex flex-col min-h-0 min-w-0 overflow-hidden max-[900px]:border max-[900px]:border-ctrl-border max-[900px]:rounded-xl',
         !threadOpen && 'max-[900px]:hidden',
       )}>
         {!threadOpen && (
@@ -1364,7 +1364,7 @@ export function PeoplePage() {
             <div className="text-[13px] text-ctrl-text2">Tuhle skupinu nevidíš.</div>
             <button
               type="button"
-              className="border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono tracking-wide px-2 py-1 cursor-pointer"
+              className="border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] px-2 py-1 cursor-pointer rounded-lg"
               onClick={() => navigate('/chat')}
             >
               Zpět
@@ -1374,11 +1374,11 @@ export function PeoplePage() {
 
         {(selected || activeGroup) && (
           <>
-            <div className="px-4 py-3 border-b border-ctrl-border flex items-center gap-3">
+            <div className="shrink-0 h-[60px] px-4 border-b border-ctrl-border flex items-center gap-3">
               <button
                 type="button"
                 aria-label="Zpět na seznam chatů"
-                className="hidden max-[900px]:inline-flex border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] font-mono tracking-wide px-2 py-1 cursor-pointer"
+                className="hidden max-[900px]:inline-flex border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] px-2 py-1 cursor-pointer rounded-lg"
                 onClick={() => navigate('/chat')}
               >
                 Zpět
@@ -1398,7 +1398,7 @@ export function PeoplePage() {
                     <span className="block text-[14px] font-bold truncate group-hover/person:text-ctrl-accent">
                       {selected.name}
                     </span>
-                    <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                    <span className="block text-[11px] text-ctrl-text2 truncate">
                       {selected.role}
                       {teamNames(selected).length > 0 && ` · ${teamNames(selected).join(', ')}`}
                     </span>
@@ -1410,14 +1410,14 @@ export function PeoplePage() {
                   className="flex items-center gap-3 min-w-0 flex-1 text-left bg-transparent border-0 p-0 cursor-pointer group/group"
                   onClick={() => setEditingMembers(true)}
                 >
-                  <span className="w-[30px] h-[30px] shrink-0 flex items-center justify-center text-[11px] font-bold font-mono border border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.12)]">
+                  <span className="w-[34px] h-[34px] shrink-0 flex items-center justify-center text-[11px] font-semibold text-ctrl-violet bg-ctrl-violet/15 rounded-full">
                     {getInitials(activeGroup.name)}
                   </span>
                   <span className="min-w-0">
                     <span className="block text-[14px] font-bold truncate group-hover/group:text-ctrl-accent">
                       {activeGroup.name}
                     </span>
-                    <span className="block font-mono text-[9px] tracking-wide uppercase text-ctrl-text2 truncate">
+                    <span className="block text-[11px] text-ctrl-text2 truncate">
                       {groupMemberPreview(activeGroup, members, profile.id)}
                     </span>
                   </span>
@@ -1443,7 +1443,7 @@ export function PeoplePage() {
               </div>
             )}
 
-            <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain px-5 py-4 flex flex-col gap-2.5">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-y-contain py-5 px-6 max-[900px]:px-4 flex flex-col gap-2.5">
               {loadingThread && <div className="text-ctrl-text2 text-[13px]">Načítám zprávy...</div>}
               {!loadingThread && messages.length === 0 && (
                 <div className="m-auto text-center text-ctrl-text2 text-[13px] max-w-xs leading-relaxed">
@@ -1484,7 +1484,7 @@ export function PeoplePage() {
                         setReactionPickerId(current => current === message.id ? null : message.id)
                       }}
                     >
-                      ☺
+                      <IconSmile className="w-4 h-4" />
                     </button>
                     {pickerOpen && !editing && (
                       <div
@@ -1506,7 +1506,7 @@ export function PeoplePage() {
                               className={cn(
                                 'w-8 h-8 rounded-full border-0 text-[16px] leading-none cursor-pointer transition-colors',
                                 active
-                                  ? 'bg-[rgba(42,107,255,0.2)]'
+                                  ? 'bg-[rgb(var(--ctrl-accent)/0.2)]'
                                   : 'bg-transparent hover:bg-ctrl-panel',
                               )}
                               onClick={() => toggleReaction(message, emoji)}
@@ -1523,7 +1523,7 @@ export function PeoplePage() {
                   <Fragment key={message.id}>
                   {showDay && (
                     <div className="flex justify-center pt-1 pb-0.5">
-                      <span className="font-mono text-[10px] tracking-wide text-ctrl-text3">
+                      <span className="text-[11px] text-ctrl-text3">
                         {formatChatDayLabel(message.created_at)}
                       </span>
                     </div>
@@ -1551,13 +1551,13 @@ export function PeoplePage() {
                             setOpenMenuId(current => current === message.id ? null : message.id)
                           }}
                         >
-                          ···
+                          <IconMore className="w-4 h-4" />
                         </button>
                         {menuOpen && (
                           <div className="absolute bottom-full right-0 mb-1 z-20 min-w-[120px] bg-ctrl-panel2 border border-ctrl-border shadow-[0_8px_24px_rgba(0,0,0,0.5)] rounded-md overflow-hidden">
                             <button
                               type="button"
-                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                              className="w-full text-left py-2 px-3 text-[11px] text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
                               onMouseDown={e => e.stopPropagation()}
                               onClick={() => startReply(message)}
                             >
@@ -1565,7 +1565,7 @@ export function PeoplePage() {
                             </button>
                             <button
                               type="button"
-                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                              className="w-full text-left py-2 px-3 text-[11px] text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
                               onMouseDown={e => e.stopPropagation()}
                               onClick={() => pinMessage(message, !message.pinned)}
                             >
@@ -1574,7 +1574,7 @@ export function PeoplePage() {
                             <button
                               type="button"
                               className={cn(
-                                'w-full text-left py-2 px-3 text-[11px] font-mono transition-colors duration-200',
+                                'w-full text-left py-2 px-3 text-[11px] transition-colors duration-200',
                                 editable
                                   ? 'text-ctrl-text hover:bg-ctrl-panel'
                                   : 'text-ctrl-text3 cursor-not-allowed opacity-50'
@@ -1588,7 +1588,7 @@ export function PeoplePage() {
                             </button>
                             <button
                               type="button"
-                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-danger hover:bg-[rgba(255,51,102,0.1)] transition-colors duration-200"
+                              className="w-full text-left py-2 px-3 text-[11px] text-ctrl-danger hover:bg-[rgb(var(--ctrl-danger)/0.1)] transition-colors duration-200"
                               onMouseDown={e => e.stopPropagation()}
                               onClick={() => {
                                 setOpenMenuId(null)
@@ -1602,12 +1602,12 @@ export function PeoplePage() {
                       </div>
                     )}
                     {mine && !editing && reactionButton}
-                    <div className="max-w-[min(85%,26rem)]">
+                    <div className="max-w-[min(85%,26rem)] min-[1200px]:max-w-[min(70%,40rem)]">
                       <div className={cn(
                         'px-3.5 py-2.5',
                         mine
-                          ? 'rounded-[18px_18px_6px_18px] bg-ctrl-accent text-white shadow-[0_8px_20px_rgba(42,107,255,0.18)]'
-                          : 'rounded-[18px_18px_18px_6px] bg-ctrl-bg3 border border-ctrl-border text-ctrl-text',
+                          ? 'rounded-[18px_18px_6px_18px] bg-ctrl-accent text-white shadow-[0_8px_20px_rgb(var(--ctrl-accent)/0.18)]'
+                          : 'rounded-[18px_18px_18px_6px] bg-ctrl-panel2 text-ctrl-text',
                       )}>
                         {activeGroup && !mine && (
                           <button
@@ -1637,12 +1637,12 @@ export function PeoplePage() {
                         {editing ? (
                           <div onClick={e => e.stopPropagation()}>
                             {editError && (
-                              <div className="text-white/90 text-[10px] font-mono mb-2 bg-[rgba(255,51,102,0.35)] px-2 py-1 rounded">
+                              <div className="text-white/90 text-[11px] mb-2 bg-[rgb(var(--ctrl-danger)/0.35)] px-2 py-1 rounded">
                                 {editError}
                               </div>
                             )}
                             <textarea
-                              className="w-full min-h-[60px] bg-white/15 border border-white/30 text-white py-2 px-2.5 text-[16px] lg:text-[13px] font-sans outline-none resize-y focus:border-white placeholder:text-white/50"
+                              className="w-full min-h-[60px] bg-white/15 border border-white/30 text-white py-2 px-2.5 text-[16px] lg:text-[13px] font-sans outline-none resize-y focus:border-white placeholder:text-white/50 rounded-lg"
                               value={editText}
                               disabled={editSaving}
                               autoFocus
@@ -1670,7 +1670,7 @@ export function PeoplePage() {
                             <div className="flex gap-2 mt-2 justify-end">
                               <button
                                 type="button"
-                                className="text-[10px] font-mono text-white/70 hover:text-white transition-colors"
+                                className="text-[11px] text-white/70 hover:text-white transition-colors"
                                 disabled={editSaving}
                                 onClick={cancelEdit}
                               >
@@ -1678,7 +1678,7 @@ export function PeoplePage() {
                               </button>
                               <button
                                 type="button"
-                                className="text-[10px] font-mono text-white hover:text-white/90 transition-colors disabled:opacity-50"
+                                className="text-[11px] text-white hover:text-white/90 transition-colors disabled:opacity-50"
                                 disabled={editSaving || !editable || !editText.trim()}
                                 onClick={() => saveEdit(message)}
                               >
@@ -1687,11 +1687,16 @@ export function PeoplePage() {
                             </div>
                           </div>
                         ) : (
-                          <div className="text-[13.5px] leading-relaxed whitespace-pre-wrap break-words">{linkify(message.text, mine)}</div>
+                          <RichText
+                            text={message.text}
+                            className="text-[14px] leading-relaxed"
+                            linkCls={mine ? 'text-white' : 'text-ctrl-accent hover:text-ctrl-accent2'}
+                            codeCls={mine ? 'bg-white/15' : 'bg-ctrl-overlay/10'}
+                          />
                         )}
                         {!editing && (
                           <div className={cn(
-                            'mt-1 flex items-center gap-1 font-mono text-[9px]',
+                            'mt-1 flex items-center gap-1 text-[11px]',
                             mine ? 'justify-end text-white/70' : 'text-ctrl-text3',
                           )}>
                             <span>{formatMessageTimeLabel(message)}</span>
@@ -1730,7 +1735,7 @@ export function PeoplePage() {
                               className={cn(
                                 'border px-1.5 py-0.5 rounded-full text-[12px] leading-none cursor-pointer',
                                 item.mine
-                                  ? 'border-ctrl-accent bg-[rgba(42,107,255,0.16)] text-ctrl-text'
+                                  ? 'border-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.16)] text-ctrl-text'
                                   : 'border-ctrl-border bg-ctrl-bg3 text-ctrl-text2',
                               )}
                               onClick={() => toggleReaction(message, item.emoji)}
@@ -1763,13 +1768,13 @@ export function PeoplePage() {
                             setOpenMenuId(current => current === message.id ? null : message.id)
                           }}
                         >
-                          ···
+                          <IconMore className="w-4 h-4" />
                         </button>
                         {menuOpen && (
                           <div className="absolute bottom-full left-0 mb-1 z-20 min-w-[120px] bg-ctrl-panel2 border border-ctrl-border shadow-[0_8px_24px_rgba(0,0,0,0.5)] rounded-md overflow-hidden">
                             <button
                               type="button"
-                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                              className="w-full text-left py-2 px-3 text-[11px] text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
                               onMouseDown={e => e.stopPropagation()}
                               onClick={() => startReply(message)}
                             >
@@ -1777,7 +1782,7 @@ export function PeoplePage() {
                             </button>
                             <button
                               type="button"
-                              className="w-full text-left py-2 px-3 text-[11px] font-mono text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
+                              className="w-full text-left py-2 px-3 text-[11px] text-ctrl-text hover:bg-ctrl-panel transition-colors duration-200"
                               onMouseDown={e => e.stopPropagation()}
                               onClick={() => pinMessage(message, !message.pinned)}
                             >
@@ -1795,14 +1800,14 @@ export function PeoplePage() {
               <div ref={bottomRef} />
             </div>
 
-            <div className="shrink-0 px-4 py-3 border-t border-ctrl-border">
-              {error && <div className="text-ctrl-danger text-[11px] font-mono mb-2">{error}</div>}
+            <div className="shrink-0 pt-2 pb-4 px-6 max-[900px]:px-4">
+              {error && <div className="text-ctrl-danger text-[11px] mb-2">{error}</div>}
               <ReplyComposerBanner reply={replyingTo} onCancel={() => setReplyingTo(null)} />
               <div className="flex gap-2 items-end">
                 <textarea
                   ref={composerRef}
                   rows={1}
-                  className="flex-1 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[13px] font-sans outline-none rounded-xl focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug"
+                  className="flex-1 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[14px] font-sans outline-none rounded-xl transition-colors focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug"
                   placeholder={selected ? `Napsat ${selected.name.split(' ')[0]}…` : `Napsat do ${activeGroup.name}…`}
                   value={input}
                   disabled={sending}
@@ -1828,11 +1833,12 @@ export function PeoplePage() {
                 />
                 <button
                   type="button"
-                  className="border-0 py-3 px-5 text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-mono rounded-xl bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50"
+                  className="w-[46px] h-[46px] shrink-0 flex items-center justify-center border-0 cursor-pointer rounded-xl bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-40 disabled:cursor-not-allowed"
                   disabled={sending || !input.trim()}
                   onClick={send}
+                  aria-label="Odeslat"
                 >
-                  {sending ? '…' : '→'}
+                  <IconSend className="w-[18px] h-[18px]" />
                 </button>
               </div>
             </div>

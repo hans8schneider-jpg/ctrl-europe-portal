@@ -27,15 +27,15 @@ function PushDeviceCard({
 }) {
   if (loading) {
     return (
-      <div className="mb-4 border border-ctrl-border bg-ctrl-bg2/30 py-3.5 px-4">
-        <p className="font-mono text-[11px] text-ctrl-text2">Načítám stav push…</p>
+      <div className="mb-4 border border-ctrl-border bg-ctrl-bg2/30 py-3.5 px-4 rounded-xl">
+        <p className="text-[11px] text-ctrl-text2">Načítám stav push…</p>
       </div>
     )
   }
 
   if (unsupported) {
     return (
-      <div className="mb-4 border border-ctrl-border bg-ctrl-bg2/30 py-3.5 px-4">
+      <div className="mb-4 border border-ctrl-border bg-ctrl-bg2/30 py-3.5 px-4 rounded-xl">
         <p className="text-xs text-ctrl-text2 leading-relaxed">
           Tento prohlížeč bohužel push oznámení nepodporuje.
         </p>
@@ -45,7 +45,7 @@ function PushDeviceCard({
 
   if (iosNeedsPwa && !subscribed) {
     return (
-      <div className="mb-4 border border-ctrl-warning/35 bg-ctrl-warning/10 py-3.5 px-4">
+      <div className="mb-4 border border-ctrl-warning/35 bg-ctrl-warning/10 py-3.5 px-4 rounded-xl">
         <p className="text-[13px] font-medium text-ctrl-text mb-2">Push na iPhonu / iPadu</p>
         <p className="text-xs text-ctrl-text2 leading-relaxed mb-3">
           V Safari i v ostatních prohlížečích na iOS push nejdou zapnout přímo v prohlížeči — Apple
@@ -67,9 +67,9 @@ function PushDeviceCard({
   return (
     <div
       className={cn(
-        'mb-4 border py-3.5 px-4 transition-colors duration-200',
+        'mb-4 border py-3.5 px-4 transition-colors duration-200 rounded-xl',
         subscribed
-          ? 'border-ctrl-success/35 bg-[rgba(0,229,160,0.06)]'
+          ? 'border-ctrl-success/35 bg-[rgb(var(--ctrl-success)/0.06)]'
           : 'border-ctrl-border bg-ctrl-bg2/30',
       )}
     >
@@ -79,7 +79,7 @@ function PushDeviceCard({
             <span className="text-[13px] font-medium text-ctrl-text">Push na tomto zařízení</span>
             <span
               className={cn(
-                'font-mono text-[8px] tracking-[1.5px] uppercase py-0.5 px-1.5 border',
+                'text-[10px] py-0.5 px-1.5 border rounded-lg',
                 subscribed
                   ? 'border-ctrl-success/40 text-ctrl-success bg-ctrl-success/10'
                   : 'border-ctrl-border text-ctrl-text2 bg-ctrl-bg2/50',
@@ -103,7 +103,7 @@ function PushDeviceCard({
               type="button"
               onClick={onUnsubscribe}
               disabled={busy}
-              className="font-mono text-[10px] tracking-[1px] text-ctrl-text2 underline-offset-2 hover:text-ctrl-danger hover:underline disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="text-[11px] text-ctrl-text2 underline-offset-2 hover:text-ctrl-danger hover:underline disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
               {busy ? 'Ukládám…' : 'Vypnout na tomto zařízení'}
             </button>
@@ -112,7 +112,7 @@ function PushDeviceCard({
               type="button"
               onClick={onSubscribe}
               disabled={busy || denied}
-              className="border border-ctrl-accent bg-[rgba(42,107,255,0.08)] text-ctrl-accent py-2 px-3.5 text-[12px] font-semibold cursor-pointer font-sans transition-all duration-200 hover:bg-[rgba(42,107,255,0.14)] hover:border-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="border border-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.08)] text-ctrl-accent py-2 px-3.5 text-[12px] font-semibold cursor-pointer font-sans transition-all duration-200 hover:bg-[rgb(var(--ctrl-accent)/0.14)] hover:border-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
             >
               {busy ? 'Čekám na prohlížeč…' : 'Povolit upozornění'}
             </button>
@@ -128,10 +128,10 @@ function PushDeviceCard({
       )}
 
       {message && (
-        <div className="text-ctrl-success font-mono text-[11px] mt-3">✓ {message}</div>
+        <div className="text-ctrl-success text-[11px] mt-3">✓ {message}</div>
       )}
       {error && (
-        <div className="text-ctrl-danger font-mono text-[11px] mt-3">// {error}</div>
+        <div className="text-ctrl-danger text-[11px] mt-3">{error}</div>
       )}
     </div>
   )
@@ -219,8 +219,8 @@ export function PushNotifications({ userId, embedded = false, compact = false, o
   if (embedded) return card
 
   return (
-    <div className="bg-ctrl-panel border border-ctrl-border p-5">
-      <Sec>PUSH OZNÁMENÍ</Sec>
+    <div className="bg-ctrl-panel border border-ctrl-border p-5 rounded-xl">
+      <Sec>Push oznámení</Sec>
       <p className="text-xs text-ctrl-text2 mb-4 leading-relaxed">
         Dostávej systémová upozornění i když nemáš portál otevřený.
       </p>

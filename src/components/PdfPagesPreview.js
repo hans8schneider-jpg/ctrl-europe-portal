@@ -35,10 +35,10 @@ export function PdfPagesPreview({
           if (cancelled) return;
           const page = await pdf.getPage(i);
           const wrap = document.createElement("div");
-          wrap.className = "mb-3 border border-ctrl-border bg-white last:mb-0";
+          wrap.className = "mb-3 border border-ctrl-border bg-white last:mb-0 rounded-lg";
           const label = document.createElement("div");
           label.className =
-            "font-mono text-[9px] tracking-[1.5px] uppercase text-ctrl-text2 px-2 py-1 border-b border-ctrl-border bg-ctrl-bg2";
+            "text-[11px] text-ctrl-text2 px-2 py-1 border-b border-ctrl-border bg-ctrl-bg2";
           label.textContent = `Stránka ${i} / ${pdf.numPages}`;
           const canvas = document.createElement("canvas");
           canvas.className = "block w-full h-auto";
@@ -78,18 +78,18 @@ export function PdfPagesPreview({
   return (
     <div className={cn("relative", className)}>
       {loading && (
-        <p className="font-mono text-[10px] text-ctrl-text2 tracking-wide py-6 text-center">
+        <p className="text-[11px] text-ctrl-text2 py-6 text-center">
           Načítám PDF…
         </p>
       )}
       {error && (
-        <p className="font-mono text-[10px] text-ctrl-danger tracking-wide py-6 text-center">
+        <p className="text-[11px] text-ctrl-danger py-6 text-center">
           {error}
         </p>
       )}
       <div ref={containerRef} className={cn(loading && "min-h-[120px]")} />
       {!loading && !error && pageCount === 0 && (
-        <p className="font-mono text-[10px] text-ctrl-text2 tracking-wide py-6 text-center">
+        <p className="text-[11px] text-ctrl-text2 py-6 text-center">
           Dokument je prázdný.
         </p>
       )}

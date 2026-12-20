@@ -17,7 +17,7 @@ import { ALL_BUCKETS } from "../constants/buckets";
 import { useAppData } from "../context/AppDataContext";
 
 const inputCls =
-  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent";
+  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent rounded-lg";
 
 const categoryOptions = DOC_CATEGORIES.filter((c) => c.id !== "all");
 const kindOptions = Object.entries(DOC_KIND_LABELS).map(([id, label]) => ({ id, label }));
@@ -205,19 +205,19 @@ export function AdminDocumentsPanel({ profile }) {
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <Sec className="!mb-1">MAPOVÁNÍ POLÍ</Sec>
+            <Sec className="!mb-1">Mapování polí</Sec>
             <h3 className="text-[15px] font-semibold">{editing.title}</h3>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={() => setEditing(null)} className="font-mono text-[9px] tracking-[1.2px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2">
+            <button type="button" onClick={() => setEditing(null)} className="text-[11px] tracking-[1.2px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 rounded-lg">
               Zpět
             </button>
-            <button type="button" onClick={saveFields} disabled={saving} className="font-mono text-[9px] tracking-[1.2px] uppercase py-1.5 px-2.5 bg-ctrl-accent text-white disabled:opacity-50">
+            <button type="button" onClick={saveFields} disabled={saving} className="text-[11px] tracking-[1.2px] py-1.5 px-2.5 bg-ctrl-accent text-white disabled:opacity-50 rounded-lg">
               {saving ? "Ukládám…" : "Uložit pole"}
             </button>
           </div>
         </div>
-        {error && <p className="font-mono text-[10px] text-ctrl-danger">{error}</p>}
+        {error && <p className="text-[11px] text-ctrl-danger">{error}</p>}
         {previewUrl ? (
           <DocumentFieldMapper
             sourceUrl={previewUrl}
@@ -227,7 +227,7 @@ export function AdminDocumentsPanel({ profile }) {
             onPageCount={setPageCount}
           />
         ) : (
-          <p className="font-mono text-[10px] text-ctrl-text2">Načítám PDF…</p>
+          <p className="text-[11px] text-ctrl-text2">Načítám PDF…</p>
         )}
       </div>
     );
@@ -312,36 +312,36 @@ export function AdminDocumentsPanel({ profile }) {
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <Sec className="!mb-1">PŘEHLED PODPISŮ</Sec>
+            <Sec className="!mb-1">Přehled podpisů</Sec>
             <h3 className="text-[15px] font-semibold">{detail.title} · v{detail.version}</h3>
           </div>
-          <button type="button" onClick={() => setDetail(null)} className="font-mono text-[9px] tracking-[1.2px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2">
+          <button type="button" onClick={() => setDetail(null)} className="text-[11px] tracking-[1.2px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 rounded-lg">
             Zpět
           </button>
         </div>
 
         {mappedCount === 0 && detail.doc_kind !== "ack" && detail.doc_kind !== "read" && (
-          <p className="font-mono text-[10px] text-ctrl-warning leading-relaxed">
+          <p className="text-[11px] text-ctrl-warning leading-relaxed">
             Pole PDF ještě nejsou namapovaná — otevři Mapovat a umísti jméno / datum / adresu na správná místa šablony.
           </p>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 border border-ctrl-border p-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 border border-ctrl-border p-3 rounded-lg">
           <label className="block text-[12px]">
-            <span className="font-mono text-[9px] uppercase text-ctrl-text2 block mb-1">Typ</span>
+            <span className="text-[11px] text-ctrl-text2 block mb-1">Typ</span>
             <select className={inputCls} value={detail.doc_kind} onChange={(e) => saveMeta(detail, { doc_kind: e.target.value })}>
               {kindOptions.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
             </select>
           </label>
           <label className="block text-[12px]">
-            <span className="font-mono text-[9px] uppercase text-ctrl-text2 block mb-1">Formulář</span>
+            <span className="text-[11px] text-ctrl-text2 block mb-1">Formulář</span>
             <select className={inputCls} value={detail.form_schema || ""} onChange={(e) => saveMeta(detail, { form_schema: e.target.value || null })}>
               <option value="">—</option>
               {schemaOptions.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </label>
           <label className="block text-[12px]">
-            <span className="font-mono text-[9px] uppercase text-ctrl-text2 block mb-1">Kdo má podepsat</span>
+            <span className="text-[11px] text-ctrl-text2 block mb-1">Kdo má podepsat</span>
             <select className={inputCls} value={detail.audience_type || "all"} onChange={(e) => saveMeta(detail, { audience_type: e.target.value })}>
               <option value="all">Všichni</option>
               <option value="bucket">Buňka</option>
@@ -350,12 +350,12 @@ export function AdminDocumentsPanel({ profile }) {
             </select>
           </label>
           <label className="block text-[12px]">
-            <span className="font-mono text-[9px] uppercase text-ctrl-text2 block mb-1">Termín</span>
+            <span className="text-[11px] text-ctrl-text2 block mb-1">Termín</span>
             <input type="date" className={inputCls} value={detail.deadline_at ? String(detail.deadline_at).slice(0, 10) : ""} onChange={(e) => saveMeta(detail, { deadline_at: e.target.value || null })} />
           </label>
           {(detail.audience_type === "bucket") && (
             <label className="block text-[12px] md:col-span-2">
-              <span className="font-mono text-[9px] uppercase text-ctrl-text2 block mb-1">Buňky</span>
+              <span className="text-[11px] text-ctrl-text2 block mb-1">Buňky</span>
               <select multiple className={cn(inputCls, "min-h-[90px]")} value={detail.audience_buckets || []} onChange={(e) => saveMeta(detail, { audience_buckets: [...e.target.selectedOptions].map((o) => o.value) })}>
                 {ALL_BUCKETS.map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
@@ -363,7 +363,7 @@ export function AdminDocumentsPanel({ profile }) {
           )}
           {(detail.audience_type === "members") && (
             <label className="block text-[12px] md:col-span-2">
-              <span className="font-mono text-[9px] uppercase text-ctrl-text2 block mb-1">Členové</span>
+              <span className="text-[11px] text-ctrl-text2 block mb-1">Členové</span>
               <select multiple className={cn(inputCls, "min-h-[120px]")} value={(detail.audience_member_ids || []).map(String)} onChange={(e) => saveMeta(detail, { audience_member_ids: [...e.target.selectedOptions].map((o) => o.value) })}>
                 {(members || []).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
@@ -380,7 +380,7 @@ export function AdminDocumentsPanel({ profile }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="font-mono text-[9px] uppercase tracking-[1px] py-1.5 px-2.5 border border-ctrl-accent text-ctrl-accent" onClick={async () => {
+          <button type="button" className="text-[11px] py-1.5 px-2.5 border border-ctrl-accent text-ctrl-accent rounded-lg" onClick={async () => {
             try {
               const data = await adminAction({ action: "bump_version", templateId: detail.id });
               setDetail(data.template);
@@ -395,7 +395,7 @@ export function AdminDocumentsPanel({ profile }) {
             <div className="flex flex-wrap gap-2 items-end">
               <input className={inputCls} placeholder="E-mail externisty" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
               <input className={inputCls} placeholder="Jméno" value={inviteName} onChange={(e) => setInviteName(e.target.value)} />
-              <button type="button" className="font-mono text-[9px] uppercase tracking-[1px] py-1.5 px-2.5 bg-ctrl-accent text-white" onClick={async () => {
+              <button type="button" className="text-[11px] py-1.5 px-2.5 bg-ctrl-accent text-white rounded-lg" onClick={async () => {
                 try {
                   await adminAction({ action: "invite_external", templateId: detail.id, externalEmail: inviteEmail, externalName: inviteName });
                   setInviteEmail("");
@@ -411,11 +411,11 @@ export function AdminDocumentsPanel({ profile }) {
           )}
         </div>
 
-        {error && <p className="font-mono text-[10px] text-ctrl-danger">{error}</p>}
+        {error && <p className="text-[11px] text-ctrl-danger">{error}</p>}
 
         <div className="border border-ctrl-border max-h-[420px] overflow-y-auto">
           {overviewRows.length === 0 ? (
-            <p className="p-3 font-mono text-[10px] text-ctrl-text2">
+            <p className="p-3 text-[11px] text-ctrl-text2">
               Zatím žádné záznamy. U audience „konkrétní lidé / buňka“ se tu ukážou i nepodepsaní jako Čeká.
             </p>
           ) : (
@@ -424,7 +424,7 @@ export function AdminDocumentsPanel({ profile }) {
                 <li key={row.key} className={cn("flex flex-wrap items-center gap-2 py-2.5 px-3 text-[12px]", i < overviewRows.length - 1 && "border-b border-ctrl-border")}>
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold truncate">{row.name}</div>
-                    <div className="font-mono text-[9px] text-ctrl-text2">
+                    <div className="text-[11px] text-ctrl-text2">
                       {SIGN_STATUS_LABELS[row.status] || row.status} · v{row.version}
                       {row.when ? ` · ${new Date(row.when).toLocaleString("cs-CZ")}` : ""}
                       {row.sha ? ` · ${row.sha.slice(0, 12)}…` : ""}
@@ -433,7 +433,7 @@ export function AdminDocumentsPanel({ profile }) {
                   {["pending", "awaiting_guardian", "awaiting_cosigner"].includes(row.status) && (
                     <button
                       type="button"
-                      className="font-mono text-[9px] uppercase tracking-[1px] py-1 px-2 border border-ctrl-border text-ctrl-text2"
+                      className="text-[11px] py-1 px-2 border border-ctrl-border text-ctrl-text2 rounded-lg"
                       onClick={async () => {
                         try {
                           if (row.event?.id) {
@@ -465,13 +465,13 @@ export function AdminDocumentsPanel({ profile }) {
   return (
     <div className="space-y-5">
       <div>
-        <Sec>DOKUMENTY K PODPISU</Sec>
+        <Sec>Dokumenty k podpisu</Sec>
         <p className="text-xs text-ctrl-text2 leading-relaxed mb-4">
           Šablony, mapování polí, přiřazení a přehled stavů. Finální PDF se neukládá — jen audit + hash.
           Po nahrání PDF vždy namapuj pole (Mapovat), jinak se údaje do šablony nedoplní.
         </p>
-        <form onSubmit={createTemplate} className="border border-ctrl-border bg-ctrl-bg2/20 p-4 space-y-3">
-          <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">Nová šablona</div>
+        <form onSubmit={createTemplate} className="border border-ctrl-border bg-ctrl-bg2/20 p-4 space-y-3 rounded-xl">
+          <div className="text-[11px] text-ctrl-text2">Nová šablona</div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <input className={inputCls} placeholder="Název" value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} required />
             <select className={inputCls} value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
@@ -486,29 +486,29 @@ export function AdminDocumentsPanel({ profile }) {
           </div>
           <input className={inputCls} placeholder="Popis" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
           <input type="file" accept="application/pdf,.pdf" onChange={(e) => setForm((f) => ({ ...f, file: e.target.files?.[0] || null }))} required />
-          <button type="submit" disabled={uploading} className="border-0 py-2 px-4 text-[11px] font-bold tracking-[2px] uppercase bg-ctrl-accent text-white disabled:opacity-50">
+          <button type="submit" disabled={uploading} className="border-0 py-2 px-4 text-[13px] font-semibold bg-ctrl-accent text-white disabled:opacity-50 rounded-lg">
             {uploading ? "Nahrávám…" : "Nahrát šablonu"}
           </button>
         </form>
       </div>
 
-      {error && <p className="font-mono text-[10px] text-ctrl-danger">{error}</p>}
+      {error && <p className="text-[11px] text-ctrl-danger">{error}</p>}
 
       {loading ? (
-        <p className="font-mono text-[10px] text-ctrl-text2">Načítám…</p>
+        <p className="text-[11px] text-ctrl-text2">Načítám…</p>
       ) : (
         <div className="border border-ctrl-border">
           {templates.map((tpl, i) => (
             <div key={tpl.id} className={cn("flex flex-wrap items-center gap-2 py-3 px-3", i < templates.length - 1 && "border-b border-ctrl-border")}>
               <div className="flex-1 min-w-0">
                 <div className="text-[13px] font-semibold truncate">{tpl.title}</div>
-                <div className="font-mono text-[9px] text-ctrl-text2">
+                <div className="text-[11px] text-ctrl-text2">
                   {DOC_KIND_LABELS[tpl.doc_kind] || tpl.doc_kind} · {categoryLabel(tpl.category)} · v{tpl.version} · {(eventsByTemplate[tpl.id] || []).length} záznamů · {tpl.active ? "aktivní" : "skrytá"}
                 </div>
               </div>
-              <button type="button" onClick={() => openDetail(tpl)} className="font-mono text-[9px] uppercase tracking-[1px] py-1 px-2 border border-ctrl-border text-ctrl-text2">Přehled</button>
-              <button type="button" onClick={() => openEditor(tpl)} className="font-mono text-[9px] uppercase tracking-[1px] py-1 px-2 border border-ctrl-accent text-ctrl-accent">Mapovat</button>
-              <button type="button" onClick={() => saveMeta(tpl, { active: !tpl.active })} className="font-mono text-[9px] uppercase tracking-[1px] py-1 px-2 border border-ctrl-border text-ctrl-text2">
+              <button type="button" onClick={() => openDetail(tpl)} className="text-[11px] py-1 px-2 border border-ctrl-border text-ctrl-text2 rounded-lg">Přehled</button>
+              <button type="button" onClick={() => openEditor(tpl)} className="text-[11px] py-1 px-2 border border-ctrl-accent text-ctrl-accent rounded-lg">Mapovat</button>
+              <button type="button" onClick={() => saveMeta(tpl, { active: !tpl.active })} className="text-[11px] py-1 px-2 border border-ctrl-border text-ctrl-text2 rounded-lg">
                 {tpl.active ? "Skrýt" : "Aktivovat"}
               </button>
             </div>

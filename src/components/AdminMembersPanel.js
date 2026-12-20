@@ -27,7 +27,7 @@ const LAYER_FILTER_ORDER = [
 ];
 
 const fieldCls =
-  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]";
+  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg";
 
 const selectCls = cn(fieldCls, "cursor-pointer text-ctrl-text2 text-xs");
 
@@ -134,7 +134,7 @@ export function AdminMembersPanel() {
       <div className="min-[900px]:grid min-[900px]:grid-cols-[minmax(280px,360px)_minmax(0,1fr)] min-[900px]:gap-3 min-[900px]:items-stretch">
         <section
           className={cn(
-            "bg-ctrl-panel border border-ctrl-border min-w-0 flex flex-col min-[900px]:max-h-[calc(100dvh-210px)]",
+            "bg-ctrl-panel border border-ctrl-border min-w-0 flex flex-col min-[900px]:max-h-[calc(100dvh-210px)] rounded-lg",
             picked && "max-[900px]:hidden",
           )}
         >
@@ -175,7 +175,7 @@ export function AdminMembersPanel() {
               </select>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] tracking-[1px] uppercase text-ctrl-text3">
+              <span className="text-[11px] text-ctrl-text3">
                 {filtersActive
                   ? `${filtered.length} z ${members.length}`
                   : `${members.length} členů`}
@@ -184,7 +184,7 @@ export function AdminMembersPanel() {
                 {filtersActive && (
                   <button
                     type="button"
-                    className="font-mono text-[10px] tracking-[1px] uppercase text-ctrl-text2 hover:text-ctrl-text"
+                    className="text-[11px] text-ctrl-text2 hover:text-ctrl-text"
                     onClick={() => {
                       setNameQuery("");
                       setBucketFilter("");
@@ -196,7 +196,7 @@ export function AdminMembersPanel() {
                 )}
                 <button
                   type="button"
-                  className="border-0 py-1.5 px-2.5 text-[10px] font-bold tracking-[1px] uppercase cursor-pointer font-sans bg-ctrl-accent text-white transition-colors hover:bg-ctrl-accent2"
+                  className="border-0 py-1.5 px-2.5 text-xs font-semibold cursor-pointer font-sans bg-ctrl-accent text-white transition-colors hover:bg-ctrl-accent2 rounded-lg"
                   onClick={() => setAdding(true)}
                 >
                   Přidat člena
@@ -221,14 +221,14 @@ export function AdminMembersPanel() {
                   className={cn(
                     "w-full text-left px-3 py-2.5 flex items-center gap-2.5 border-b border-ctrl-border last:border-b-0 transition-colors",
                     active
-                      ? "bg-[rgba(42,107,255,0.08)] shadow-[inset_2px_0_0_#2A6BFF]"
+                      ? "bg-[rgb(var(--ctrl-accent)/0.08)] shadow-[inset_2px_0_0_#3b74ff]"
                       : "hover:bg-ctrl-bg2/70",
                   )}
                   onClick={() => pick(member)}
                 >
                   <div
                     className={cn(
-                      "w-8 h-8 flex items-center justify-center text-[11px] font-bold font-mono shrink-0",
+                      "rounded-full w-8 h-8 flex items-center justify-center text-[11px] font-bold shrink-0",
                       bucketMemberAvCls(member.bucket),
                     )}
                   >
@@ -236,7 +236,7 @@ export function AdminMembersPanel() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-[13px] font-bold truncate">{member.name}</div>
-                    <div className="font-mono text-[10px] text-ctrl-text2 truncate mt-0.5">
+                    <div className="text-[11px] text-ctrl-text2 truncate mt-0.5">
                       {member.role ? `${member.role} · ` : ""}
                       {bucketLine(member)}
                     </div>
@@ -244,7 +244,7 @@ export function AdminMembersPanel() {
                   <div className="shrink-0 text-right">
                     <span
                       className={cn(
-                        "inline-block font-mono text-[9px] py-0.5 px-1.5 tracking-wide uppercase",
+                        "inline-block text-[11px] py-0.5 px-1.5",
                         roleBadgeCls(member.layer),
                       )}
                     >
@@ -252,7 +252,7 @@ export function AdminMembersPanel() {
                     </span>
                     <div
                       className={cn(
-                        "font-mono text-[10px] mt-1",
+                        "text-[11px] mt-1",
                         lastSeenCls(getLastSeenKind(member.last_seen)),
                       )}
                     >
@@ -267,7 +267,7 @@ export function AdminMembersPanel() {
 
         <section
           className={cn(
-            "bg-ctrl-panel border border-ctrl-border min-w-0 min-[900px]:max-h-[calc(100dvh-210px)] min-[900px]:overflow-y-auto",
+            "bg-ctrl-panel border border-ctrl-border min-w-0 min-[900px]:max-h-[calc(100dvh-210px)] min-[900px]:overflow-y-auto rounded-lg",
             !picked && "max-[900px]:hidden",
           )}
         >
@@ -282,7 +282,7 @@ export function AdminMembersPanel() {
             <div className="p-4 max-[900px]:p-3.5 max-[900px]:pb-8">
               <button
                 type="button"
-                className="min-[900px]:hidden mb-3 font-mono text-[10px] tracking-[1px] uppercase text-ctrl-text2 hover:text-ctrl-text"
+                className="min-[900px]:hidden mb-3 text-[11px] text-ctrl-text2 hover:text-ctrl-text"
                 onClick={() => setPickedId(null)}
               >
                 ← Seznam
@@ -291,7 +291,7 @@ export function AdminMembersPanel() {
               <div className="flex items-start gap-3 mb-4">
                 <div
                   className={cn(
-                    "w-12 h-12 flex items-center justify-center text-sm font-bold font-mono shrink-0",
+                    "rounded-full w-12 h-12 flex items-center justify-center text-sm font-bold shrink-0",
                     bucketMemberAvCls(picked.bucket),
                   )}
                 >
@@ -302,7 +302,7 @@ export function AdminMembersPanel() {
                     <h2 className="text-base font-bold leading-tight">{picked.name}</h2>
                     <span
                       className={cn(
-                        "font-mono text-[9px] py-0.5 px-1.5 tracking-wide uppercase",
+                        "text-[11px] py-0.5 px-1.5",
                         roleBadgeCls(picked.layer),
                       )}
                     >
@@ -314,7 +314,7 @@ export function AdminMembersPanel() {
                   )}
                   <p
                     className={cn(
-                      "font-mono text-[10px] mt-1",
+                      "text-[11px] mt-1",
                       lastSeenCls(getLastSeenKind(picked.last_seen)),
                     )}
                   >
@@ -328,18 +328,18 @@ export function AdminMembersPanel() {
                   (picked.memberships ?? []).map((row) => (
                     <span
                       key={row.bucket}
-                      className="font-mono text-[9px] tracking-wide uppercase py-1 px-2 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2"
+                      className="text-[11px] py-1 px-2 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 rounded-lg"
                     >
                       {ROLE_LABELS[row.layer] || row.layer} · {row.bucket}
                     </span>
                   ))
                 ) : (
-                  <span className="font-mono text-[9px] tracking-wide uppercase py-1 px-2 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text3">
+                  <span className="text-[11px] py-1 px-2 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text3 rounded-lg">
                     {picked.global_layer === "admin" ? "Celý portál" : "Bez buňky"}
                   </span>
                 )}
                 {picked.can_see_all_buckets && (
-                  <span className="font-mono text-[9px] tracking-wide uppercase py-1 px-2 bg-[rgba(42,107,255,0.12)] text-ctrl-accent">
+                  <span className="text-[11px] py-1 px-2 bg-[rgb(var(--ctrl-accent)/0.12)] text-ctrl-accent">
                     Všechny buňky
                   </span>
                 )}
@@ -347,7 +347,7 @@ export function AdminMembersPanel() {
 
               <button
                 type="button"
-                className="mb-5 border border-ctrl-border py-2 px-3 text-[10px] font-bold tracking-[1px] uppercase text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text"
+                className="mb-5 border border-ctrl-border py-2 px-3 text-[13px] font-semibold text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg"
                 onClick={() => setCardMember(picked)}
               >
                 Otevřít kartu
@@ -363,15 +363,15 @@ export function AdminMembersPanel() {
                 <div className="pt-5 mt-5 border-t border-ctrl-border">
                   <Sec>Heslo</Sec>
                   {readinessError ? (
-                    <p className="font-mono text-[11px] text-ctrl-danger">{readinessError}</p>
+                    <p className="text-[11px] text-ctrl-danger">{readinessError}</p>
                   ) : readyIds === null ? (
-                    <p className="font-mono text-[10px] text-ctrl-text3">Kontroluji e-mail...</p>
+                    <p className="text-[11px] text-ctrl-text3">Kontroluji e-mail...</p>
                   ) : ready ? (
                     <div>
                       {!confirmReset ? (
                         <button
                           type="button"
-                          className="border border-ctrl-border py-2 px-3 text-[10px] font-bold tracking-[1px] uppercase text-ctrl-text2 hover:border-ctrl-accent hover:text-ctrl-accent disabled:opacity-50"
+                          className="border border-ctrl-border py-2 px-3 text-[13px] font-semibold text-ctrl-text2 hover:border-ctrl-accent hover:text-ctrl-accent disabled:opacity-50 rounded-lg"
                           disabled={sending}
                           onClick={() => {
                             setResetNotice(null);
@@ -388,7 +388,7 @@ export function AdminMembersPanel() {
                           <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
-                              className="border-0 py-2 px-3 text-[10px] font-bold tracking-[1px] uppercase bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50"
+                              className="border-0 py-2 px-3 text-[13px] font-semibold bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 rounded-lg"
                               disabled={sending}
                               onClick={sendReset}
                             >
@@ -396,7 +396,7 @@ export function AdminMembersPanel() {
                             </button>
                             <button
                               type="button"
-                              className="border border-ctrl-border py-2 px-3 text-[10px] font-bold tracking-[1px] uppercase text-ctrl-text2"
+                              className="border border-ctrl-border py-2 px-3 text-[13px] font-semibold text-ctrl-text2 rounded-lg"
                               disabled={sending}
                               onClick={() => setConfirmReset(false)}
                             >
@@ -408,11 +408,11 @@ export function AdminMembersPanel() {
                       {resetNotice && (
                         <p
                           className={cn(
-                            "font-mono text-[11px] mt-2.5",
+                            "text-[11px] mt-2.5",
                             resetNotice.ok ? "text-ctrl-success" : "text-ctrl-danger",
                           )}
                         >
-                          {resetNotice.ok ? "✓ " : "// "}
+                          {resetNotice.ok ? "✓ " : ""}
                           {resetNotice.text}
                         </p>
                       )}
@@ -442,7 +442,7 @@ export function AdminMembersPanel() {
             onClick={() => setAdding(false)}
           >
             <div
-              className="bg-ctrl-panel border border-ctrl-border w-full max-w-[640px] max-h-full overflow-y-auto shadow-[0_24px_80px_rgba(0,0,0,0.6)]"
+              className="bg-ctrl-panel border border-ctrl-border w-full max-w-[640px] max-h-full overflow-y-auto shadow-[0_24px_80px_rgba(0,0,0,0.6)] rounded-lg"
               onClick={(event) => event.stopPropagation()}
               role="dialog"
               aria-modal="true"
@@ -455,7 +455,7 @@ export function AdminMembersPanel() {
                 <button
                   type="button"
                   onClick={() => setAdding(false)}
-                  className="w-8 h-8 flex items-center justify-center bg-transparent border border-ctrl-border text-ctrl-text2 text-lg leading-none cursor-pointer transition-colors hover:border-ctrl-text2 hover:text-ctrl-text"
+                  className="rounded-full w-8 h-8 flex items-center justify-center bg-transparent border border-ctrl-border text-ctrl-text2 text-lg leading-none cursor-pointer transition-colors hover:border-ctrl-text2 hover:text-ctrl-text"
                   aria-label="Zavřít"
                 >
                   ×

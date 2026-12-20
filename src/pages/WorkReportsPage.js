@@ -12,6 +12,7 @@ import {
   cycleStartDate,
   defaultPeriodFrom,
   formatCycleDateCs,
+  formatPeriodCs,
   formatCycleShort,
   hasReportForCurrentCycle,
   latestCycleReport,
@@ -21,7 +22,7 @@ import {
 } from "../lib/workReports";
 
 const inputCls =
-  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent";
+  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent rounded-lg";
 const areaCls = cn(inputCls, "min-h-[72px] resize-y");
 
 const EMPTY_FORM = {
@@ -84,8 +85,8 @@ async function notifyRecipients({
         : "Nový pracovní report";
   const body =
     mode === "update"
-      ? `${author.name} upravil/a report za ${report.period_from} – ${report.period_to}`
-      : `${author.name} poslal/a report za ${report.period_from} – ${report.period_to}`;
+      ? `${author.name} upravil/a report za ${formatPeriodCs(report.period_from, report.period_to)}`
+      : `${author.name} poslal/a report za ${formatPeriodCs(report.period_from, report.period_to)}`;
 
   await Promise.all(
     (recipientIds || []).map((rid) =>
@@ -441,10 +442,10 @@ export function WorkReportsPage() {
   const recipientPicker = (
     <div className="block text-[12px]">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-        <span className="font-mono text-[9px] uppercase text-ctrl-text2">
+        <span className="text-[11px] text-ctrl-text2">
           Příjemci (můžeš vybrat více)
         </span>
-        <span className="font-mono text-[9px] text-ctrl-text3">
+        <span className="text-[11px] text-ctrl-text3">
           vybráno {form.recipients.length}
         </span>
       </div>
@@ -465,9 +466,9 @@ export function WorkReportsPage() {
         onChange={(e) => setRecipientQuery(e.target.value)}
       />
       )}
-      <div className="max-h-[180px] overflow-y-auto border border-ctrl-border bg-ctrl-bg2/20">
+      <div className="max-h-[180px] overflow-y-auto border border-ctrl-border bg-ctrl-bg2/20 rounded-lg">
         {recipientChoices.length === 0 ? (
-          <p className="p-3 font-mono text-[10px] text-ctrl-text2">Nikdo nenalezen.</p>
+          <p className="p-3 text-[11px] text-ctrl-text2">Nikdo nenalezen.</p>
         ) : (
           recipientChoices.filter((m) => !viewOnly || form.recipients.some((r) => String(r) === String(m.id))).map((m) => {
             const checked = form.recipients.some((r) => String(r) === String(m.id));
@@ -477,12 +478,12 @@ export function WorkReportsPage() {
                 key={m.id}
                 className={cn(
                   "flex items-center gap-2.5 px-3 py-2 cursor-pointer border-b border-ctrl-border last:border-b-0 hover:bg-ctrl-bg2/50",
-                  checked && "bg-[rgba(42,107,255,0.06)]",
+                  checked && "bg-[rgb(var(--ctrl-accent)/0.06)]",
                 )}
               >
                 <input
                   type="checkbox"
-                  className="accent-[var(--ctrl-accent,#2a6bff)]"
+                  className="accent-ctrl-accent"
                   checked={checked}
                   disabled={viewOnly}
                   onChange={() => {
@@ -492,7 +493,7 @@ export function WorkReportsPage() {
                 <span className="flex-1 min-w-0 truncate text-[13px]">
                   {m.name}
                   {isLeader ? (
-                    <span className="ml-1.5 font-mono text-[9px] text-ctrl-accent uppercase tracking-wide">
+                    <span className="ml-1.5 text-[11px] text-ctrl-accent">
                       vedoucí
                     </span>
                   ) : null}
@@ -506,18 +507,24 @@ export function WorkReportsPage() {
   );
 
   return (
-    <div className="animate-fade-in max-w-[820px]">
-      <Sec>PRACOVNÍ REPORTY</Sec>
+    <div className="animate-fade-in max-w-[820px] mx-auto">
+      <Sec>Pracovní reporty</Sec>
       <p className="text-xs text-ctrl-text2 mb-3 leading-relaxed">
         Jméno a role z profilu: <strong>{profile?.name}</strong>
         {profile?.role ? ` · ${profile.role}` : ""}. Pracovní report vidí jen ty, příjemci a
         admin.
       </p>
 
-      <div className="mb-4 border border-ctrl-border bg-ctrl-bg2/25 p-3.5 space-y-2">
-        <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
-          Jak fungují cykly
-        </div>
+      <details className="group mb-5 border border-ctrl-border bg-ctrl-panel/60 rounded-xl [&_summary::-webkit-details-marker]:hidden">
+        <summary className="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer list-none text-[13px] text-ctrl-text2 hover:text-ctrl-text">
+          <span>
+            Aktuální cyklus <strong className="text-ctrl-text font-semibold">{cycleLabel}</strong>
+            {cycleDone ? " · odevzdáno" : " · čeká na odeslání"}
+          </span>
+          <span className="text-[12px] text-ctrl-text3 shrink-0 group-open:hidden">Jak to funguje?</span>
+          <span className="text-[12px] text-ctrl-text3 shrink-0 hidden group-open:inline">Skrýt</span>
+        </summary>
+        <div className="px-4 pb-4 space-y-2">
         <p className="text-[12px] text-ctrl-text2 leading-relaxed">
           Společný cyklus je <strong>každý sudý pátek</strong> (pátek v sudém
           ISO týdnu). Od toho dne máš odeslat jeden report. Když ho pošleš,
@@ -540,7 +547,8 @@ export function WorkReportsPage() {
             Report z aktuálního cyklu můžeš upravovat, dokud nezačne další. Potom už jen zobrazit.
           </li>
         </ul>
-      </div>
+        </div>
+      </details>
 
       <div className="flex gap-0 mb-4 border-b border-ctrl-border overflow-x-auto">
         {[
@@ -556,7 +564,7 @@ export function WorkReportsPage() {
               setTab(t.id);
             }}
             className={cn(
-              "py-2 px-4 font-mono text-[10px] tracking-[2px] uppercase border-b-2 -mb-px whitespace-nowrap shrink-0",
+              "py-2 px-4 text-[13px] font-medium border-b-2 -mb-px whitespace-nowrap shrink-0",
               tab === t.id
                 ? "text-ctrl-accent border-ctrl-accent"
                 : "text-ctrl-text2 border-transparent",
@@ -571,7 +579,7 @@ export function WorkReportsPage() {
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 max-[900px]:grid-cols-1">
             <div className={cn(
-              "p-4 bg-ctrl-panel border border-ctrl-border border-b-2",
+              "p-4 bg-ctrl-panel border border-ctrl-border border-b-2 rounded-xl",
               cycleDone ? "border-b-ctrl-success" : "border-b-ctrl-warning",
             )}>
               <div className={cn(
@@ -580,11 +588,11 @@ export function WorkReportsPage() {
               )}>
                 {loading ? "—" : cycleDone ? "Odevzdáno" : "Chybí odeslat"}
               </div>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+              <div className="text-[11px] text-ctrl-text2">
                 Tento cyklus od {cycleLabel}
               </div>
             </div>
-            <div className="p-4 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-accent">
+            <div className="p-4 bg-ctrl-panel border border-ctrl-border rounded-xl">
               <div className="text-[15px] font-semibold leading-tight mb-1">
                 {loading
                   ? "—"
@@ -596,28 +604,28 @@ export function WorkReportsPage() {
                       })
                     : "Zatím nikdy"}
               </div>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+              <div className="text-[11px] text-ctrl-text2">
                 Naposledy odesláno
               </div>
             </div>
-            <div className="p-4 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-info">
+            <div className="p-4 bg-ctrl-panel border border-ctrl-border rounded-xl">
               <div className="text-[15px] font-semibold leading-tight mb-1">{nextCycleLabel}</div>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+              <div className="text-[11px] text-ctrl-text2">
                 Další termín
               </div>
             </div>
-            <div className="p-4 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-success">
+            <div className="p-4 bg-ctrl-panel border border-ctrl-border rounded-xl">
               <div className="text-[15px] font-semibold leading-tight mb-1">
                 {loading ? "—" : `${myHistory.done} z ${myHistory.cycles.length}`}
               </div>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+              <div className="text-[11px] text-ctrl-text2">
                 Odevzdáno v posledních cyklech
               </div>
             </div>
           </div>
 
           <div>
-            <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
+            <div className="text-[11px] text-ctrl-text2 mb-2">
               Jak často reportuješ
             </div>
             <p className="text-[12px] text-ctrl-text2 leading-relaxed mb-3">
@@ -632,17 +640,17 @@ export function WorkReportsPage() {
                   <div
                     key={key}
                     className={cn(
-                      "min-w-[72px] px-2 py-2 border text-center",
+                      "min-w-[72px] px-2 py-2 border text-center rounded-lg",
                       report
-                        ? "border-ctrl-success bg-[rgba(0,229,160,0.08)]"
-                        : "border-ctrl-warning bg-[rgba(255,184,0,0.08)]",
+                        ? "border-ctrl-success bg-[rgb(var(--ctrl-success)/0.08)]"
+                        : "border-ctrl-warning bg-[rgb(var(--ctrl-warning)/0.08)]",
                       current && "ring-1 ring-ctrl-accent",
                     )}
                     title={formatCycleDateCs(key)}
                   >
-                    <div className="font-mono text-[10px] text-ctrl-text">{formatCycleShort(key)}</div>
+                    <div className="text-[11px] text-ctrl-text">{formatCycleShort(key)}</div>
                     <div className={cn(
-                      "font-mono text-[8px] tracking-wide uppercase mt-1",
+                      "text-[10px] mt-1",
                       report ? "text-ctrl-success" : "text-ctrl-warning",
                     )}>
                       {report ? "Odevzdáno" : "Chybí"}
@@ -655,7 +663,7 @@ export function WorkReportsPage() {
           </div>
 
           {!loading && !cycleDone && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border border-ctrl-warning bg-[rgba(255,184,0,0.08)] p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border border-ctrl-warning bg-[rgb(var(--ctrl-warning)/0.08)] p-3.5 rounded-lg">
               <div>
                 <div className="text-[13px] font-semibold">Tvůj report za tento cyklus chybí</div>
                 <div className="text-[12px] text-ctrl-text2">Pošli ho do dalšího termínu {nextCycleLabel}.</div>
@@ -663,7 +671,7 @@ export function WorkReportsPage() {
               <button
                 type="button"
                 onClick={() => setTab("compose")}
-                className="font-mono text-[9px] tracking-[1.2px] uppercase py-2 px-3 bg-ctrl-accent text-white"
+                className="text-[11px] tracking-[1.2px] py-2 px-3 bg-ctrl-accent text-white rounded-lg"
               >
                 Napsat report
               </button>
@@ -671,14 +679,14 @@ export function WorkReportsPage() {
           )}
 
           <div>
-            <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
+            <div className="text-[11px] text-ctrl-text2 mb-2">
               Tvoje historie
             </div>
-            <div className="border border-ctrl-border bg-ctrl-panel">
+            <div className="border border-ctrl-border bg-ctrl-panel rounded-lg">
               {loading ? (
-                <p className="p-3 font-mono text-[10px] text-ctrl-text2">Načítám…</p>
+                <p className="p-3 text-[11px] text-ctrl-text2">Načítám…</p>
               ) : sent.length === 0 ? (
-                <p className="p-3 font-mono text-[10px] text-ctrl-text2">
+                <p className="p-3 text-[11px] text-ctrl-text2">
                   Zatím žádný odeslaný report.
                 </p>
               ) : (
@@ -692,9 +700,9 @@ export function WorkReportsPage() {
                   >
                     <div className="min-w-0 flex-1">
                       <div className="text-[13px] font-semibold">
-                        {report.period_from} – {report.period_to}
+                        {formatPeriodCs(report.period_from, report.period_to)}
                       </div>
-                      <div className="font-mono text-[9px] text-ctrl-text2">
+                      <div className="text-[11px] text-ctrl-text2">
                         Odesláno {new Date(report.created_at).toLocaleString("cs-CZ")}
                         {cycleKeyForReport(report.created_at)
                           ? ` · cyklus ${formatCycleShort(cycleKeyForReport(report.created_at))}`
@@ -704,7 +712,7 @@ export function WorkReportsPage() {
                     <button
                       type="button"
                       onClick={() => startEdit(report)}
-                      className="shrink-0 font-mono text-[9px] tracking-[1.2px] uppercase py-1.5 px-2.5 border border-ctrl-accent text-ctrl-accent"
+                      className="shrink-0 text-[11px] tracking-[1.2px] py-1.5 px-2.5 border border-ctrl-accent text-ctrl-accent rounded-lg"
                     >
                       {reportIsEditable(report.created_at) ? "Upravit" : "Zobrazit"}
                     </button>
@@ -716,33 +724,33 @@ export function WorkReportsPage() {
 
           {seesAllMembers && (
           <>
-          <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 pt-2">
+          <div className="text-[11px] text-ctrl-text2 pt-2">
             Členové v tomto cyklu
           </div>
           <p className="text-[12px] text-ctrl-text2 leading-relaxed">
             Vidíš, komu report chybí a kdo ho už poslal. Text reportu zůstává u autora, příjemců a admina.
           </p>
           {overviewError && (
-            <p className="font-mono text-[10px] text-ctrl-danger">
+            <p className="text-[11px] text-ctrl-danger">
               Přehled všech členů se nepodařilo načíst.
             </p>
           )}
           {!overviewError && (
           <>
           <div className="grid grid-cols-2 gap-3">
-            <div className="p-4 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-warning">
-              <div className="font-mono text-3xl font-bold leading-none mb-1 text-ctrl-warning">
+            <div className="p-4 bg-ctrl-panel border border-ctrl-border rounded-xl">
+              <div className="text-3xl font-bold leading-none mb-1 text-ctrl-warning tabular-nums">
                 {loading ? "—" : missingTotal}
               </div>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+              <div className="text-[11px] text-ctrl-text2">
                 Chybí odeslat
               </div>
             </div>
-            <div className="p-4 bg-ctrl-panel border border-ctrl-border border-b-2 border-b-ctrl-success">
-              <div className="font-mono text-3xl font-bold leading-none mb-1 text-ctrl-success">
+            <div className="p-4 bg-ctrl-panel border border-ctrl-border rounded-xl">
+              <div className="text-3xl font-bold leading-none mb-1 text-ctrl-success tabular-nums">
                 {loading ? "—" : submittedTotal}
               </div>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+              <div className="text-[11px] text-ctrl-text2">
                 Odevzdáno
               </div>
             </div>
@@ -771,14 +779,14 @@ export function WorkReportsPage() {
             },
           ].map((section) => (
             <div key={section.title}>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
+              <div className="text-[11px] text-ctrl-text2 mb-2">
                 {section.title} · {section.rows.length}
               </div>
-              <div className="border border-ctrl-border bg-ctrl-panel">
+              <div className="border border-ctrl-border bg-ctrl-panel rounded-lg">
                 {loading ? (
-                  <p className="p-3 font-mono text-[10px] text-ctrl-text2">Načítám…</p>
+                  <p className="p-3 text-[11px] text-ctrl-text2">Načítám…</p>
                 ) : section.rows.length === 0 ? (
-                  <p className="p-3 font-mono text-[10px] text-ctrl-text2">{section.empty}</p>
+                  <p className="p-3 text-[11px] text-ctrl-text2">{section.empty}</p>
                 ) : (
                   section.rows.map((row, index) => (
                     <div
@@ -786,7 +794,7 @@ export function WorkReportsPage() {
                       className={cn(
                         "flex items-center gap-3 px-3 py-2.5",
                         index < section.rows.length - 1 && "border-b border-ctrl-border",
-                        row.mine && !row.submittedAt && "bg-[rgba(255,184,0,0.06)]",
+                        row.mine && !row.submittedAt && "bg-[rgb(var(--ctrl-warning)/0.06)]",
                       )}
                     >
                       <div className="min-w-0 flex-1">
@@ -794,13 +802,13 @@ export function WorkReportsPage() {
                           {row.name}
                           {row.mine ? " · ty" : ""}
                         </div>
-                        <div className="font-mono text-[9px] text-ctrl-text2 truncate">
+                        <div className="text-[11px] text-ctrl-text2 truncate">
                           {row.bucket}
                           {ROLE_LABELS[row.layer] ? ` · ${ROLE_LABELS[row.layer]}` : ""}
                         </div>
                       </div>
                       {row.submittedAt ? (
-                        <span className="shrink-0 font-mono text-[9px] text-ctrl-success text-right">
+                        <span className="shrink-0 text-[11px] text-ctrl-success text-right">
                           {new Date(row.submittedAt).toLocaleString("cs-CZ", {
                             day: "numeric",
                             month: "numeric",
@@ -809,7 +817,7 @@ export function WorkReportsPage() {
                           })}
                         </span>
                       ) : (
-                        <span className="shrink-0 font-mono text-[9px] tracking-wide uppercase text-ctrl-warning">
+                        <span className="shrink-0 text-[11px] text-ctrl-warning">
                           Chybí
                         </span>
                       )}
@@ -827,12 +835,12 @@ export function WorkReportsPage() {
       )}
 
       {error && (
-        <p className="font-mono text-[10px] text-ctrl-danger mb-3">{error}</p>
+        <p className="text-[11px] text-ctrl-danger mb-3">{error}</p>
       )}
 
       {tab === "compose" && cycleDone && !editingId && (
-        <div className="border border-ctrl-border bg-ctrl-panel p-5 space-y-3">
-          <p className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-success">
+        <div className="border border-ctrl-border bg-ctrl-panel p-5 space-y-3 rounded-xl">
+          <p className="text-[11px] text-ctrl-success">
             Vše je odevzdáno
           </p>
           <h2 className="text-[15px] font-semibold">
@@ -844,7 +852,7 @@ export function WorkReportsPage() {
               ? ` · odesláno ${new Date(cycleReport.created_at).toLocaleString("cs-CZ")}`
               : ""}
             {cycleReport
-              ? ` · období v reportu ${cycleReport.period_from} – ${cycleReport.period_to}`
+              ? ` · období v reportu ${formatPeriodCs(cycleReport.period_from, cycleReport.period_to)}`
               : ""}
             . Upravovat ho můžeš do {nextCycleLabel}. Od toho dne už jen zobrazit.
           </p>
@@ -853,7 +861,7 @@ export function WorkReportsPage() {
               <button
                 type="button"
                 onClick={() => startEdit(cycleReport)}
-                className="font-mono text-[9px] tracking-[1.2px] uppercase py-2 px-3 bg-ctrl-accent text-white"
+                className="text-[11px] tracking-[1.2px] py-2 px-3 bg-ctrl-accent text-white rounded-lg"
               >
                 Upravit report
               </button>
@@ -865,17 +873,17 @@ export function WorkReportsPage() {
       {tab === "compose" && showComposeForm && (
         <form
           onSubmit={submit}
-          className="space-y-3 border border-ctrl-border bg-ctrl-panel p-4"
+          className="space-y-3 border border-ctrl-border bg-ctrl-panel p-4 rounded-xl"
         >
           {editingId && (
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-ctrl-border">
-              <p className="font-mono text-[10px] tracking-[1.5px] uppercase text-ctrl-accent">
+              <p className="text-[11px] text-ctrl-accent">
                 {viewOnly ? "Report z minulého cyklu — jen zobrazení" : "Úprava odeslaného reportu"}
               </p>
               <button
                 type="button"
                 onClick={cancelEdit}
-                className="font-mono text-[9px] tracking-[1.2px] uppercase py-1 px-2 border border-ctrl-border text-ctrl-text2"
+                className="text-[11px] tracking-[1.2px] py-1 px-2 border border-ctrl-border text-ctrl-text2 rounded-lg"
               >
                 {viewOnly ? "Zavřít" : "Zrušit"}
               </button>
@@ -883,7 +891,7 @@ export function WorkReportsPage() {
           )}
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-[12px]">
-              <span className="font-mono text-[9px] uppercase text-ctrl-text2 block mb-1">
+              <span className="text-[11px] text-ctrl-text2 block mb-1">
                 Období od
               </span>
               <input
@@ -898,7 +906,7 @@ export function WorkReportsPage() {
               />
             </label>
             <label className="block text-[12px]">
-              <span className="font-mono text-[9px] uppercase text-ctrl-text2 block mb-1">
+              <span className="text-[11px] text-ctrl-text2 block mb-1">
                 Období do
               </span>
               <input
@@ -922,7 +930,7 @@ export function WorkReportsPage() {
             ["note", "6 Nápad nebo poznámka (nepovinné)"],
           ].map(([key, label]) => (
             <label key={key} className="block text-[12px]">
-              <span className="font-mono text-[9px] uppercase text-ctrl-text2 block mb-1">
+              <span className="text-[11px] text-ctrl-text2 block mb-1">
                 {label}
               </span>
               <textarea
@@ -937,7 +945,7 @@ export function WorkReportsPage() {
             </label>
           ))}
           <label className="block text-[12px]">
-            <span className="font-mono text-[9px] uppercase text-ctrl-text2 block mb-1">
+            <span className="text-[11px] text-ctrl-text2 block mb-1">
               Odhad odpracovaných hodin
             </span>
             <input
@@ -957,7 +965,7 @@ export function WorkReportsPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="border-0 py-2.5 px-4 text-[11px] font-bold tracking-[2px] uppercase bg-ctrl-accent text-white disabled:opacity-50"
+            className="border-0 py-2.5 px-4 text-[13px] font-semibold bg-ctrl-accent text-white disabled:opacity-50 rounded-lg"
           >
             {submitting
               ? "Ukládám…"
@@ -971,13 +979,13 @@ export function WorkReportsPage() {
 
       {tab === "compose" && (
         <div className="mt-4 border border-ctrl-border">
-          <div className="px-3 py-2 border-b border-ctrl-border font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+          <div className="px-3 py-2 border-b border-ctrl-border text-[11px] text-ctrl-text2">
             Odeslané
           </div>
           {loading ? (
-            <p className="p-3 font-mono text-[10px] text-ctrl-text2">Načítám…</p>
+            <p className="p-3 text-[11px] text-ctrl-text2">Načítám…</p>
           ) : sent.length === 0 ? (
-            <p className="p-3 font-mono text-[10px] text-ctrl-text2">
+            <p className="p-3 text-[11px] text-ctrl-text2">
               Zatím žádné odeslané reporty.
             </p>
           ) : (
@@ -1003,9 +1011,9 @@ export function WorkReportsPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="text-[13px] font-semibold">
-                        {r.period_from} – {r.period_to}
+                        {formatPeriodCs(r.period_from, r.period_to)}
                       </div>
-                      <div className="font-mono text-[9px] text-ctrl-text2">
+                      <div className="text-[11px] text-ctrl-text2">
                         {new Date(r.created_at).toLocaleString("cs-CZ")} ·{" "}
                         {recipients.length} příjemců · přečteno {readCount}/
                         {recipients.length}
@@ -1018,7 +1026,7 @@ export function WorkReportsPage() {
                     <button
                       type="button"
                       onClick={() => startEdit(r)}
-                      className="shrink-0 font-mono text-[9px] tracking-[1.2px] uppercase py-1.5 px-2.5 border border-ctrl-accent text-ctrl-accent"
+                      className="shrink-0 text-[11px] tracking-[1.2px] py-1.5 px-2.5 border border-ctrl-accent text-ctrl-accent rounded-lg"
                     >
                       {reportIsEditable(r.created_at) ? "Upravit" : "Zobrazit"}
                     </button>
@@ -1046,7 +1054,7 @@ export function WorkReportsPage() {
           </select>
           <div className="border border-ctrl-border">
             {filteredReceived.length === 0 ? (
-              <p className="p-3 font-mono text-[10px] text-ctrl-text2">
+              <p className="p-3 text-[11px] text-ctrl-text2">
                 Žádné přijaté reporty.
               </p>
             ) : (
@@ -1059,19 +1067,19 @@ export function WorkReportsPage() {
                     "w-full text-left p-3",
                     i < filteredReceived.length - 1 &&
                       "border-b border-ctrl-border",
-                    !r.read_at && "bg-[rgba(42,107,255,0.06)]",
+                    !r.read_at && "bg-[rgb(var(--ctrl-accent)/0.06)]",
                   )}
                 >
                   <div className="flex justify-between gap-2">
                     <div className="text-[13px] font-semibold">
                       {r.author?.name || "Člen"}
                     </div>
-                    <span className="font-mono text-[9px] text-ctrl-text3">
+                    <span className="text-[11px] text-ctrl-text3">
                       {r.read_at ? "Přečteno" : "Nepřečteno"}
                     </span>
                   </div>
-                  <div className="font-mono text-[9px] text-ctrl-text2">
-                    {r.period_from} – {r.period_to} ·{" "}
+                  <div className="text-[11px] text-ctrl-text2">
+                    {formatPeriodCs(r.period_from, r.period_to)} ·{" "}
                     {new Date(r.created_at).toLocaleString("cs-CZ")}
                   </div>
                   <div className="mt-2 space-y-1 text-[12px] text-ctrl-text2">

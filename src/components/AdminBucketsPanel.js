@@ -6,7 +6,7 @@ import { useAppData } from "../context/AppDataContext";
 import { supabase } from "../supabase";
 
 const inputCls =
-  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]";
+  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg";
 
 const selectCls = cn(inputCls, "cursor-pointer text-ctrl-text2 text-xs");
 
@@ -94,11 +94,11 @@ export function AdminBucketsPanel() {
         Novou buňku přidáš tady. Smazaná zmizí z menu a lidi z ní odejdou. Úkoly a zprávy zůstanou.
       </p>
 
-      <form onSubmit={addBucket} className="bg-ctrl-panel border border-ctrl-border p-4 mb-4 max-[900px]:p-3.5">
-        <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-3">Nová buňka</div>
+      <form onSubmit={addBucket} className="bg-ctrl-panel border border-ctrl-border p-4 mb-4 max-[900px]:p-3.5 rounded-xl">
+        <div className="text-[11px] text-ctrl-text2 mb-3">Nová buňka</div>
         <div className="grid gap-3 min-[700px]:grid-cols-2">
           <label className="block">
-            <span className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5 block">Název</span>
+            <span className="text-[11px] text-ctrl-text2 mb-1.5 block">Název</span>
             <input
               className={inputCls}
               value={name}
@@ -113,7 +113,7 @@ export function AdminBucketsPanel() {
             />
           </label>
           <label className="block">
-            <span className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5 block">Typ</span>
+            <span className="text-[11px] text-ctrl-text2 mb-1.5 block">Typ</span>
             <select
               className={selectCls}
               value={kind}
@@ -126,7 +126,7 @@ export function AdminBucketsPanel() {
           </label>
         </div>
         <div className="mt-3">
-          <span className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5 block">Barva</span>
+          <span className="text-[11px] text-ctrl-text2 mb-1.5 block">Barva</span>
           <div className="flex flex-wrap gap-2">
             {BUCKET_COLOR_PRESETS.map((preset) => (
               <button
@@ -148,19 +148,19 @@ export function AdminBucketsPanel() {
         </div>
         <button
           type="submit"
-          className="mt-4 border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="mt-4 border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
           disabled={saving || !name.trim()}
         >
           {saving ? "Přidávám…" : "Přidat buňku"}
         </button>
       </form>
 
-      {error && <p className="mb-3 text-[12px] font-mono text-ctrl-danger">{error}</p>}
-      {notice && <p className="mb-3 text-[12px] font-mono text-ctrl-success">{notice}</p>}
+      {error && <p className="mb-3 text-[12px] text-ctrl-danger">{error}</p>}
+      {notice && <p className="mb-3 text-[12px] text-ctrl-success">{notice}</p>}
 
-      <div className="bg-ctrl-panel border border-ctrl-border">
+      <div className="bg-ctrl-panel border border-ctrl-border rounded-lg">
         {loading ? (
-          <p className="p-4 font-mono text-[10px] text-ctrl-text3">Načítám buňky…</p>
+          <p className="p-4 text-[11px] text-ctrl-text3">Načítám buňky…</p>
         ) : (
           active.map((row) => {
             const locked = LOCKED_BUCKETS.includes(row.name);
@@ -171,20 +171,20 @@ export function AdminBucketsPanel() {
                   <span className={cn("w-2.5 h-2.5 shrink-0", bucketDotCls(row.name))} />
                   <div className="min-w-0 flex-1">
                     <div className="text-[13px] font-bold truncate">{row.name}</div>
-                    <div className="font-mono text-[10px] text-ctrl-text2 mt-0.5">
+                    <div className="text-[11px] text-ctrl-text2 mt-0.5">
                       {row.kind === "special" ? "Orgán" : "Týmová buňka"}
                       {" · "}
                       {peopleLabel(memberCount(row.name))}
                     </div>
                   </div>
                   {locked ? (
-                    <span className="font-mono text-[9px] tracking-wide uppercase text-ctrl-text3">
+                    <span className="text-[11px] text-ctrl-text3">
                       Nejde smazat
                     </span>
                   ) : (
                     <button
                       type="button"
-                      className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 text-ctrl-danger border border-ctrl-danger/40 hover:bg-ctrl-danger/10 disabled:opacity-40"
+                      className="text-[11px] py-1.5 px-2.5 text-ctrl-danger border border-ctrl-danger/40 hover:bg-ctrl-danger/10 disabled:opacity-40 rounded-lg"
                       disabled={deleting}
                       onClick={() => {
                         setError(null);
@@ -204,7 +204,7 @@ export function AdminBucketsPanel() {
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        className="border-0 py-2 px-3 text-[10px] font-bold tracking-[1px] uppercase bg-ctrl-danger text-white disabled:opacity-50"
+                        className="border-0 py-2 px-3 text-[13px] font-semibold bg-ctrl-danger text-white disabled:opacity-50"
                         disabled={deleting}
                         onClick={() => removeBucket(row.name)}
                       >
@@ -212,7 +212,7 @@ export function AdminBucketsPanel() {
                       </button>
                       <button
                         type="button"
-                        className="border border-ctrl-border py-2 px-3 text-[10px] font-bold tracking-[1px] uppercase text-ctrl-text2"
+                        className="border border-ctrl-border py-2 px-3 text-[13px] font-semibold text-ctrl-text2 rounded-lg"
                         disabled={deleting}
                         onClick={() => setPendingDelete(null)}
                       >

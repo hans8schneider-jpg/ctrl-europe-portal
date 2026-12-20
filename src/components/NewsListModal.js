@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { cn } from '../lib/utils'
-import { formatDate } from '../lib/format'
-import { newsDotCls } from '../constants/styles'
-import { TextWithLinks } from './TextWithLinks'
+import { NewsItem } from './NewsItem'
 
 function fold(value) {
   return String(value || '')
@@ -38,7 +35,7 @@ export function NewsListModal({ news, canEditNews, onDelete, onClose }) {
       onClick={onClose}
     >
       <div
-        className="bg-ctrl-panel border border-ctrl-border rounded-lg w-full max-w-[560px] max-h-[85vh] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.6)] flex flex-col"
+        className="bg-ctrl-panel border border-ctrl-border rounded-lg w-full max-w-[640px] max-h-[85vh] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.6)] flex flex-col"
         onClick={event => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -56,7 +53,7 @@ export function NewsListModal({ news, canEditNews, onDelete, onClose }) {
           <h2 id="news-list-title" className="font-sans text-xl font-bold text-ctrl-text pr-10">
             Oznámení
           </h2>
-          <p className="mt-1 font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text3">
+          <p className="mt-1 text-[11px] text-ctrl-text3">
             {news.length} celkem
           </p>
           <input
@@ -64,7 +61,7 @@ export function NewsListModal({ news, canEditNews, onDelete, onClose }) {
             value={query}
             onChange={event => setQuery(event.target.value)}
             placeholder="Hledat podle názvu..."
-            className="mt-4 w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]"
+            className="mt-4 w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg"
           />
         </div>
 
@@ -74,28 +71,11 @@ export function NewsListModal({ news, canEditNews, onDelete, onClose }) {
               {query.trim() ? 'Žádné oznámení s tímto názvem.' : 'Žádná oznámení.'}
             </p>
           )}
-          {filtered.map(item => (
-            <div key={item.id} className="py-4 px-4 flex gap-3 border border-ctrl-border mb-2.5">
-              <div className={cn('w-[7px] h-[7px] mt-[5px] shrink-0', newsDotCls(item.type))} />
-              <div className="flex-1 min-w-0">
-                <div className="text-[13px] font-bold mb-0.5 leading-snug">{item.title}</div>
-                <TextWithLinks text={item.body} className="text-xs text-ctrl-text2 leading-relaxed" />
-                <div className="font-mono text-[9px] text-ctrl-text3 mt-1.5 tracking-wide">
-                  {formatDate(item.created_at)} · {item.tag}
-                </div>
-              </div>
-              {canEditNews && (
-                <button
-                  type="button"
-                  className="text-[11px] text-ctrl-text3 cursor-pointer bg-transparent border-0 py-0.5 px-1.5 transition-colors duration-200 shrink-0 hover:text-ctrl-danger"
-                  onClick={() => onDelete(item.id)}
-                  aria-label={`Smazat oznámení ${item.title}`}
-                >
-                  ✕
-                </button>
-              )}
-            </div>
-          ))}
+          <div className="flex flex-col gap-2.5">
+            {filtered.map(item => (
+              <NewsItem key={item.id} item={item} canDelete={canEditNews} onDelete={onDelete} />
+            ))}
+          </div>
         </div>
       </div>
     </div>,

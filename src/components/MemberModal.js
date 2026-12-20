@@ -17,7 +17,7 @@ import {
 import { useAppData } from '../context/AppDataContext'
 
 const roleInputCls =
-  'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans rounded outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]'
+  'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans rounded outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)]'
 
 const MEMBERSHIP_LAYER_OPTIONS = [
   { value: 'clen', label: 'Člen' },
@@ -242,7 +242,7 @@ export function MemberModal({ member, tasks, onClose }) {
       : roleLabel
 
   const badgeCls =
-    'inline-block font-mono text-[9px] py-1 px-2.5 tracking-[1.5px] uppercase'
+    'inline-block text-[11px] py-1 px-2.5'
 
   return createPortal(
     <div
@@ -267,7 +267,7 @@ export function MemberModal({ member, tasks, onClose }) {
             <div className="relative shrink-0">
               <div
                 className={cn(
-                  'w-[72px] h-[72px] rounded-full flex items-center justify-center text-xl font-bold font-mono',
+                  'w-[72px] h-[72px] rounded-full flex items-center justify-center text-xl font-bold',
                   bucketAvCls(avatarBucket)
                 )}
               >
@@ -317,7 +317,7 @@ export function MemberModal({ member, tasks, onClose }) {
                     )}
                     title="Organizace"
                   >
-                    <span className="text-[7px] tracking-[2px] opacity-70">ORG</span>
+                    <span className="text-[7px] opacity-70">ORG</span>
                     {b}
                   </span>
                 ))}
@@ -336,12 +336,12 @@ export function MemberModal({ member, tasks, onClose }) {
                         autoFocus
                       />
                       {roleError && (
-                        <p className="text-[10px] font-mono text-ctrl-danger leading-snug">{roleError}</p>
+                        <p className="text-[11px] text-ctrl-danger leading-snug">{roleError}</p>
                       )}
                       <div className="flex gap-2">
                         <button
                           type="button"
-                          className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 bg-ctrl-accent text-white border border-ctrl-accent rounded transition-opacity hover:opacity-90 disabled:opacity-50"
+                          className="text-[11px] py-1.5 px-2.5 bg-ctrl-accent text-white border border-ctrl-accent rounded transition-opacity hover:opacity-90 disabled:opacity-50"
                           onClick={saveBucketRole}
                           disabled={roleSaving}
                         >
@@ -349,7 +349,7 @@ export function MemberModal({ member, tasks, onClose }) {
                         </button>
                         <button
                           type="button"
-                          className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 text-ctrl-text2 border border-ctrl-border rounded transition-colors hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50"
+                          className="text-[11px] py-1.5 px-2.5 text-ctrl-text2 border border-ctrl-border rounded transition-colors hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50"
                           onClick={() => {
                             setEditingRole(false)
                             setRoleDraft(liveMember.role || '')
@@ -365,13 +365,13 @@ export function MemberModal({ member, tasks, onClose }) {
                     <div className="flex items-start gap-2 min-w-0">
                       <p className="flex-1 min-w-0 text-[13px] text-ctrl-text2 leading-relaxed">
                         {liveMember.role || (
-                          <span className="text-ctrl-text3 italic">Bez role v buňce</span>
+                          <span className="text-ctrl-text3">Bez role v buňce</span>
                         )}
                       </p>
                       {canEditRole && (
                         <button
                           type="button"
-                          className="shrink-0 font-mono text-[9px] tracking-[1.5px] uppercase py-1 px-2 text-ctrl-text2 border border-ctrl-border rounded transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                          className="shrink-0 text-[11px] py-1 px-2 text-ctrl-text2 border border-ctrl-border rounded transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
                           onClick={() => {
                             setRoleDraft(liveMember.role || '')
                             setRoleError(null)
@@ -392,13 +392,13 @@ export function MemberModal({ member, tasks, onClose }) {
         {canEditMembership && (
           <div className="px-6 pt-4 pb-4 border-b border-ctrl-border">
             <div className="flex items-center justify-between mb-3">
-              <span className="font-mono text-[9px] text-ctrl-text3 tracking-[2px] uppercase">
+              <span className="text-[11px] text-ctrl-text3">
                 Členství
               </span>
               {!editingMembership && (
                 <button
                   type="button"
-                  className="font-mono text-[9px] tracking-[1.5px] uppercase py-1 px-2 text-ctrl-text2 border border-ctrl-border rounded transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                  className="text-[11px] py-1 px-2 text-ctrl-text2 border border-ctrl-border rounded transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
                   onClick={() => {
                     setMembershipDrafts(buildMembershipDrafts(liveMember))
                     setShowAddRow(false)
@@ -417,8 +417,8 @@ export function MemberModal({ member, tasks, onClose }) {
               <div className="space-y-1.5">
                 {/* Header row */}
                 <div className="grid grid-cols-[1fr_1fr_24px] gap-2 mb-0.5">
-                  <span className="font-mono text-[9px] text-ctrl-text3 tracking-[1.5px] uppercase">Buňka</span>
-                  <span className="font-mono text-[9px] text-ctrl-text3 tracking-[1.5px] uppercase">Postavení</span>
+                  <span className="text-[11px] text-ctrl-text3">Buňka</span>
+                  <span className="text-[11px] text-ctrl-text3">Postavení</span>
                   <span />
                 </div>
 
@@ -512,7 +512,7 @@ export function MemberModal({ member, tasks, onClose }) {
                 {!showAddRow && (
                   <button
                     type="button"
-                    className="mt-1 font-mono text-[9px] tracking-[1.5px] uppercase py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border rounded transition-colors hover:border-ctrl-accent hover:text-ctrl-accent disabled:opacity-40"
+                    className="mt-1 text-[11px] py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border rounded transition-colors hover:border-ctrl-accent hover:text-ctrl-accent disabled:opacity-40"
                     disabled={membershipSaving}
                     onClick={() => setShowAddRow(true)}
                   >
@@ -521,7 +521,7 @@ export function MemberModal({ member, tasks, onClose }) {
                 )}
 
                 {membershipError && (
-                  <p className="text-[10px] font-mono text-ctrl-danger leading-snug pt-1">
+                  <p className="text-[11px] text-ctrl-danger leading-snug pt-1">
                     {membershipError}
                   </p>
                 )}
@@ -529,7 +529,7 @@ export function MemberModal({ member, tasks, onClose }) {
                 <div className="flex gap-2 pt-1">
                   <button
                     type="button"
-                    className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 bg-ctrl-accent text-white border border-ctrl-accent rounded transition-opacity hover:opacity-90 disabled:opacity-50"
+                    className="text-[11px] py-1.5 px-2.5 bg-ctrl-accent text-white border border-ctrl-accent rounded transition-opacity hover:opacity-90 disabled:opacity-50"
                     onClick={saveMembership}
                     disabled={membershipSaving || (showAddRow && !addBucket)}
                   >
@@ -537,7 +537,7 @@ export function MemberModal({ member, tasks, onClose }) {
                   </button>
                   <button
                     type="button"
-                    className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 text-ctrl-text2 border border-ctrl-border rounded transition-colors hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50"
+                    className="text-[11px] py-1.5 px-2.5 text-ctrl-text2 border border-ctrl-border rounded transition-colors hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50"
                     onClick={() => {
                       setEditingMembership(false)
                       setMembershipDrafts(buildMembershipDrafts(liveMember))
@@ -555,18 +555,18 @@ export function MemberModal({ member, tasks, onClose }) {
             ) : (
               <div className="space-y-2">
                 {(liveMember.memberships || []).length === 0 ? (
-                  <span className="text-[13px] text-ctrl-text3 italic">Žádné členství</span>
+                  <span className="text-[13px] text-ctrl-text3">Žádné členství</span>
                 ) : (
                   <>
                     <div className="grid grid-cols-2 gap-x-2 mb-0.5">
-                      <span className="font-mono text-[9px] text-ctrl-text3 tracking-[1.5px] uppercase">Buňka</span>
-                      <span className="font-mono text-[9px] text-ctrl-text3 tracking-[1.5px] uppercase">Postavení</span>
+                      <span className="text-[11px] text-ctrl-text3">Buňka</span>
+                      <span className="text-[11px] text-ctrl-text3">Postavení</span>
                     </div>
                     {buildMembershipDrafts(liveMember).map(m => (
                       <div key={m.bucket} className="grid grid-cols-2 gap-x-2">
                         <div className="text-[13px] text-ctrl-text truncate" title={m.bucket}>{m.bucket}</div>
                         <div className="text-[13px] text-ctrl-text2">
-                          {ROLE_LABELS[m.layer] || m.layer || <span className="text-ctrl-text3 italic">—</span>}
+                          {ROLE_LABELS[m.layer] || m.layer || <span className="text-ctrl-text3">—</span>}
                         </div>
                       </div>
                     ))}
@@ -580,18 +580,18 @@ export function MemberModal({ member, tasks, onClose }) {
         <div className="px-6 pt-4 pb-4 border-b border-ctrl-border">
           <div className="grid grid-cols-2 gap-2.5">
             <div className="bg-ctrl-bg2 border border-ctrl-border rounded-md py-3.5 px-2 text-center">
-              <div className="font-mono text-[28px] font-bold leading-none text-ctrl-accent mb-1.5">
+              <div className="text-[28px] font-bold leading-none text-ctrl-accent mb-1.5 tabular-nums">
                 {openTasks.length}
               </div>
-              <div className="font-mono text-[9px] text-ctrl-text2 tracking-[2px] uppercase">
+              <div className="text-[11px] text-ctrl-text2">
                 otevřené úkoly
               </div>
             </div>
             <div className="bg-ctrl-bg2 border border-ctrl-border rounded-md py-3.5 px-2 text-center">
-              <div className="font-mono text-[28px] font-bold leading-none text-ctrl-success mb-1.5">
+              <div className="text-[28px] font-bold leading-none text-ctrl-success mb-1.5 tabular-nums">
                 {doneTasks.length}
               </div>
-              <div className="font-mono text-[9px] text-ctrl-text2 tracking-[2px] uppercase">
+              <div className="text-[11px] text-ctrl-text2">
                 splněno
               </div>
             </div>
@@ -604,7 +604,7 @@ export function MemberModal({ member, tasks, onClose }) {
                 <div className="flex items-center gap-3">
                   <StatusBadge status={memberStatus} isOnline size="sm" />
                   <div className="flex-1 min-w-0">
-                    <div className="font-mono text-[9px] text-ctrl-text2 tracking-[2px] uppercase">
+                    <div className="text-[11px] text-ctrl-text2">
                       Stav
                     </div>
                     <div className={cn('text-[13px] font-medium mt-0.5', statusMeta.textCls)}>
@@ -616,7 +616,7 @@ export function MemberModal({ member, tasks, onClose }) {
               </>
             )}
             <div>
-              <div className="font-mono text-[9px] text-ctrl-text2 tracking-[2px] uppercase">
+              <div className="text-[11px] text-ctrl-text2">
                 Aktivita
               </div>
               <div
@@ -633,7 +633,7 @@ export function MemberModal({ member, tasks, onClose }) {
 
         {/* Footer */}
         <div className="px-6 py-3.5 border-t border-ctrl-border bg-ctrl-bg2/30">
-          <p className="font-mono text-[9px] text-ctrl-text3 tracking-wide">
+          <p className="text-[11px] text-ctrl-text3">
             Člen od{' '}
             {liveMember.created_at
               ? new Date(liveMember.created_at).toLocaleDateString('cs-CZ')

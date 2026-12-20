@@ -50,8 +50,8 @@ export function BucketPage() {
 
   const tabCls = active =>
     cn(
-      'flex items-center gap-2 py-2.5 px-3 min-[480px]:px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text',
-      active && 'text-ctrl-accent border-b-ctrl-accent'
+      'flex items-center gap-2 py-2.5 px-3 min-[480px]:px-5 text-[13px] font-medium cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text',
+      active && 'text-ctrl-text border-b-ctrl-accent'
     )
 
   return (
@@ -62,12 +62,12 @@ export function BucketPage() {
         <div className="flex-1 min-w-0 flex items-center justify-between gap-4">
           <div className="min-w-0">
             <h1
-              className="text-xl min-[901px]:text-2xl font-sans font-bold tracking-normal normal-case leading-snug break-words [overflow-wrap:anywhere]"
+              className="text-xl min-[901px]:text-[22px] font-sans font-semibold tracking-tight normal-case leading-snug break-words [overflow-wrap:anywhere]"
               title={bucket}
             >
               {bucket}
             </h1>
-            <div className="mt-1.5 font-mono text-[10px] text-ctrl-text2 tracking-[2px] uppercase flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <div className="mt-1 text-[13px] text-ctrl-text2 flex flex-wrap items-center gap-x-1.5 gap-y-1">
               <span>{openTaskCount} otevřených úkolů</span>
               <span className="text-ctrl-text3/40">·</span>
               <span>{bucketMembers.length} členů</span>
@@ -92,10 +92,10 @@ export function BucketPage() {
       {/* Jediné záložky stránky */}
       <div className="flex gap-0 mb-5 border-b border-ctrl-border shrink-0">
         <div className={tabCls(view === 'tasks')} onClick={() => setView('tasks')}>
-          ÚKOLY
-          <span className="tabular-nums text-[9px] text-ctrl-text3">{openTaskCount}</span>
+          Úkoly
+          <span className="tabular-nums text-[11px] text-ctrl-text3">{openTaskCount}</span>
         </div>
-        <div className={tabCls(view === 'chat')} onClick={() => setView('chat')}>CHAT</div>
+        <div className={tabCls(view === 'chat')} onClick={() => setView('chat')}>Chat</div>
       </div>
 
       {view === 'tasks' && (

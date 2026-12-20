@@ -20,7 +20,7 @@ import {
 } from "../lib/documentSigning";
 
 const inputCls =
-  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]";
+  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg";
 
 export function DocumentSignPanel({ template, profile, existingEvent, onClose, onSigned }) {
   const { members } = useAppData();
@@ -284,14 +284,14 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
       onClick={onClose}
     >
       <div
-        className="bg-ctrl-panel border border-ctrl-border w-full max-w-[1100px] max-h-[calc(100vh-2rem)] max-[900px]:max-h-[calc(100vh-90px)] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.6)] flex flex-col"
+        className="bg-ctrl-panel border border-ctrl-border w-full max-w-[1100px] max-h-[calc(100vh-2rem)] max-[900px]:max-h-[calc(100vh-90px)] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.6)] flex flex-col rounded-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative px-5 pt-5 pb-3 border-b border-ctrl-border shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-transparent border border-ctrl-border text-ctrl-text2 text-lg leading-none"
+            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center bg-transparent border border-ctrl-border text-ctrl-text2 text-lg leading-none rounded-lg"
             aria-label="Zavřít"
           >
             ×
@@ -301,11 +301,11 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
               ? "DOKUMENT — VZÍT NA VĚDOMÍ"
               : guardianSignsOnly
                 ? "DOKUMENT — PODPIS ZÁKONNÉHO ZÁSTUPCE"
-                : "DOKUMENT K PODPISU"}
+                : "Dokument k podpisu"}
           </Sec>
           <h2 className="text-[15px] font-semibold pr-10 leading-snug">
             {template.title}
-            <span className="ml-2 font-mono text-[10px] text-ctrl-text3 font-normal">
+            <span className="ml-2 text-[11px] text-ctrl-text3 font-normal">
               v{template.version || 1}
             </span>
           </h2>
@@ -325,11 +325,11 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
           <div className="min-h-0 overflow-y-auto p-4 border-b lg:border-b-0 lg:border-r border-ctrl-border bg-ctrl-bg2/15">
             {loadError ? (
-              <p className="font-mono text-[10px] text-ctrl-danger">{loadError}</p>
+              <p className="text-[11px] text-ctrl-danger">{loadError}</p>
             ) : previewUrl ? (
               <PdfPagesPreview sourceUrl={previewUrl} />
             ) : (
-              <p className="font-mono text-[10px] text-ctrl-text2 py-8 text-center">
+              <p className="text-[11px] text-ctrl-text2 py-8 text-center">
                 Načítám dokument…
               </p>
             )}
@@ -338,12 +338,12 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
           <div className="min-h-0 overflow-y-auto p-4 space-y-4">
             {alreadyDone ? (
               <div className="space-y-3">
-                <p className="font-mono text-[10px] tracking-wide uppercase text-ctrl-success">
+                <p className="text-[11px] text-ctrl-success">
                   {statusTitle}
                 </p>
                 <p className="text-[13px] text-ctrl-text2 leading-relaxed">{statusHint}</p>
                 {doneEvent?.pdf_sha256 && (
-                  <p className="font-mono text-[9px] text-ctrl-text3 break-all">
+                  <p className="text-[11px] text-ctrl-text3 break-all">
                     SHA-256: {doneEvent.pdf_sha256}
                   </p>
                 )}
@@ -353,7 +353,7 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                       type="button"
                       onClick={revoke}
                       disabled={submitting}
-                      className="font-mono text-[9px] tracking-[1.2px] uppercase py-1.5 px-2.5 border border-ctrl-danger text-ctrl-danger"
+                      className="text-[11px] tracking-[1.2px] py-1.5 px-2.5 border border-ctrl-danger text-ctrl-danger rounded-lg"
                     >
                       Odvolat
                     </button>
@@ -363,21 +363,21 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
               <>
                 {!isAck && (
                   <div className="space-y-2.5">
-                    <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+                    <div className="text-[11px] text-ctrl-text2">
                       {guardianSignsOnly
                         ? "Údaje (pošlou se rodiči v PDF, v portálu se neukládají)"
                         : "Údaje do dokumentu"}
                     </div>
                     {formFields.map((field) => (
                       <label key={field.key} className="block">
-                        <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
+                        <span className="text-[11px] tracking-[1.2px] text-ctrl-text2 mb-1 block">
                           {field.label}
                           {!field.required && " (nepovinné)"}
                         </span>
                         {field.type === "checkbox" ? (
                           <input
                             type="checkbox"
-                            className="accent-[var(--ctrl-accent,#2a6bff)]"
+                            className="accent-ctrl-accent"
                             checked={Boolean(fieldValues[field.key])}
                             onChange={(e) =>
                               setFieldValues((prev) => ({
@@ -405,12 +405,12 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
 
                     {needsGuardian && (
                       <div className="pt-2 border-t border-ctrl-border space-y-2.5">
-                        <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-warning">
+                        <div className="text-[11px] text-ctrl-warning">
                           Zákonný zástupce (pod 18)
                         </div>
                         {guardianFields.map((field) => (
                           <label key={field.key} className="block">
-                            <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
+                            <span className="text-[11px] tracking-[1.2px] text-ctrl-text2 mb-1 block">
                               {field.label}
                             </span>
                             <input
@@ -432,11 +432,11 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
 
                     {requiresCosign && (
                       <div className="pt-2 border-t border-ctrl-border space-y-2.5">
-                        <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-warning">
+                        <div className="text-[11px] text-ctrl-warning">
                           Spolupodpis — {schema?.cosignLabel || "druhá osoba"}
                         </div>
                         <label className="block">
-                          <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
+                          <span className="text-[11px] tracking-[1.2px] text-ctrl-text2 mb-1 block">
                             Vybrat člena portálu
                           </span>
                           <select
@@ -467,7 +467,7 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                           </select>
                         </label>
                         <label className="block">
-                          <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
+                          <span className="text-[11px] tracking-[1.2px] text-ctrl-text2 mb-1 block">
                             Nebo e-mail spolupodepisujícího
                           </span>
                           <input
@@ -485,7 +485,7 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                 <label className="flex items-start gap-2.5 cursor-pointer">
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--ctrl-accent,#2a6bff)]"
+                    className="mt-0.5 accent-ctrl-accent"
                     checked={agreed}
                     onChange={(e) => setAgreed(e.target.checked)}
                   />
@@ -501,7 +501,7 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                 {!isAck && !guardianSignsOnly && (
                   <>
                     <label className="block">
-                      <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
+                      <span className="text-[11px] tracking-[1.2px] text-ctrl-text2 mb-1 block">
                         Celé jméno (povinné)
                         {schema?.firstSignerLabel ? ` — ${schema.firstSignerLabel}` : ""}
                       </span>
@@ -514,7 +514,7 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                       />
                     </label>
                     <div>
-                      <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
+                      <div className="text-[11px] text-ctrl-text2 mb-2">
                         Podpis (povinný)
                       </div>
                       <SignaturePad onChange={setSignatureDataUrl} />
@@ -523,7 +523,7 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                 )}
 
                 {error && (
-                  <p className="font-mono text-[10px] text-ctrl-danger tracking-wide">
+                  <p className="text-[11px] text-ctrl-danger">
                     {error}
                   </p>
                 )}
@@ -545,7 +545,7 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
                         : submitSign
                   }
                   className={cn(
-                    "w-full border-0 py-2.5 px-4 text-[11px] font-bold tracking-[2px] uppercase font-sans transition-all duration-200",
+                    "w-full border-0 py-2.5 px-4 text-[13px] font-semibold font-sans transition-all duration-200",
                     (isAck
                       ? canSubmitAck
                       : guardianSignsOnly

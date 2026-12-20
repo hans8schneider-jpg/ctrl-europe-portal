@@ -13,6 +13,7 @@ import {
 import { ROLE_LABELS, roleBadgeCls } from "../constants/roles";
 import { getEffectiveLayer } from "../lib/permissions";
 import { Sec } from "../components/ui/Sec";
+import { ThemeSettings } from "../components/ThemeSettings";
 import { StatusPicker } from "../components/ui/StatusPicker";
 import { StatusBadge } from "../components/StatusBadge";
 import { PasswordChange } from "../components/PasswordChange";
@@ -24,10 +25,10 @@ import { IconAdmin, IconReport } from "../components/icons/NavIcons";
 import { useAppData } from "../context/AppDataContext";
 
 const panelCls =
-  "bg-ctrl-panel border border-ctrl-border transition-all duration-[250ms] hover:border-ctrl-border2";
+  "bg-ctrl-panel border border-ctrl-border transition-all duration-[250ms] hover:border-ctrl-border2 rounded-lg";
 
 const profileIdInputCls =
-  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]";
+  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg";
 
 function IconNewsletter({ className = "w-[18px] h-[18px] shrink-0" }) {
   return (
@@ -45,16 +46,16 @@ function PortalRow({ icon, title, desc, onClick }) {
       onClick={onClick}
       className="w-full flex items-center gap-3 py-3.5 text-left cursor-pointer transition-colors hover:bg-ctrl-bg2/25 -mx-2 px-2 border-b border-ctrl-border last:border-b-0"
     >
-      <span className="w-10 h-10 flex items-center justify-center bg-ctrl-bg2 border border-ctrl-border shrink-0 text-ctrl-accent">
+      <span className="w-10 h-10 flex items-center justify-center bg-ctrl-bg2 border border-ctrl-border shrink-0 text-ctrl-accent rounded-lg">
         {icon}
       </span>
       <div className="flex-1 min-w-0">
         <div className="text-[13px] font-semibold mb-0.5">{title}</div>
-        <div className="font-mono text-[10px] text-ctrl-text2 tracking-wide leading-snug">
+        <div className="text-[11px] text-ctrl-text2 leading-snug">
           {desc}
         </div>
       </div>
-      <span className="font-mono text-[12px] text-ctrl-text3 shrink-0">→</span>
+      <span className="text-[12px] text-ctrl-text3 shrink-0">→</span>
     </button>
   );
 }
@@ -62,26 +63,26 @@ function PortalRow({ icon, title, desc, onClick }) {
 function BucketRow({ bucket, layer, isPrimary, isOrgan }) {
   if (!bucket) return null;
   return (
-    <div className="flex items-center gap-2.5 py-2 px-2.5 -mx-2.5 bg-ctrl-bg2/40 border border-transparent hover:border-ctrl-border transition-colors">
+    <div className="flex items-center gap-2.5 py-2 px-2.5 -mx-2.5 bg-ctrl-bg2/40 border border-transparent hover:border-ctrl-border transition-colors rounded-lg">
       <span
         className={cn("w-2 h-2 rounded-full shrink-0", bucketDotCls(bucket))}
       />
       <div className="flex-1 min-w-0">
-        <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-0.5">
+        <div className="text-[11px] text-ctrl-text2 mb-0.5">
           {isPrimary ? "Primární buňka" : "Buňka"}
         </div>
         <div className="text-[13px] font-medium truncate">{bucket}</div>
       </div>
       <div className="flex items-center gap-1 shrink-0">
         {layer && (
-          <span className="font-mono text-[8px] py-0.5 px-1.5 tracking-[1px] uppercase text-ctrl-text3 bg-ctrl-bg2 border border-ctrl-border">
+          <span className="text-[10px] py-0.5 px-1.5 text-ctrl-text3 bg-ctrl-bg2 border border-ctrl-border rounded-lg">
             {layer}
           </span>
         )}
         {isOrgan && (
           <span
             className={cn(
-              "font-mono text-[8px] py-0.5 px-1.5 tracking-[1.5px] uppercase border border-current/25",
+              "text-[10px] py-0.5 px-1.5 border border-current/25 rounded-lg",
               bucketOrganBadgeCls(bucket),
             )}
           >
@@ -200,7 +201,7 @@ export function ProfilePage() {
     <div className="animate-fade-in">
       <div className="mb-6">
         <div className="text-[22px] font-extrabold mb-1">{profile.name}</div>
-        <div className="font-mono text-[11px] text-ctrl-accent tracking-[2px] max-[900px]:text-[10px]">
+        <div className="text-[11px] text-ctrl-accent max-[900px]:text-[11px]">
           Tvůj účet v CTRL Europe Team
         </div>
       </div>
@@ -212,7 +213,7 @@ export function ProfilePage() {
               <div className="relative mb-4">
                 <div
                   className={cn(
-                    "w-[80px] h-[80px] rounded-full flex items-center justify-center text-[28px] font-bold font-mono shadow-[0_8px_32px_rgba(0,0,0,0.25)]",
+                    "w-[80px] h-[80px] rounded-full flex items-center justify-center text-[28px] font-bold shadow-[0_8px_32px_rgba(0,0,0,0.25)] tabular-nums",
                     bucketAvCls(profile.bucket),
                   )}
                 >
@@ -230,20 +231,20 @@ export function ProfilePage() {
               </div>
               <span
                 className={cn(
-                  "inline-block font-mono text-[9px] py-1 px-2.5 tracking-[2px] uppercase",
+                  "inline-block text-[11px] py-1 px-2.5",
                   roleBadgeCls(effectiveLayer),
                 )}
               >
                 {ROLE_LABELS[effectiveLayer] || effectiveLayer}
               </span>
               {profile.role && (
-                <div className="mt-2 font-mono text-[10px] text-ctrl-text2 tracking-wide">
+                <div className="mt-2 text-[11px] text-ctrl-text2">
                   {profile.role}
                 </div>
               )}
               <div
                 className={cn(
-                  "mt-3 font-mono text-[10px] tracking-wide",
+                  "mt-3 text-[11px]",
                   online ? "text-ctrl-success" : "text-ctrl-text2",
                 )}
               >
@@ -275,17 +276,17 @@ export function ProfilePage() {
 
             {profile.username && (
               <div className="px-2.5 pb-3">
-                <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1">
+                <div className="text-[11px] text-ctrl-text2 mb-1">
                   Uživatelské jméno
                 </div>
-                <div className="font-mono text-[13px] text-ctrl-accent tracking-[0.5px]">
+                <div className="text-[13px] text-ctrl-accent">
                   {profile.username}
                 </div>
               </div>
             )}
             <div className="px-2.5 pb-3">
               <div className="flex items-center justify-between gap-2 mb-1">
-                <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+                <div className="text-[11px] text-ctrl-text2">
                   E-mail
                 </div>
                 <button
@@ -297,7 +298,7 @@ export function ProfilePage() {
                       block: "center",
                     });
                   }}
-                  className="shrink-0 font-mono text-[9px] tracking-[1.5px] uppercase py-0.5 px-1.5 border border-ctrl-border text-ctrl-text2 bg-transparent cursor-pointer transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                  className="shrink-0 text-[11px] py-0.5 px-1.5 border border-ctrl-border text-ctrl-text2 bg-transparent cursor-pointer transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
                 >
                   Změnit
                 </button>
@@ -308,7 +309,7 @@ export function ProfilePage() {
             </div>
 
             <div>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
+              <div className="text-[11px] text-ctrl-text2 mb-2">
                 Stav
               </div>
               <StatusPicker
@@ -322,7 +323,7 @@ export function ProfilePage() {
 
         <div className="flex flex-col gap-4 min-w-0">
           <div className={cn(panelCls, "p-5 hidden max-[900px]:block")}>
-            <Sec>PORTÁL</Sec>
+            <Sec>Portál</Sec>
             <div>
               {adminPanelAccess && (
                 <PortalRow
@@ -351,7 +352,7 @@ export function ProfilePage() {
 
           {profile.profile_id && (
             <div className={cn(panelCls, "p-5")}>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-2">
+              <div className="text-[11px] text-ctrl-text2 mb-2">
                 Moje ID
               </div>
               <p className="text-xs text-ctrl-text2 mb-3 leading-relaxed">
@@ -362,19 +363,19 @@ export function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => setProfileIdAuthOpen(true)}
-                  className="font-mono text-[9px] tracking-[2px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 bg-ctrl-bg2/50 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                  className="text-[11px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 bg-ctrl-bg2/50 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
                 >
                   Zobrazit moje ID
                 </button>
               ) : (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[13px] text-ctrl-accent tracking-[3px] py-1.5 px-2.5 bg-ctrl-bg2 border border-ctrl-border">
+                  <span className="text-[13px] text-ctrl-accent py-1.5 px-2.5 bg-ctrl-bg2 border border-ctrl-border rounded-lg">
                     {profile.profile_id}
                   </span>
                   <button
                     type="button"
                     onClick={copyProfileId}
-                    className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                    className="text-[11px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
                     title="Kopírovat ID"
                   >
                     {profileIdCopied ? "Zkopírováno" : "Kopírovat"}
@@ -385,7 +386,7 @@ export function ProfilePage() {
                       setShowProfileId(false);
                       setProfileIdCopied(false);
                     }}
-                    className="font-mono text-[9px] tracking-[1.5px] uppercase py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-text2 hover:text-ctrl-text"
+                    className="text-[11px] py-1.5 px-2.5 border border-ctrl-border text-ctrl-text2 transition-colors hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg"
                   >
                     Skrýt
                   </button>
@@ -405,6 +406,8 @@ export function ProfilePage() {
 
           <PasswordChange />
 
+          <ThemeSettings className={cn(panelCls, "p-5")} />
+
           <NotificationSettings profile={profile} />
 
           <AssociationDocuments
@@ -415,7 +418,7 @@ export function ProfilePage() {
           <div className={cn(panelCls, "p-5")}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
-                <Sec className="!mb-0">ODHLÁŠENÍ</Sec>
+                <Sec className="!mb-0">Odhlášení</Sec>
                 <p className="text-xs text-ctrl-text2 mt-2 leading-relaxed">
                   Ukončíš relaci na portálu. Pro další přístup se znovu
                   přihlásíš.
@@ -425,9 +428,9 @@ export function ProfilePage() {
                 type="button"
                 onClick={handleLogout}
                 disabled={loggingOut}
-                className="shrink-0 border border-ctrl-border bg-transparent text-ctrl-text2 py-1.5 px-3 text-[10px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 hover:border-ctrl-danger hover:text-ctrl-danger disabled:opacity-50 disabled:cursor-not-allowed"
+                className="shrink-0 border border-ctrl-border bg-transparent text-ctrl-text2 py-1.5 px-3 text-xs font-semibold cursor-pointer font-sans transition-all duration-200 hover:border-ctrl-danger hover:text-ctrl-danger disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
               >
-                {loggingOut ? "ODHLAŠUJI..." : "ODHLÁSIT SE"}
+                {loggingOut ? "Odhlašuji..." : "Odhlásit se"}
               </button>
             </div>
           </div>
@@ -435,15 +438,15 @@ export function ProfilePage() {
           <div
             className={cn(
               panelCls,
-              "p-5 border-l-2 border-l-ctrl-accent bg-gradient-to-r from-[rgba(42,107,255,0.06)] to-transparent",
+              "p-5 border-l-2 border-l-ctrl-accent bg-gradient-to-r from-[rgb(var(--ctrl-accent)/0.06)] to-transparent",
             )}
           >
-            <Sec>CTRL EUROPE TEAM</Sec>
+            <Sec>CTRL Europe Team</Sec>
             <p className="text-[13px] text-ctrl-text2 leading-relaxed">
               CEE Youth Platform zaměřená na digitální hrozby naší generace. AI,
               deepfakes, dezinformace — a proč nás školy nepřipravují.
             </p>
-            <blockquote className="mt-4 pt-3 border-t border-ctrl-border font-mono text-[11px] text-ctrl-accent tracking-wide italic">
+            <blockquote className="mt-4 pt-3 border-t border-ctrl-border text-[11px] text-ctrl-accent">
               "Take control before someone else does."
             </blockquote>
           </div>
@@ -473,7 +476,7 @@ export function ProfilePage() {
                 >
                   ×
                 </button>
-                <Sec className="!mb-2">OVĚŘENÍ HESLA</Sec>
+                <Sec className="!mb-2">Ověření hesla</Sec>
                 <p className="text-[13px] text-ctrl-text2 leading-relaxed pr-8">
                   Pro zobrazení tvého ID zadej heslo k účtu.
                 </p>
@@ -488,7 +491,7 @@ export function ProfilePage() {
                 }}
               >
                 <div className="mb-4">
-                  <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5">
+                  <div className="text-[11px] text-ctrl-text2 mb-1.5">
                     Heslo
                   </div>
                   <div className="relative">
@@ -543,7 +546,7 @@ export function ProfilePage() {
                   </div>
                 </div>
                 {profileIdAuthError && (
-                  <div className="text-ctrl-danger font-mono text-[11px] mb-3">
+                  <div className="text-ctrl-danger text-[11px] mb-3">
                     // {profileIdAuthError}
                   </div>
                 )}
@@ -551,17 +554,17 @@ export function ProfilePage() {
                   <button
                     type="submit"
                     disabled={profileIdAuthLoading}
-                    className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
                   >
-                    {profileIdAuthLoading ? "OVĚŘUJI..." : "POTVRDIT"}
+                    {profileIdAuthLoading ? "Ověřuji..." : "Potvrdit"}
                   </button>
                   <button
                     type="button"
                     onClick={closeProfileIdAuth}
                     disabled={profileIdAuthLoading}
-                    className="py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
                   >
-                    ZRUŠIT
+                    Zrušit
                   </button>
                 </div>
               </form>

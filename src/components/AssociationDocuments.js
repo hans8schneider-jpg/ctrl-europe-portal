@@ -34,7 +34,7 @@ function IconSearch({ className = "w-3.5 h-3.5" }) {
 
 function statusBadge(event, kind) {
   if (!event) {
-    if (kind === "ack" || kind === "read") return { label: "KE ČTENÍ", cls: "border-ctrl-border text-ctrl-text2" };
+    if (kind === "ack" || kind === "read") return { label: "Ke čtení", cls: "border-ctrl-border text-ctrl-text2" };
     return { label: "K PODPISU", cls: "border-ctrl-border text-ctrl-text2" };
   }
   const label = SIGN_STATUS_LABELS[event.status] || event.status;
@@ -127,7 +127,7 @@ export function AssociationDocuments({ className, profile }) {
 
   return (
     <div className={cn(className)}>
-      <Sec>DOKUMENTY SPOLKU</Sec>
+      <Sec>Dokumenty spolku</Sec>
       <p className="text-xs text-ctrl-text2 mb-3 leading-relaxed">
         Ke čtení / na vědomí, nebo k podpisu. Podepsané PDF přijde e-mailem a
         v portálu se neukládá — zůstane jen audit a otisk.
@@ -142,7 +142,7 @@ export function AssociationDocuments({ className, profile }) {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Hledat dokument…"
-          className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 pl-8 pr-3 text-[13px] font-sans outline-none focus:border-ctrl-accent"
+          className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 pl-8 pr-3 text-[13px] font-sans outline-none focus:border-ctrl-accent rounded-lg"
         />
       </div>
 
@@ -153,9 +153,9 @@ export function AssociationDocuments({ className, profile }) {
             type="button"
             onClick={() => setCategory(item.id)}
             className={cn(
-              "font-mono text-[9px] tracking-[1.2px] uppercase py-1 px-2 border transition-colors",
+              "text-[11px] tracking-[1.2px] py-1 px-2 border transition-colors rounded-lg",
               category === item.id
-                ? "border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.08)]"
+                ? "border-ctrl-accent text-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.08)]"
                 : "border-ctrl-border text-ctrl-text2 hover:text-ctrl-text",
             )}
           >
@@ -164,13 +164,13 @@ export function AssociationDocuments({ className, profile }) {
         ))}
       </div>
 
-      <div className="max-h-[260px] overflow-y-auto border border-ctrl-border bg-ctrl-bg2/20">
+      <div className="max-h-[260px] overflow-y-auto border border-ctrl-border bg-ctrl-bg2/20 rounded-lg">
         {loading ? (
-          <p className="px-3 py-6 text-center font-mono text-[10px] text-ctrl-text2">Načítám…</p>
+          <p className="px-3 py-6 text-center text-[11px] text-ctrl-text2">Načítám…</p>
         ) : error ? (
-          <p className="px-3 py-6 text-center font-mono text-[10px] text-ctrl-danger">{error}</p>
+          <p className="px-3 py-6 text-center text-[11px] text-ctrl-danger">{error}</p>
         ) : filtered.length === 0 ? (
-          <p className="px-3 py-6 text-center font-mono text-[10px] text-ctrl-text2">Nic nenalezeno.</p>
+          <p className="px-3 py-6 text-center text-[11px] text-ctrl-text2">Nic nenalezeno.</p>
         ) : (
           <ul>
             {filtered.map((doc, i) => {
@@ -180,7 +180,7 @@ export function AssociationDocuments({ className, profile }) {
                 isCompleteStatus(ev.status) &&
                 Number(ev.template_version || 0) < Number(doc.version || 1);
               const badge = needsResign
-                ? { label: "NOVÁ VERZE", cls: "border-ctrl-accent/40 text-ctrl-accent" }
+                ? { label: "Nová verze", cls: "border-ctrl-accent/40 text-ctrl-accent" }
                 : statusBadge(ev, doc.doc_kind);
               return (
                 <li key={doc.id}>
@@ -192,16 +192,16 @@ export function AssociationDocuments({ className, profile }) {
                       i < filtered.length - 1 && "border-b border-ctrl-border",
                     )}
                   >
-                    <span className="w-8 h-8 flex items-center justify-center bg-ctrl-bg2 border border-ctrl-border shrink-0 text-ctrl-accent">
+                    <span className="w-8 h-8 flex items-center justify-center bg-ctrl-bg2 border border-ctrl-border shrink-0 text-ctrl-accent rounded-lg">
                       <IconPdf />
                     </span>
                     <div className="flex-1 min-w-0">
                       <div className="text-[12px] font-semibold truncate">{doc.title}</div>
-                      <div className="font-mono text-[9px] text-ctrl-text2 truncate">
+                      <div className="text-[11px] text-ctrl-text2 truncate">
                         {DOC_KIND_LABELS[doc.doc_kind] || doc.doc_kind} · v{doc.version || 1}
                       </div>
                     </div>
-                    <span className={cn("font-mono text-[9px] tracking-wide shrink-0 py-1 px-2 border", badge.cls)}>
+                    <span className={cn("text-[11px] shrink-0 py-1 px-2 border rounded-lg", badge.cls)}>
                       {badge.label}
                     </span>
                   </button>
@@ -212,7 +212,7 @@ export function AssociationDocuments({ className, profile }) {
         )}
       </div>
 
-      <p className="mt-2.5 font-mono text-[10px] text-ctrl-text3 tracking-wide">
+      <p className="mt-2.5 text-[11px] text-ctrl-text3">
         {doneCount}/{templates.length} hotovo · {filtered.length} zobrazeno
       </p>
 

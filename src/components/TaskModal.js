@@ -19,14 +19,14 @@ function DetailRow({ label, children }) {
   if (children == null || children === '') return null
   return (
     <div>
-      <div className="font-mono text-[9px] text-ctrl-text3 tracking-[2px] uppercase">{label}</div>
+      <div className="text-[11px] text-ctrl-text3">{label}</div>
       <div className="text-[13px] font-medium mt-0.5 text-ctrl-text leading-relaxed">{children}</div>
     </div>
   )
 }
 
 const fieldSelectCls =
-  'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans rounded outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)] cursor-pointer'
+  'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-2.5 text-[13px] font-sans rounded outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] cursor-pointer'
 
 export function TaskModal({
   task,
@@ -180,9 +180,9 @@ export function TaskModal({
     assigneeId !== (task.assignee_id ? String(task.assignee_id) : '') ||
     priority !== (task.priority || 'normal')
 
-  const sectionTitle = 'font-mono text-[10px] text-ctrl-text2 tracking-[2px] uppercase'
+  const sectionTitle = 'text-[11px] text-ctrl-text2'
   const ghostBtn =
-    'py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text'
+    'py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg'
 
   return createPortal(
     <div
@@ -207,17 +207,17 @@ export function TaskModal({
             <div className="flex flex-wrap items-center gap-2 mb-2.5">
               <span
                 className={cn(
-                  'font-mono text-[9px] py-1 px-2.5 tracking-[1.5px] uppercase',
+                  'text-[11px] py-1 px-2.5',
                   task.done
-                    ? 'bg-[rgba(0,229,160,0.12)] text-ctrl-success'
-                    : 'bg-[rgba(42,107,255,0.12)] text-ctrl-accent'
+                    ? 'bg-[rgb(var(--ctrl-success)/0.12)] text-ctrl-success'
+                    : 'bg-[rgb(var(--ctrl-accent)/0.12)] text-ctrl-accent'
                 )}
               >
                 {task.done ? 'Splněno' : 'Otevřený'}
               </span>
               {tagLabel && <span className={tagCls[task.tag] || tagCls.other}>{tagLabel}</span>}
               {task.bucket_target && task.bucket_target !== 'all' && (
-                <span className="font-mono text-[10px] text-ctrl-text3 tracking-[1px] uppercase">
+                <span className="text-[11px] text-ctrl-text3">
                   {task.bucket_target}
                 </span>
               )}
@@ -244,7 +244,7 @@ export function TaskModal({
                   {task.description}
                 </p>
               ) : (
-                <p className="text-[13px] text-ctrl-text3 italic">Bez popisu</p>
+                <p className="text-[13px] text-ctrl-text3">Bez popisu</p>
               )}
             </section>
 
@@ -257,9 +257,9 @@ export function TaskModal({
               </h3>
 
               {commentsLoading ? (
-                <p className="text-[12px] text-ctrl-text3 italic">Načítám…</p>
+                <p className="text-[12px] text-ctrl-text3">Načítám…</p>
               ) : comments.length === 0 ? (
-                <p className="text-[12px] text-ctrl-text3 italic mb-3">Zatím žádné komentáře.</p>
+                <p className="text-[12px] text-ctrl-text3 mb-3">Zatím žádné komentáře.</p>
               ) : (
                 <ul className="flex flex-col gap-2.5 mb-4">
                   {comments.map(c => {
@@ -281,7 +281,7 @@ export function TaskModal({
                           <span className="text-[12px] font-semibold text-ctrl-text">
                             {author?.name || 'Člen'}
                           </span>
-                          <span className="font-mono text-[9px] text-ctrl-text3 shrink-0">
+                          <span className="text-[11px] text-ctrl-text3 shrink-0">
                             {time}
                           </span>
                         </div>
@@ -297,7 +297,7 @@ export function TaskModal({
               {canComment && (
                 <div className="flex flex-col gap-2">
                   <textarea
-                    className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)] min-h-[72px] resize-y rounded"
+                    className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] min-h-[72px] resize-y rounded"
                     placeholder="Napiš interní komentář…"
                     value={commentDraft}
                     onChange={e => setCommentDraft(e.target.value)}
@@ -310,7 +310,7 @@ export function TaskModal({
                     className={cn(ghostBtn, 'self-end disabled:opacity-40 !py-2 !px-4 !text-[10px]')}
                     onClick={addComment}
                   >
-                    {commentSaving ? 'ODESÍLÁM…' : 'PŘIDAT KOMENTÁŘ'}
+                    {commentSaving ? 'Odesílám…' : 'Přidat komentář'}
                   </button>
                 </div>
               )}
@@ -325,7 +325,7 @@ export function TaskModal({
               {canManage ? (
                 <>
                   <div>
-                    <div className="font-mono text-[9px] text-ctrl-text3 tracking-[2px] uppercase mb-1.5">
+                    <div className="text-[11px] text-ctrl-text3 mb-1.5">
                       Přiřazeno
                     </div>
                     <select
@@ -345,7 +345,7 @@ export function TaskModal({
                     </select>
                   </div>
                   <div>
-                    <div className="font-mono text-[9px] text-ctrl-text3 tracking-[2px] uppercase mb-1.5">
+                    <div className="text-[11px] text-ctrl-text3 mb-1.5">
                       Priorita
                     </div>
                     <select
@@ -365,10 +365,10 @@ export function TaskModal({
                     <button
                       type="button"
                       disabled={metaSaving}
-                      className="border-0 py-2 px-4 text-[10px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50"
+                      className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 rounded-lg"
                       onClick={saveMetadata}
                     >
-                      {metaSaving ? 'UKLÁDÁM…' : 'ULOŽIT ZMĚNY'}
+                      {metaSaving ? 'Ukládám…' : 'Uložit změny'}
                     </button>
                   )}
                 </>
@@ -404,20 +404,20 @@ export function TaskModal({
 
         <div className="px-6 py-3.5 border-t border-ctrl-border flex gap-2.5 justify-end">
           <button type="button" className={ghostBtn} onClick={onClose}>
-            ZAVŘÍT
+            Zavřít
           </button>
           {canToggle && (
             <button
               type="button"
               className={cn(
-                'py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200',
+                'py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200',
                 task.done
-                  ? 'bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text'
+                  ? 'bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg'
                   : 'border-0 bg-ctrl-success text-black hover:opacity-90'
               )}
               onClick={() => onToggle?.(task)}
             >
-              {task.done ? 'OZNAČIT JAKO OTEVŘENÝ' : 'OZNAČIT JAKO SPLNĚNÝ'}
+              {task.done ? 'Označit jako otevřený' : 'Označit jako splněný'}
             </button>
           )}
         </div>

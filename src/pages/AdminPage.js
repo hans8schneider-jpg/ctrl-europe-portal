@@ -37,19 +37,19 @@ const REPORT_TYPE_CLS = {
 };
 
 const statsPanelCls =
-  "bg-ctrl-panel border border-ctrl-border p-5 mb-3 max-[900px]:p-3.5 max-[900px]:mb-2.5";
+  "bg-ctrl-panel border border-ctrl-border p-5 mb-3 max-[900px]:p-3.5 max-[900px]:mb-2.5 rounded-xl";
 
 const statCardCls =
-  "p-4 bg-ctrl-panel border border-ctrl-border max-[900px]:p-3";
+  "p-4 bg-ctrl-panel border border-ctrl-border max-[900px]:p-3 rounded-xl";
 
 const statValueLgCls =
-  "font-mono text-3xl font-bold leading-none mb-1 max-[900px]:text-[26px]";
+  "text-3xl font-bold leading-none mb-1 max-[900px]:text-[26px] tabular-nums";
 
 const statValueMdCls =
-  "font-mono text-2xl font-bold leading-none mb-1 max-[900px]:text-[22px]";
+  "text-2xl font-bold leading-none mb-1 max-[900px]:text-[22px] tabular-nums";
 
 const statLabelCls =
-  "font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 max-[900px]:text-[8px] max-[900px]:tracking-[1px] max-[900px]:leading-snug";
+  "text-[11px] text-ctrl-text2 max-[900px]:text-[10px] max-[900px]:leading-snug";
 
 function StatMetric({ value, label, valueCls, borderCls }) {
   return (
@@ -76,13 +76,13 @@ function MobileStatPills({ items }) {
         <div key={item.label} className="text-center min-w-0">
           <div
             className={cn(
-              "font-mono text-sm font-bold leading-none",
+              "text-sm font-bold leading-none",
               item.valueCls,
             )}
           >
             {item.value}
           </div>
-          <div className="font-mono text-[8px] tracking-[0.5px] uppercase text-ctrl-text3 mt-1 leading-tight">
+          <div className="text-[10px] text-ctrl-text3 mt-1 leading-tight">
             {item.label}
           </div>
         </div>
@@ -96,7 +96,7 @@ function MemberStatsCard({ member: m, onSelect, pills, footer }) {
     <div
       role="button"
       tabIndex={0}
-      className="p-3.5 bg-ctrl-bg2/30 border border-ctrl-border cursor-pointer transition-colors duration-200 hover:border-ctrl-border2 active:bg-ctrl-bg2/50"
+      className="p-3.5 bg-ctrl-bg2/30 border border-ctrl-border cursor-pointer transition-colors duration-200 hover:border-ctrl-border2 active:bg-ctrl-bg2/50 rounded-lg"
       onClick={() => onSelect(m)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -108,7 +108,7 @@ function MemberStatsCard({ member: m, onSelect, pills, footer }) {
       <div className="flex items-start gap-2.5">
         <div
           className={cn(
-            "w-[32px] h-[32px] flex items-center justify-center text-[11px] font-bold font-mono shrink-0",
+            "rounded-full w-[32px] h-[32px] flex items-center justify-center text-[11px] font-bold shrink-0",
             bucketMemberAvCls(m.bucket),
           )}
         >
@@ -118,18 +118,18 @@ function MemberStatsCard({ member: m, onSelect, pills, footer }) {
           <div className="text-[13px] font-bold leading-snug truncate">
             {m.name}
           </div>
-          <div className="font-mono text-[10px] text-ctrl-text2 mt-0.5 truncate">
+          <div className="text-[11px] text-ctrl-text2 mt-0.5 truncate">
             {(m.memberships ?? []).length > 0
               ? (m.memberships ?? []).map((mm) => mm.bucket).join(" + ")
               : m.bucket}
           </div>
-          <div className="font-mono text-[9px] text-ctrl-text3 mt-0.5">
+          <div className="text-[11px] text-ctrl-text3 mt-0.5">
             {ROLE_LABELS[m.layer] || m.layer}
           </div>
         </div>
         <div
           className={cn(
-            "font-mono text-[10px] shrink-0 text-right max-w-[45%] leading-snug",
+            "text-[11px] shrink-0 text-right max-w-[45%] leading-snug",
             lastSeenCls(getLastSeenKind(m.last_seen)),
           )}
         >
@@ -230,15 +230,15 @@ export function AdminPage() {
   return (
     <div className="animate-fade-in">
       <div className="flex items-center gap-3 mb-5 max-[900px]:flex-wrap max-[900px]:gap-2 max-[900px]:mb-4">
-        <Sec className="!mb-0">ADMIN PANEL</Sec>
+        <Sec className="!mb-0">Admin panel</Sec>
         {fullAdmin ? (
-          <span className="bg-ctrl-danger text-white font-mono text-[9px] py-0.5 px-2 tracking-wide">
+          <span className="bg-ctrl-danger text-white text-[11px] py-0.5 px-2 rounded-md">
             ADMIN
           </span>
         ) : (
           showDeveloperBadge && (
-            <span className="bg-ctrl-info text-white font-mono text-[9px] py-0.5 px-2 tracking-wide">
-              DEVELOPER
+            <span className="bg-ctrl-info text-white text-[11px] py-0.5 px-2 rounded-md">
+              Developer
             </span>
           )
         )}
@@ -247,7 +247,7 @@ export function AdminPage() {
       <div className="flex gap-0 mb-5 border-b border-ctrl-border max-[900px]:overflow-x-auto max-[900px]:-mx-4 max-[900px]:px-4 max-[900px]:scrollbar-none">
         <div
           className={cn(
-            "py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[9px] max-[900px]:tracking-[1px] whitespace-nowrap",
+            "py-2.5 px-5 text-[13px] font-medium cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[11px] whitespace-nowrap",
             activeTab === "members" && "text-ctrl-accent border-b-ctrl-accent",
           )}
           onClick={() => setActiveTab("members")}
@@ -258,41 +258,41 @@ export function AdminPage() {
           <button
             type="button"
             className={cn(
-              "py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[9px] max-[900px]:tracking-[1px] whitespace-nowrap bg-transparent",
+              "py-2.5 px-5 text-[13px] font-medium cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[11px] whitespace-nowrap bg-transparent",
               activeTab === "buckets" &&
                 "text-ctrl-accent border-b-ctrl-accent",
             )}
             onClick={() => setActiveTab("buckets")}
           >
-            BUŇKY
+            Buňky
           </button>
         )}
         <div
           className={cn(
-            "py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[9px] max-[900px]:tracking-[1px] whitespace-nowrap",
+            "py-2.5 px-5 text-[13px] font-medium cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[11px] whitespace-nowrap",
             activeTab === "documents" && "text-ctrl-accent border-b-ctrl-accent",
           )}
           onClick={() => setActiveTab("documents")}
         >
-          DOKUMENTY
+          Dokumenty
         </div>
         <div
           className={cn(
-            "py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[9px] max-[900px]:tracking-[1px] whitespace-nowrap",
+            "py-2.5 px-5 text-[13px] font-medium cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[11px] whitespace-nowrap",
             activeTab === "stats" && "text-ctrl-accent border-b-ctrl-accent",
           )}
           onClick={() => setActiveTab("stats")}
         >
-          STATISTIKY
+          Statistiky
         </div>
         <div
           className={cn(
-            "py-2.5 px-5 font-mono text-[10px] tracking-[2px] uppercase cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[9px] max-[900px]:tracking-[1px] whitespace-nowrap",
+            "py-2.5 px-5 text-[13px] font-medium cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[11px] whitespace-nowrap",
             activeTab === "reports" && "text-ctrl-accent border-b-ctrl-accent",
           )}
           onClick={() => setActiveTab("reports")}
         >
-          CHYBY
+          Chyby
         </div>
       </div>
 
@@ -383,7 +383,7 @@ export function AdminPage() {
             <div className="max-[900px]:hidden overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="font-mono text-[9px] tracking-[1.5px] uppercase text-ctrl-text3 text-left border-b border-ctrl-border">
+                  <tr className="text-[11px] text-ctrl-text3 text-left border-b border-ctrl-border">
                     <th className="py-2 pr-3 font-normal">Člen</th>
                     <th className="py-2 pr-3 font-normal">Buňka</th>
                     <th className="py-2 pr-3 font-normal">Naposledy</th>
@@ -413,29 +413,29 @@ export function AdminPage() {
                       >
                         <td className="py-2.5 pr-3">
                           <div className="text-[13px] font-bold">{m.name}</div>
-                          <div className="font-mono text-[9px] text-ctrl-text3 mt-0.5">
+                          <div className="text-[11px] text-ctrl-text3 mt-0.5">
                             {ROLE_LABELS[m.layer] || m.layer}
                           </div>
                         </td>
-                        <td className="py-2.5 pr-3 font-mono text-[11px] text-ctrl-text2">
+                        <td className="py-2.5 pr-3 text-[11px] text-ctrl-text2">
                           {(m.memberships ?? []).find((mm) => mm.is_primary)
                             ?.bucket ?? m.bucket}
                         </td>
                         <td
                           className={cn(
-                            "py-2.5 pr-3 font-mono text-[11px]",
+                            "py-2.5 pr-3 text-[11px]",
                             lastSeenCls(getLastSeenKind(m.last_seen)),
                           )}
                         >
                           {formatTime(m.last_seen)}
                         </td>
-                        <td className="py-2.5 pr-3 font-mono text-[11px] text-right text-ctrl-success">
+                        <td className="py-2.5 pr-3 text-[11px] text-right text-ctrl-success">
                           {completed7d}
                         </td>
-                        <td className="py-2.5 pr-3 font-mono text-[11px] text-right text-ctrl-text2">
+                        <td className="py-2.5 pr-3 text-[11px] text-right text-ctrl-text2">
                           {completed30d}
                         </td>
-                        <td className="py-2.5 pr-3 font-mono text-[11px] text-right text-ctrl-warning">
+                        <td className="py-2.5 pr-3 text-[11px] text-right text-ctrl-warning">
                           {openAssigned}
                         </td>
                       </tr>
@@ -487,7 +487,7 @@ export function AdminPage() {
             <div className="max-[900px]:hidden overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="font-mono text-[9px] tracking-[1.5px] uppercase text-ctrl-text3 text-left border-b border-ctrl-border">
+                  <tr className="text-[11px] text-ctrl-text3 text-left border-b border-ctrl-border">
                     <th className="py-2 pr-3 font-normal">Člen</th>
                     <th className="py-2 pr-3 font-normal">Buňka</th>
                     <th className="py-2 pr-3 font-normal text-right">
@@ -529,29 +529,29 @@ export function AdminPage() {
                             <div className="text-[13px] font-bold">
                               {m.name}
                             </div>
-                            <div className="font-mono text-[9px] text-ctrl-text3 mt-0.5">
+                            <div className="text-[11px] text-ctrl-text3 mt-0.5">
                               {ROLE_LABELS[m.layer] || m.layer}
                             </div>
                           </td>
-                          <td className="py-2.5 pr-3 font-mono text-[11px] text-ctrl-text2">
+                          <td className="py-2.5 pr-3 text-[11px] text-ctrl-text2">
                             {(m.memberships ?? []).find((mm) => mm.is_primary)
                               ?.bucket ?? m.bucket}
                           </td>
-                          <td className="py-2.5 pr-3 font-mono text-[11px] text-right text-ctrl-success font-bold">
+                          <td className="py-2.5 pr-3 text-[11px] text-right text-ctrl-success font-bold">
                             {completed7d}
                           </td>
-                          <td className="py-2.5 pr-3 font-mono text-[11px] text-right text-ctrl-text2">
+                          <td className="py-2.5 pr-3 text-[11px] text-right text-ctrl-text2">
                             {completed30d}
                           </td>
-                          <td className="py-2.5 pr-3 font-mono text-[11px] text-right text-ctrl-text3">
+                          <td className="py-2.5 pr-3 text-[11px] text-right text-ctrl-text3">
                             {completedTotal}
                           </td>
-                          <td className="py-2.5 pr-3 font-mono text-[11px] text-right text-ctrl-accent">
+                          <td className="py-2.5 pr-3 text-[11px] text-right text-ctrl-accent">
                             {created7d}
                           </td>
                           <td
                             className={cn(
-                              "py-2.5 pr-3 font-mono text-[11px]",
+                              "py-2.5 pr-3 text-[11px]",
                               lastSeenCls(getLastSeenKind(m.last_seen)),
                             )}
                           >
@@ -608,10 +608,10 @@ export function AdminPage() {
                       }
                       footer={
                         <div className="flex items-center justify-between mt-2 pt-2 border-t border-ctrl-border/60">
-                          <span className="font-mono text-[9px] uppercase tracking-wide text-ctrl-text3">
+                          <span className="text-[11px] text-ctrl-text3">
                             Vytvořeno 7d
                           </span>
-                          <span className="font-mono text-sm font-bold text-ctrl-accent">
+                          <span className="text-sm font-bold text-ctrl-accent">
                             {created7d}
                           </span>
                         </div>
@@ -646,7 +646,7 @@ export function AdminPage() {
                   <div className="text-[13px] font-bold text-ctrl-text">
                     {s.bucket}
                   </div>
-                  <div className="font-mono text-[10px] text-ctrl-text2 shrink-0">
+                  <div className="text-[11px] text-ctrl-text2 shrink-0">
                     {s.active}/{s.total} aktivních
                   </div>
                 </div>
@@ -666,7 +666,7 @@ export function AdminPage() {
                     />
                   ))}
                 </div>
-                <div className="font-mono text-[11px] text-ctrl-text2 min-w-[80px] text-right max-[900px]:hidden">
+                <div className="text-[11px] text-ctrl-text2 min-w-[80px] text-right max-[900px]:hidden">
                   {s.active}/{s.total} aktivních
                 </div>
               </div>
@@ -678,7 +678,7 @@ export function AdminPage() {
       {activeTab === "reports" && (
         <div>
           {reportsLoading && (
-            <p className="font-mono text-[11px] text-ctrl-text2 tracking-wide">
+            <p className="text-[11px] text-ctrl-text2">
               Načítám hlášení...
             </p>
           )}
@@ -693,12 +693,12 @@ export function AdminPage() {
               return (
                 <div
                   key={r.id}
-                  className="py-4 px-4 bg-ctrl-panel border border-ctrl-border mb-2 transition-all duration-200 hover:border-ctrl-border2 max-[900px]:py-3.5 max-[900px]:px-3.5"
+                  className="py-4 px-4 bg-ctrl-panel border border-ctrl-border mb-2 transition-all duration-200 hover:border-ctrl-border2 max-[900px]:py-3.5 max-[900px]:px-3.5 rounded-xl"
                 >
                   <div className="flex items-start gap-3 flex-wrap mb-2 max-[900px]:gap-2">
                     <span
                       className={cn(
-                        "font-mono text-[9px] py-0.5 px-2 tracking-wide uppercase border shrink-0",
+                        "text-[11px] py-0.5 px-2 border shrink-0 rounded-lg",
                         REPORT_TYPE_CLS[r.type] ||
                           "border-ctrl-border text-ctrl-text2",
                       )}
@@ -710,14 +710,14 @@ export function AdminPage() {
                         {r.title}
                       </span>
                     )}
-                    <span className="font-mono text-[10px] text-ctrl-text2 ml-auto shrink-0 max-[900px]:ml-0 max-[900px]:w-full">
+                    <span className="text-[11px] text-ctrl-text2 ml-auto shrink-0 max-[900px]:ml-0 max-[900px]:w-full">
                       {formatDate(r.created_at)}
                     </span>
                   </div>
                   <p className="text-[13px] text-ctrl-text2 leading-relaxed whitespace-pre-wrap mb-2 max-[900px]:text-xs max-[900px]:mb-2.5">
                     {r.message}
                   </p>
-                  <div className="font-mono text-[10px] text-ctrl-text3 tracking-wide max-[900px]:text-[9px]">
+                  <div className="text-[11px] text-ctrl-text3 max-[900px]:text-[11px]">
                     {author ? author.name : "Neznámý člen"}
                     {author?.bucket && ` · ${author.bucket}`}
                   </div>

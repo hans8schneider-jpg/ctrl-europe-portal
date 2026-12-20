@@ -100,7 +100,7 @@ export function SignaturePad({
 
   return (
     <div className={cn("space-y-2", className)}>
-      <div className="border border-ctrl-border bg-ctrl-bg2/40 touch-none">
+      <div className="border border-ctrl-border bg-ctrl-bg2/40 touch-none rounded-lg">
         <canvas
           ref={canvasRef}
           className={cn(
@@ -118,14 +118,14 @@ export function SignaturePad({
         />
       </div>
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-[9px] text-ctrl-text3 tracking-wide">
+        <span className="text-[11px] text-ctrl-text3">
           {empty ? "Podepiš se prstem nebo myší" : "Podpis připraven"}
         </span>
         <button
           type="button"
           onClick={clear}
           disabled={disabled || empty}
-          className="font-mono text-[9px] tracking-[1.2px] uppercase py-1 px-2 border border-ctrl-border text-ctrl-text2 disabled:opacity-40 hover:border-ctrl-text2 hover:text-ctrl-text"
+          className="text-[11px] tracking-[1.2px] py-1 px-2 border border-ctrl-border text-ctrl-text2 disabled:opacity-40 hover:border-ctrl-text2 hover:text-ctrl-text rounded-lg"
         >
           Vymazat
         </button>

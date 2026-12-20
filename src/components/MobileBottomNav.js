@@ -34,18 +34,18 @@ export function MobileBottomNav({ activeBucketSlug }) {
           key={n.path}
           className={cn(
             'relative flex flex-col items-center justify-center gap-0.5 py-2 px-0.5 cursor-pointer flex-1 min-w-0 text-ctrl-text2 transition-all duration-150 rounded-lg active:scale-90',
-            isNavActive(n.path, n.end) && 'text-ctrl-accent bg-[rgba(42,107,255,0.1)]',
-            n.path === '/moje-ukoly' && isNavActive(n.path, n.end) && 'text-ctrl-warning bg-[rgba(255,184,0,0.1)]'
+            isNavActive(n.path, n.end) && 'text-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.1)]',
+            n.path === '/moje-ukoly' && isNavActive(n.path, n.end) && 'text-ctrl-warning bg-[rgb(var(--ctrl-warning)/0.1)]'
           )}
           onClick={() => navigate(n.path)}
         >
           <n.Icon className="w-5 h-5" />
           {n.badge > 0 && (
-            <span className={cn('absolute top-1 right-1/4 min-w-[14px] h-[14px] px-0.5 flex items-center justify-center rounded-full text-white text-[8px] font-mono tabular-nums', n.badgeClass || 'bg-ctrl-warning')}>
+            <span className={cn('absolute top-1 right-1/4 min-w-[14px] h-[14px] px-0.5 flex items-center justify-center rounded-full text-white text-[10px] tabular-nums', n.badgeClass || 'bg-ctrl-warning')}>
               {n.badge > 9 ? '9+' : n.badge}
             </span>
           )}
-          <span className="font-mono text-[8px] tracking-wide uppercase whitespace-nowrap">{n.label}</span>
+          <span className="text-[10px] whitespace-nowrap">{n.label}</span>
         </div>
       ))}
     </div>

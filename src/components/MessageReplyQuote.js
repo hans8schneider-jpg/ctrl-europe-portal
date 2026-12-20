@@ -11,7 +11,7 @@ export function MessageReplyQuote({ message, mine = false, onClick }) {
         'mb-1.5 w-full text-left border-0 rounded-lg px-2.5 py-1.5 cursor-pointer transition-colors',
         mine
           ? 'bg-white/15 hover:bg-white/20'
-          : 'bg-ctrl-bg2 hover:bg-ctrl-panel border border-ctrl-border/60',
+          : 'bg-ctrl-bg2 hover:bg-ctrl-panel border border-ctrl-border/60 rounded-lg',
       )}
       onClick={onClick}
     >
@@ -37,7 +37,7 @@ export function ReplyComposerBanner({ reply, onCancel }) {
   return (
     <div className="mb-2 flex items-start gap-2 rounded-lg border border-ctrl-border bg-ctrl-panel px-3 py-2">
       <div className="min-w-0 flex-1">
-        <div className="text-[10px] font-mono uppercase tracking-wide text-ctrl-accent">
+        <div className="text-[11px] text-ctrl-accent">
           Odpověď na {reply.reply_to_author_name}
         </div>
         <div className="text-[12px] text-ctrl-text2 truncate mt-0.5">

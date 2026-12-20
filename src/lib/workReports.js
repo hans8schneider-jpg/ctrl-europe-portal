@@ -136,3 +136,15 @@ export function formatCycleShort(cycleKey = currentReportCycleKey()) {
     month: "numeric",
   });
 }
+
+function formatIsoDayCs(iso) {
+  if (!iso) return "";
+  const date = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return String(iso);
+  return date.toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric" });
+}
+
+/** "30. 11. 2026 – 14. 12. 2026" for a report's period_from / period_to. */
+export function formatPeriodCs(from, to) {
+  return `${formatIsoDayCs(from)} – ${formatIsoDayCs(to)}`;
+}

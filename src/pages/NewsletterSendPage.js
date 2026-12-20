@@ -23,11 +23,11 @@ const GROUP_LABEL = {
   ...Object.fromEntries(GROUPS.map((group) => [group.value, group.label])),
 }
 
-const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] max-[900px]:text-[16px] max-[900px]:py-3 font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]'
+const inputCls = 'w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] max-[900px]:text-[16px] max-[900px]:py-3 font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg'
 
-const primaryBtnCls = 'border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] max-[900px]:min-h-11 max-[900px]:tracking-[1px] max-[900px]:text-[12px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed'
+const primaryBtnCls = 'border-0 py-2 px-4 text-[13px] font-semibold max-[900px]:min-h-11 max-[900px]:text-[12px] cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg'
 
-const secondaryBtnCls = 'border border-ctrl-border py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] max-[900px]:min-h-11 max-[900px]:tracking-[1px] max-[900px]:text-[12px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed'
+const secondaryBtnCls = 'border border-ctrl-border py-2 px-4 text-[13px] font-semibold max-[900px]:min-h-11 max-[900px]:text-[12px] cursor-pointer font-sans transition-all duration-200 bg-transparent text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed rounded-lg'
 
 const stackBtnCls = 'max-[900px]:w-full'
 
@@ -393,11 +393,11 @@ export function NewsletterSendPage() {
       </div>
 
       <div className={cn(
-        'bg-ctrl-panel border border-ctrl-border p-5 mb-4 max-[900px]:p-3.5',
+        'bg-ctrl-panel border border-ctrl-border p-5 mb-4 max-[900px]:p-3.5 rounded-xl',
         !templatesOpen && 'max-[900px]:mb-0 max-[900px]:border-b-0',
       )}>
         <label className="block">
-          <span className="block font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5">Šablona</span>
+          <span className="block text-[11px] text-ctrl-text2 mb-1.5">Šablona</span>
           <select className={inputCls} value={compose.templateId} onChange={(event) => changeTemplate(event.target.value)}>
             <option value="">Bez šablony</option>
             {templates.map((item) => (
@@ -425,9 +425,9 @@ export function NewsletterSendPage() {
         </div>
       )}
 
-      <div className="bg-ctrl-panel border border-ctrl-border p-5 max-[900px]:p-3.5">
+      <div className="bg-ctrl-panel border border-ctrl-border p-5 max-[900px]:p-3.5 rounded-xl">
         <label className="block mb-4">
-          <span className="block font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5">Skupina</span>
+          <span className="block text-[11px] text-ctrl-text2 mb-1.5">Skupina</span>
           <select className={inputCls} value={group} onChange={(event) => changeGroup(event.target.value)}>
             {GROUPS.map((item) => (
               <option key={item.value} value={item.value}>{item.label}</option>
@@ -475,7 +475,7 @@ export function NewsletterSendPage() {
 
         <div className="mt-6 pt-5 border-t border-ctrl-border">
           <label className="block mb-3">
-            <span className="block font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5">Zkušební adresa</span>
+            <span className="block text-[11px] text-ctrl-text2 mb-1.5">Zkušební adresa</span>
             <input
               type="email"
               className={inputCls}
@@ -499,7 +499,7 @@ export function NewsletterSendPage() {
           <div className={cn('mt-4 text-sm', sendMessage.tone === 'ok' ? 'text-ctrl-success' : 'text-ctrl-danger')}>
             <p>{sendMessage.text}</p>
             {sendMessage.text === 'Odesláno. Část se nepodařila.' && (
-              <p className="mt-1 font-mono text-[12px]">{sendMessage.sent} / {sendMessage.failed}</p>
+              <p className="mt-1 text-[12px]">{sendMessage.sent} / {sendMessage.failed}</p>
             )}
           </div>
         )}
@@ -507,7 +507,7 @@ export function NewsletterSendPage() {
 
       <div className="mt-6">
         <Sec>Poslední odeslání</Sec>
-        <div className="bg-ctrl-panel border border-ctrl-border">
+        <div className="bg-ctrl-panel border border-ctrl-border rounded-lg">
           {history.length === 0 ? (
             <p className="p-4 text-sm text-ctrl-text2">Zatím se nic neodesílalo.</p>
           ) : (
@@ -522,11 +522,11 @@ export function NewsletterSendPage() {
                         {row.template_name || 'Bez šablony'} · {GROUP_LABEL[row.group_key] || row.group_key}
                       </div>
                     </div>
-                    <span className="shrink-0 font-mono text-[10px] tracking-wide uppercase text-ctrl-text2">
+                    <span className="shrink-0 text-[11px] text-ctrl-text2">
                       {row.mode === 'test' ? 'Zkouška' : 'Skupina'}
                     </span>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[11px] text-ctrl-text2">
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ctrl-text2">
                     <span>{formatDate(row.created_at)}</span>
                     <span>příjemců {row.recipient_count}</span>
                     <span>odesláno {row.sent_count}</span>
@@ -538,7 +538,7 @@ export function NewsletterSendPage() {
             <div className="overflow-x-auto max-[900px]:hidden">
             <table className="w-full text-left text-[13px]">
               <thead>
-                <tr className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 border-b border-ctrl-border">
+                <tr className="text-[11px] text-ctrl-text2 border-b border-ctrl-border">
                   <th className="p-3 font-normal">Datum</th>
                   <th className="p-3 font-normal">Šablona</th>
                   <th className="p-3 font-normal">Skupina</th>
@@ -555,7 +555,7 @@ export function NewsletterSendPage() {
                     <td className="p-3">{GROUP_LABEL[row.group_key] || row.group_key}</td>
                     <td className="p-3">{row.subject}</td>
                     <td className="p-3">{row.mode === 'test' ? 'Zkouška' : 'Skupina'}</td>
-                    <td className="p-3 font-mono text-[12px] whitespace-nowrap">
+                    <td className="p-3 text-[12px] whitespace-nowrap">
                       příjemců {row.recipient_count} · odesláno {row.sent_count} · selhalo {row.failed_count}
                     </td>
                   </tr>
@@ -586,7 +586,7 @@ export function NewsletterSendPage() {
 
             <div className="p-5 max-[900px]:p-3.5">
               {pending && (
-                <div className="mb-4 bg-ctrl-panel border border-ctrl-border p-4">
+                <div className="mb-4 bg-ctrl-panel border border-ctrl-border p-4 rounded-xl">
                   <p className="text-sm mb-3">Máš neuložené změny.</p>
                   <div className="flex flex-wrap gap-2 max-[900px]:flex-col">
                     <button type="button" className={cn(primaryBtnCls, stackBtnCls)} disabled={saving} onClick={saveAndContinue}>Uložit</button>
@@ -607,9 +607,9 @@ export function NewsletterSendPage() {
               </div>
 
               {listLoading ? (
-                <p className="font-mono text-[11px] tracking-[2px] uppercase text-ctrl-text2">Načítám…</p>
+                <p className="text-[11px] text-ctrl-text2">Načítám…</p>
               ) : (
-                <div className="bg-ctrl-panel border border-ctrl-border mb-4">
+                <div className="bg-ctrl-panel border border-ctrl-border mb-4 rounded-lg">
                   {templates.length === 0 ? (
                     <p className="p-4 text-sm text-ctrl-text2">Zatím tu není žádná šablona.</p>
                   ) : templates.map((item) => (
@@ -617,14 +617,14 @@ export function NewsletterSendPage() {
                       key={item.id}
                       type="button"
                       className={cn(
-                        'w-full text-left px-4 py-3 max-[900px]:py-3.5 border-b border-ctrl-border last:border-b-0 bg-transparent cursor-pointer hover:bg-[rgba(42,107,255,0.05)]',
-                        editorSession?.id === item.id && 'bg-[rgba(42,107,255,0.08)]',
+                        'w-full text-left px-4 py-3 max-[900px]:py-3.5 border-b border-ctrl-border last:border-b-0 bg-transparent cursor-pointer hover:bg-[rgb(var(--ctrl-accent)/0.05)]',
+                        editorSession?.id === item.id && 'bg-[rgb(var(--ctrl-accent)/0.08)]',
                       )}
                       onClick={() => openTemplate(item)}
                     >
                       <div className="text-[14px] font-bold">{item.name}</div>
                       <div className="text-[13px] text-ctrl-text2 mt-0.5">{item.subject}</div>
-                      <div className="font-mono text-[10px] text-ctrl-text3 mt-1">{formatDate(item.updated_at)}</div>
+                      <div className="text-[11px] text-ctrl-text3 mt-1">{formatDate(item.updated_at)}</div>
                     </button>
                   ))}
                 </div>

@@ -22,13 +22,13 @@ const BUCKET_LAYERS = [
 ];
 
 const inputCls =
-  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgba(42,107,255,0.1)]";
+  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none transition-all duration-200 focus:border-ctrl-accent focus:shadow-[0_0_0_2px_rgb(var(--ctrl-accent)/0.1)] rounded-lg";
 
 const selectCls =
-  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent";
+  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent rounded-lg";
 
 const labelCls =
-  "font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2 mb-1.5 block";
+  "text-[11px] text-ctrl-text2 mb-1.5 block";
 
 let membershipKeyCounter = 0;
 function newMembershipRow() {
@@ -198,7 +198,7 @@ export function AddMemberForm() {
         onSubmit={handleSubmit}
         className="px-5 pb-5 max-[900px]:px-4 max-[900px]:pb-4"
       >
-        <p className="font-mono text-[10px] text-ctrl-text3 mb-4 leading-relaxed">
+        <p className="text-[11px] text-ctrl-text3 mb-4 leading-relaxed">
           Účet, profil i členství se založí z tohohle formuláře. Člověk se přihlásí
           jménem a heslem níže a po prvním přihlášení si heslo změní. Vlastní e-mail
           si ověří sám.
@@ -236,7 +236,7 @@ export function AddMemberForm() {
               />
               <button
                 type="button"
-                className="shrink-0 border border-ctrl-border px-3 font-mono text-[9px] tracking-[1px] uppercase text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                className="shrink-0 border border-ctrl-border px-3 text-[11px] text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
                 onClick={() => setPasswordVisible((visible) => !visible)}
               >
                 {passwordVisible ? "Skrýt" : "Ukázat"}
@@ -244,7 +244,7 @@ export function AddMemberForm() {
             </div>
             <button
               type="button"
-              className="mt-2 font-mono text-[9px] tracking-[1.5px] uppercase py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+              className="mt-2 text-[11px] py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
               onClick={() => {
                 setField("password", generatePassword());
                 setPasswordVisible(true);
@@ -302,7 +302,7 @@ export function AddMemberForm() {
         {needsMembership ? (
           <div className="mt-5 pt-5 border-t border-ctrl-border">
             <div className={labelCls}>Členství v buňkách *</div>
-            <p className="font-mono text-[10px] text-ctrl-text3 mb-3 leading-relaxed">
+            <p className="text-[11px] text-ctrl-text3 mb-3 leading-relaxed">
               První buňka je primární. U týmových buněk lze zvolit vrstvu člen nebo vedoucí.
             </p>
 
@@ -314,7 +314,7 @@ export function AddMemberForm() {
                 >
                   <div>
                     {index === 0 && (
-                      <span className="font-mono text-[8px] tracking-[1px] uppercase text-ctrl-accent mb-1 block">
+                      <span className="text-[10px] text-ctrl-accent mb-1 block">
                         Primární
                       </span>
                     )}
@@ -338,7 +338,7 @@ export function AddMemberForm() {
 
                   <div>
                     {index === 0 && (
-                      <span className="font-mono text-[8px] tracking-[1px] uppercase text-ctrl-text3 mb-1 block sm:invisible">
+                      <span className="text-[10px] text-ctrl-text3 mb-1 block sm:invisible">
                         Vrstva
                       </span>
                     )}
@@ -376,7 +376,7 @@ export function AddMemberForm() {
             {memberships.length < bucketNames.length && (
               <button
                 type="button"
-                className="mt-3 font-mono text-[9px] tracking-[1.5px] uppercase py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+                className="mt-3 text-[11px] py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
                 onClick={addMembershipRow}
               >
                 + Přidat další buňku
@@ -384,29 +384,29 @@ export function AddMemberForm() {
             )}
           </div>
         ) : (
-          <p className="font-mono text-[11px] text-ctrl-text3 mt-4 leading-relaxed">
+          <p className="text-[11px] text-ctrl-text3 mt-4 leading-relaxed">
             Admin účty nemají buňkové členství — bucket se nastaví na „all“.
           </p>
         )}
 
         {error && (
-          <p className="font-mono text-[11px] text-ctrl-danger mt-4 tracking-wide">
+          <p className="text-[11px] text-ctrl-danger mt-4">
             {error}
           </p>
         )}
         {success && (
-          <div className="mt-4 border border-ctrl-success/40 bg-ctrl-success/10 p-3">
-            <p className="font-mono text-[11px] text-ctrl-success tracking-wide">
+          <div className="mt-4 border border-ctrl-success/40 bg-ctrl-success/10 p-3 rounded-lg">
+            <p className="text-[11px] text-ctrl-success">
               {success.name} je v portálu. Pošli mu přihlášení — heslo si po prvním vstupu změní.
             </p>
-            <p className="font-mono text-[12px] text-ctrl-text mt-2">
+            <p className="text-[12px] text-ctrl-text mt-2">
               Přihlášení: {success.username}
               <br />
               Heslo: {success.password}
             </p>
             <button
               type="button"
-              className="mt-2 font-mono text-[9px] tracking-[1.5px] uppercase py-1 px-2 text-ctrl-text2 border border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent"
+              className="mt-2 text-[11px] py-1 px-2 text-ctrl-text2 border border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
               onClick={copyCredentials}
             >
               {copied ? "Zkopírováno" : "Zkopírovat přihlášení"}
@@ -418,21 +418,21 @@ export function AddMemberForm() {
           <button
             type="submit"
             disabled={submitting}
-            className="border-0 py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
           >
-            {submitting ? "PŘIDÁVÁM..." : "PŘIDAT ČLENA"}
+            {submitting ? "Přidávám..." : "Přidat člena"}
           </button>
           <button
             type="button"
             disabled={submitting}
             onClick={resetForm}
-            className="py-[9px] px-[18px] text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed"
+            className="py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
           >
-            VYMAZAT
+            Vymazat
           </button>
         </div>
 
-        <p className="font-mono text-[10px] text-ctrl-text3 mt-4 leading-relaxed">
+        <p className="text-[11px] text-ctrl-text3 mt-4 leading-relaxed">
           Veřejné profile_id (6 znaků) se přiřadí automaticky. Účet je hned potvrzený a jde se jím přihlásit.
         </p>
       </form>

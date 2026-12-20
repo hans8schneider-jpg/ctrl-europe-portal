@@ -104,8 +104,8 @@ function buildSteps(profile) {
 
 function Fact({ label, value }) {
   return (
-    <div className="min-w-0 border border-ctrl-border bg-ctrl-bg2/50 px-3.5 py-3">
-      <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text3 mb-1">{label}</div>
+    <div className="min-w-0 border border-ctrl-border bg-ctrl-bg2/50 px-3.5 py-3 rounded-lg">
+      <div className="text-[11px] text-ctrl-text3 mb-1">{label}</div>
       <div className="text-[13px] font-semibold text-ctrl-text truncate">{value}</div>
     </div>
   )
@@ -114,7 +114,7 @@ function Fact({ label, value }) {
 function Point({ index, title, text }) {
   return (
     <div className="flex gap-3 py-3 border-b border-ctrl-border last:border-b-0">
-      <div className="font-mono text-[10px] tracking-[1px] text-ctrl-accent pt-0.5 shrink-0">0{index + 1}</div>
+      <div className="text-[11px] text-ctrl-accent pt-0.5 shrink-0">0{index + 1}</div>
       <div className="min-w-0">
         <div className="text-[13px] font-semibold text-ctrl-text mb-0.5">{title}</div>
         <p className="text-[13px] text-ctrl-text2 leading-relaxed">{text}</p>
@@ -161,7 +161,7 @@ function OnboardingScreen({ profile, onFinish }) {
     setError('')
     const result = await onFinish()
     setSaving(false)
-    if (result?.error) setError('// Úvod se nepodařilo uložit. Zkus to znovu.')
+    if (result?.error) setError('Úvod se nepodařilo uložit. Zkus to znovu.')
   }
 
   const handleLogout = async () => {
@@ -170,20 +170,17 @@ function OnboardingScreen({ profile, onFinish }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col items-center px-4 py-6 sm:px-6 sm:py-10 bg-ctrl-bg [background:radial-gradient(ellipse_100%_80%_at_50%_-10%,rgba(42,107,255,0.15)_0%,transparent_60%),#050508]">
+    <div className="min-h-screen flex flex-col items-center px-4 py-6 sm:px-6 sm:py-10 bg-ctrl-bg [background:radial-gradient(ellipse_100%_80%_at_50%_-10%,rgb(var(--ctrl-accent)/0.14)_0%,transparent_70%),rgb(var(--ctrl-bg))]">
       <div
-        className="my-auto w-full max-w-[920px] bg-ctrl-panel border border-ctrl-border relative overflow-hidden animate-fade-in grid grid-cols-1 min-[860px]:grid-cols-[248px_1fr]"
+        className="my-auto w-full max-w-[920px] bg-ctrl-panel border border-ctrl-border relative overflow-hidden animate-fade-in grid grid-cols-1 min-[860px]:grid-cols-[248px_1fr] rounded-lg"
         role="dialog"
         aria-modal="true"
         aria-labelledby="onboarding-title"
       >
-        <div className="absolute top-0 left-0 right-0 h-0.5 animate-glow bg-gradient-to-r from-transparent via-ctrl-accent to-transparent z-10" aria-hidden />
 
         <aside className="border-b border-ctrl-border min-[860px]:border-b-0 min-[860px]:border-r min-[860px]:min-h-[560px] px-5 py-6 sm:px-6 flex flex-col">
-          <div className="font-mono text-[28px] font-bold tracking-[-1px] leading-none mb-1">
-            [<span className="text-ctrl-accent">CTRL</span>]
-          </div>
-          <div className="font-mono text-[10px] tracking-[3px] text-ctrl-text2 uppercase mb-6">Members Portal</div>
+          <img src="/ctrl_logo_bez_pozadi.png" alt="CTRL" className="h-7 w-auto mb-2 self-start" />
+          <div className="text-[12px] text-ctrl-text3 mb-6">Vítej v portálu</div>
 
           <ol className="hidden min-[860px]:flex flex-col gap-1">
             {steps.map((item, index) => {
@@ -195,21 +192,21 @@ function OnboardingScreen({ profile, onFinish }) {
                     type="button"
                     onClick={() => setStep(index)}
                     className={cn(
-                      'w-full flex items-center gap-3 px-2.5 py-2.5 text-left border border-transparent transition-colors duration-200',
-                      active && 'bg-[rgba(42,107,255,0.1)] border-ctrl-border text-ctrl-text',
-                      !active && 'text-ctrl-text2 hover:text-ctrl-text hover:bg-[rgba(42,107,255,0.05)]',
+                      'w-full flex items-center gap-3 px-2.5 py-2.5 text-left border border-transparent transition-colors duration-200 rounded-lg',
+                      active && 'bg-[rgb(var(--ctrl-accent)/0.1)] border-ctrl-border text-ctrl-text',
+                      !active && 'text-ctrl-text2 hover:text-ctrl-text hover:bg-[rgb(var(--ctrl-accent)/0.05)]',
                     )}
                     aria-current={active ? 'step' : undefined}
                   >
                     <span className={cn(
-                      'w-6 h-6 shrink-0 flex items-center justify-center font-mono text-[10px] border',
+                      'w-6 h-6 shrink-0 flex items-center justify-center text-[11px] border',
                       active && 'border-ctrl-accent text-ctrl-accent',
                       done && 'border-ctrl-success/40 text-ctrl-success',
                       !active && !done && 'border-ctrl-border text-ctrl-text3',
                     )}>
                       {done ? '✓' : String(index + 1).padStart(2, '0')}
                     </span>
-                    <span className="text-[12px] font-semibold tracking-wide uppercase">{item.label}</span>
+                    <span className="text-[12px] font-semibold">{item.label}</span>
                   </button>
                 </li>
               )
@@ -227,7 +224,7 @@ function OnboardingScreen({ profile, onFinish }) {
               />
             ))}
           </div>
-          <div className="min-[860px]:hidden mt-3 font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text2">
+          <div className="min-[860px]:hidden mt-3 text-[11px] text-ctrl-text2">
             {String(step + 1).padStart(2, '0')} / {String(steps.length).padStart(2, '0')} · {current.label}
           </div>
 
@@ -235,19 +232,19 @@ function OnboardingScreen({ profile, onFinish }) {
             type="button"
             onClick={handleLogout}
             disabled={loggingOut || saving}
-            className="hidden min-[860px]:inline-flex mt-auto self-start font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text3 bg-transparent border-0 cursor-pointer hover:text-ctrl-text disabled:opacity-50"
+            className="hidden min-[860px]:inline-flex mt-auto self-start text-[11px] text-ctrl-text3 bg-transparent border-0 cursor-pointer hover:text-ctrl-text disabled:opacity-50"
           >
-            {loggingOut ? 'ODHLAŠUJI...' : 'ODHLÁSIT SE'}
+            {loggingOut ? 'Odhlašuji...' : 'Odhlásit se'}
           </button>
         </aside>
 
         <section className="px-5 py-7 sm:px-9 sm:py-9 flex flex-col min-h-[460px]">
           <div key={current.id} className="animate-fade-in flex-1">
             <div className="flex items-center gap-2.5 mb-4">
-              <span className="w-8 h-8 flex items-center justify-center border border-ctrl-border text-ctrl-accent bg-[rgba(42,107,255,0.08)]">
+              <span className="w-8 h-8 flex items-center justify-center border border-ctrl-border text-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.08)] rounded-lg">
                 <current.Icon className="w-4 h-4" />
               </span>
-              <div className="font-mono text-[10px] tracking-[2px] uppercase text-ctrl-accent">{current.kicker}</div>
+              <div className="text-[11px] text-ctrl-accent">{current.kicker}</div>
             </div>
             <h1 id="onboarding-title" className="text-[26px] sm:text-[30px] font-extrabold tracking-[-0.5px] leading-tight mb-3">
               {current.title}
@@ -263,8 +260,8 @@ function OnboardingScreen({ profile, onFinish }) {
             )}
 
             {current.notice && (
-              <div className="mt-5 flex items-start gap-3 border border-ctrl-warning/40 bg-[rgba(255,184,0,0.08)] px-3.5 py-3.5">
-                <span className="font-mono text-[10px] tracking-[1.5px] text-ctrl-warning shrink-0 pt-0.5">HESLO</span>
+              <div className="mt-5 flex items-start gap-3 border border-ctrl-warning/40 bg-[rgb(var(--ctrl-warning)/0.08)] px-3.5 py-3.5 rounded-lg">
+                <span className="text-[11px] text-ctrl-warning shrink-0 pt-0.5">Heslo</span>
                 <p className="text-[13px] text-ctrl-text leading-relaxed">{current.notice}</p>
               </div>
             )}
@@ -278,7 +275,7 @@ function OnboardingScreen({ profile, onFinish }) {
             )}
 
             {current.id === 'account' && (
-              <div className="mt-5 flex items-start gap-3 border border-ctrl-warning/30 bg-[rgba(255,184,0,0.06)] px-3.5 py-3">
+              <div className="mt-5 flex items-start gap-3 border border-ctrl-warning/30 bg-[rgb(var(--ctrl-warning)/0.06)] px-3.5 py-3 rounded-lg">
                 <IconBell className="w-4 h-4 text-ctrl-warning mt-0.5" />
                 <p className="text-[12px] text-ctrl-text2 leading-relaxed">
                   Push na iPhonu jde zapnout až z portálu přidaného na plochu. Návod je na profilu u oznámení.
@@ -287,7 +284,7 @@ function OnboardingScreen({ profile, onFinish }) {
             )}
           </div>
 
-          {error && <div className="text-ctrl-danger text-[11px] mt-4 font-mono">{error}</div>}
+          {error && <div className="text-ctrl-danger text-[11px] mt-4">{error}</div>}
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             {step > 0 && (
@@ -295,9 +292,9 @@ function OnboardingScreen({ profile, onFinish }) {
                 type="button"
                 onClick={() => { setError(''); setStep(index => index - 1) }}
                 disabled={saving}
-                className="bg-transparent text-ctrl-text2 border border-ctrl-border py-[13px] px-5 text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50"
+                className="bg-transparent text-ctrl-text2 border border-ctrl-border py-[13px] px-5 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 rounded-xl"
               >
-                ZPĚT
+                Zpět
               </button>
             )}
             <button
@@ -309,27 +306,27 @@ function OnboardingScreen({ profile, onFinish }) {
                 else setStep(index => index + 1)
               }}
               disabled={saving}
-              className="bg-ctrl-accent text-white border-0 py-[13px] px-6 text-[12px] font-bold tracking-[2px] uppercase cursor-pointer font-sans transition-all duration-200 hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="bg-ctrl-accent text-white border-0 py-[13px] px-6 text-[12px] font-bold cursor-pointer font-sans transition-all duration-200 hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
             >
-              {saving ? 'UKLÁDÁM...' : last ? 'VSTOUPIT DO PORTÁLU' : 'POKRAČOVAT'}
+              {saving ? 'Ukládám...' : last ? 'Vstoupit do portálu' : 'Pokračovat'}
             </button>
             {!last && (
               <button
                 type="button"
                 onClick={finish}
                 disabled={saving}
-                className="ml-auto font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text3 bg-transparent border-0 cursor-pointer hover:text-ctrl-text disabled:opacity-50"
+                className="ml-auto text-[11px] text-ctrl-text3 bg-transparent border-0 cursor-pointer hover:text-ctrl-text disabled:opacity-50"
               >
-                PŘESKOČIT
+                Přeskočit
               </button>
             )}
             <button
               type="button"
               onClick={handleLogout}
               disabled={loggingOut || saving}
-              className="min-[860px]:hidden basis-full text-left mt-1 font-mono text-[10px] tracking-[2px] uppercase text-ctrl-text3 bg-transparent border-0 cursor-pointer hover:text-ctrl-text disabled:opacity-50"
+              className="min-[860px]:hidden basis-full text-left mt-1 text-[11px] text-ctrl-text3 bg-transparent border-0 cursor-pointer hover:text-ctrl-text disabled:opacity-50"
             >
-              {loggingOut ? 'ODHLAŠUJI...' : 'ODHLÁSIT SE'}
+              {loggingOut ? 'Odhlašuji...' : 'Odhlásit se'}
             </button>
           </div>
         </section>

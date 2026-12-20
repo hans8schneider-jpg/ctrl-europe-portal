@@ -55,7 +55,7 @@ export function ChatPersonCard({ member, onClose, onMessage }) {
           <div className="flex items-center gap-4 pr-8">
             <div className="relative shrink-0">
               <div className={cn(
-                'w-16 h-16 rounded-full flex items-center justify-center text-[18px] font-bold font-mono',
+                'w-16 h-16 rounded-full flex items-center justify-center text-[18px] font-bold',
                 bucketAvCls(avatarBucket),
               )}>
                 {getInitials(member.name)}
@@ -73,7 +73,7 @@ export function ChatPersonCard({ member, onClose, onMessage }) {
               </h2>
               {layer && (
                 <span className={cn(
-                  'inline-block mt-2 font-mono text-[9px] py-1 px-2 tracking-[1.5px] uppercase',
+                  'inline-block mt-2 text-[11px] py-1 px-2',
                   roleBadgeCls(layer),
                 )}>
                   {ROLE_LABELS[layer] || layer}
@@ -86,14 +86,14 @@ export function ChatPersonCard({ member, onClose, onMessage }) {
         <div className="px-6 pb-6 flex flex-col gap-4">
           {member.role && (
             <div>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text3 mb-1">Co dělá</div>
+              <div className="text-[11px] text-ctrl-text3 mb-1">Co dělá</div>
               <p className="text-[14px] leading-relaxed text-ctrl-text">{member.role}</p>
             </div>
           )}
 
           {teams.length > 0 && (
             <div>
-              <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text3 mb-2">Buňky</div>
+              <div className="text-[11px] text-ctrl-text3 mb-2">Buňky</div>
               <div className="flex flex-wrap gap-1.5">
                 {teams.map(team => (
                   <span
@@ -118,7 +118,7 @@ export function ChatPersonCard({ member, onClose, onMessage }) {
           {onMessage && (
             <button
               type="button"
-              className="border-0 py-2.5 text-[11px] font-bold tracking-[2px] uppercase cursor-pointer font-mono rounded-xl bg-ctrl-accent text-white hover:bg-ctrl-accent2"
+              className="border-0 py-2.5 text-[13px] font-semibold cursor-pointer rounded-xl bg-ctrl-accent text-white hover:bg-ctrl-accent2"
               onClick={onMessage}
             >
               Napsat

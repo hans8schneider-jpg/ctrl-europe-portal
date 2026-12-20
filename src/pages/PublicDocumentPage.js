@@ -11,7 +11,7 @@ import {
 } from "../lib/documentSigning";
 
 const inputCls =
-  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent";
+  "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-[9px] px-3 text-[13px] font-sans outline-none focus:border-ctrl-accent rounded-lg";
 
 const publicClient = createClient(
   process.env.REACT_APP_SUPABASE_URL,
@@ -198,7 +198,7 @@ export function PublicDocumentPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-ctrl-bg flex items-center justify-center text-ctrl-text2 font-mono text-[11px] tracking-[2px] uppercase">
+      <div className="min-h-screen bg-ctrl-bg flex items-center justify-center text-ctrl-text2 text-[11px]">
         Načítám dokument…
       </div>
     );
@@ -207,7 +207,7 @@ export function PublicDocumentPage() {
   if (error && !info) {
     return (
       <div className="min-h-screen bg-ctrl-bg flex items-center justify-center p-6">
-        <p className="font-mono text-[12px] text-ctrl-danger">{error}</p>
+        <p className="text-[12px] text-ctrl-danger">{error}</p>
       </div>
     );
   }
@@ -222,7 +222,7 @@ export function PublicDocumentPage() {
         <div className="flex items-center gap-3">
           <img src="/ctrl_logo_bez_pozadi.png" alt="CTRL" className="h-10 w-auto" />
           <div>
-            <div className="font-mono text-[9px] tracking-[2px] uppercase text-ctrl-text2">
+            <div className="text-[11px] text-ctrl-text2">
               CTRL Europe — dokument
             </div>
             <h1 className="text-lg font-semibold">{info?.title}</h1>
@@ -230,16 +230,16 @@ export function PublicDocumentPage() {
         </div>
 
         {info?.expired && (
-          <p className="font-mono text-[11px] text-ctrl-danger">Tento odkaz už vypršel.</p>
+          <p className="text-[11px] text-ctrl-danger">Tento odkaz už vypršel.</p>
         )}
         {done && (
-          <p className="font-mono text-[11px] text-ctrl-success">
+          <p className="text-[11px] text-ctrl-success">
             Hotovo. Finální PDF bylo odesláno e-mailem.
           </p>
         )}
 
         {(info?.previewUrl || info?.templatePreviewUrl) && (
-          <div className="border border-ctrl-border bg-ctrl-panel p-3 max-h-[55vh] overflow-y-auto">
+          <div className="border border-ctrl-border bg-ctrl-panel p-3 max-h-[55vh] overflow-y-auto rounded-lg">
             <PdfPagesPreview
               sourceUrl={info.previewUrl || info.templatePreviewUrl}
             />
@@ -247,14 +247,14 @@ export function PublicDocumentPage() {
         )}
 
         {!done && !info?.expired && mode === "guardian_approve" && (
-          <div className="border border-ctrl-border bg-ctrl-panel p-4 space-y-3">
+          <div className="border border-ctrl-border bg-ctrl-panel p-4 space-y-3 rounded-xl">
             <p className="text-[13px] text-ctrl-text2 leading-relaxed">
               Člen <strong>{info.memberName}</strong> podepsal dokument. Napiš
               své jméno a schval jako zákonný zástupce — teprve potom se
               vygeneruje finální PDF a odešle e-mailem.
             </p>
             <label className="block">
-              <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
+              <span className="text-[11px] tracking-[1.2px] text-ctrl-text2 mb-1 block">
                 Jméno zákonného zástupce
               </span>
               <input
@@ -263,12 +263,12 @@ export function PublicDocumentPage() {
                 onChange={(e) => setGuardianName(e.target.value)}
               />
             </label>
-            {error && <p className="font-mono text-[10px] text-ctrl-danger">{error}</p>}
+            {error && <p className="text-[11px] text-ctrl-danger">{error}</p>}
             <button
               type="button"
               disabled={submitting || guardianName.trim().length < 3}
               onClick={approve}
-              className="border-0 py-2.5 px-4 text-[11px] font-bold tracking-[2px] uppercase bg-ctrl-accent text-white disabled:opacity-50"
+              className="border-0 py-2.5 px-4 text-[13px] font-semibold bg-ctrl-accent text-white disabled:opacity-50 rounded-lg"
             >
               {submitting ? "Odesílám…" : "Schválit jako zákonný zástupce"}
             </button>
@@ -276,14 +276,14 @@ export function PublicDocumentPage() {
         )}
 
         {!done && !info?.expired && (mode === "guardian_sign" || mode === "cosign") && (
-          <div className="border border-ctrl-border bg-ctrl-panel p-4 space-y-3">
+          <div className="border border-ctrl-border bg-ctrl-panel p-4 space-y-3 rounded-xl">
             <p className="text-[13px] text-ctrl-text2">
               {mode === "cosign"
                 ? `Dokument podepsal/a ${info.memberName || "člen"}. Doplň své jméno a spolupodepiš.`
                 : "Přečti dokument, vyplň jméno a podepiš jako zákonný zástupce. Finální PDF přijde e-mailem."}
             </p>
             <label className="block">
-              <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
+              <span className="text-[11px] tracking-[1.2px] text-ctrl-text2 mb-1 block">
                 Celé jméno
               </span>
               <input
@@ -302,12 +302,12 @@ export function PublicDocumentPage() {
               Přečetl/a jsem a souhlasím
             </label>
             <SignaturePad onChange={setSignatureDataUrl} />
-            {error && <p className="font-mono text-[10px] text-ctrl-danger">{error}</p>}
+            {error && <p className="text-[11px] text-ctrl-danger">{error}</p>}
             <button
               type="button"
               disabled={!canSignPad}
               onClick={mode === "cosign" ? cosign : guardianSign}
-              className="border-0 py-2.5 px-4 text-[11px] font-bold tracking-[2px] uppercase bg-ctrl-accent text-white disabled:opacity-50"
+              className="border-0 py-2.5 px-4 text-[13px] font-semibold bg-ctrl-accent text-white disabled:opacity-50 rounded-lg"
             >
               {submitting
                 ? "Odesílám…"
@@ -319,12 +319,12 @@ export function PublicDocumentPage() {
         )}
 
         {!done && !info?.expired && mode === "external_sign" && (
-          <div className="border border-ctrl-border bg-ctrl-panel p-4 space-y-3">
+          <div className="border border-ctrl-border bg-ctrl-panel p-4 space-y-3 rounded-xl">
             <p className="text-[13px] text-ctrl-text2">
               Přečti dokument, vyplň jméno a podepiš. Finální PDF přijde e-mailem.
             </p>
             <label className="block">
-              <span className="font-mono text-[9px] tracking-[1.2px] uppercase text-ctrl-text2 mb-1 block">
+              <span className="text-[11px] tracking-[1.2px] text-ctrl-text2 mb-1 block">
                 Celé jméno
               </span>
               <input
@@ -343,12 +343,12 @@ export function PublicDocumentPage() {
               Přečetl/a jsem a souhlasím
             </label>
             <SignaturePad onChange={setSignatureDataUrl} />
-            {error && <p className="font-mono text-[10px] text-ctrl-danger">{error}</p>}
+            {error && <p className="text-[11px] text-ctrl-danger">{error}</p>}
             <button
               type="button"
               disabled={!canSignPad}
               onClick={externalSign}
-              className="border-0 py-2.5 px-4 text-[11px] font-bold tracking-[2px] uppercase bg-ctrl-accent text-white disabled:opacity-50"
+              className="border-0 py-2.5 px-4 text-[13px] font-semibold bg-ctrl-accent text-white disabled:opacity-50 rounded-lg"
             >
               {submitting ? "Podepisuji…" : "Podepsat"}
             </button>

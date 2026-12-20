@@ -19,31 +19,31 @@ export function MyTasksNav({ variant = 'sidebar', onNavigate, navLinkCls }) {
       : cn(
           'flex items-center gap-2.5 border-l-2 border-transparent transition-all duration-200 relative',
           isSidebar
-            ? 'py-2.5 px-5 text-ctrl-text2 text-xs font-semibold tracking-wide uppercase hover:text-ctrl-text hover:bg-[rgba(255,184,0,0.06)] hover:translate-x-0.5'
-            : 'py-3.5 px-3 rounded-lg text-[15px] font-semibold text-ctrl-text hover:bg-[rgba(255,184,0,0.06)] active:bg-[rgba(255,184,0,0.08)]',
+            ? 'py-2.5 px-5 text-ctrl-text2 text-xs font-semibold hover:text-ctrl-text hover:bg-[rgb(var(--ctrl-warning)/0.06)]'
+            : 'py-3.5 px-3 rounded-lg text-[15px] font-semibold text-ctrl-text hover:bg-[rgb(var(--ctrl-warning)/0.06)] active:bg-[rgb(var(--ctrl-warning)/0.08)]',
           isActive &&
             (isSidebar
-              ? 'text-ctrl-warning border-l-ctrl-warning bg-[rgba(255,184,0,0.08)]'
-              : 'text-ctrl-warning bg-[rgba(255,184,0,0.08)]')
+              ? 'text-ctrl-warning border-l-ctrl-warning bg-[rgb(var(--ctrl-warning)/0.08)]'
+              : 'text-ctrl-warning bg-[rgb(var(--ctrl-warning)/0.08)]')
         )
 
   return (
     <NavLink
       to="/moje-ukoly"
-      className={props => cn(isSidebar && 'relative', linkCls(props))}
+      className={linkCls}
       onClick={() => onNavigate?.()}
     >
       <IconTasks
-        className={isSidebar ? 'w-[18px] h-[18px] shrink-0' : 'w-5 h-5 shrink-0 text-ctrl-warning'}
+        className={isSidebar ? 'w-4 h-4 shrink-0' : 'w-5 h-5 shrink-0 text-ctrl-warning'}
       />
       <span className={isSidebar ? '' : 'flex-1'}>Moje úkoly</span>
       {count > 0 && (
         <span
           className={cn(
-            'font-mono tabular-nums shrink-0 flex items-center justify-center rounded-lg text-white bg-ctrl-warning',
+            'tabular-nums shrink-0 flex items-center justify-center rounded-full font-semibold',
             isSidebar
-              ? 'absolute right-3.5 top-1/2 -translate-y-1/2 text-[9px] min-w-4 h-4 animate-badge-pop'
-              : 'text-[9px] min-w-5 h-5 px-1'
+              ? 'ml-auto text-[11px] min-w-[18px] h-[18px] px-1 bg-ctrl-panel3 text-ctrl-text'
+              : 'text-[11px] min-w-5 h-5 px-1 text-white bg-ctrl-warning'
           )}
         >
           {count > 9 ? '9+' : count}

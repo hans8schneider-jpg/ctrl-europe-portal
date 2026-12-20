@@ -26,7 +26,7 @@ function LoadingScreen() {
   return (
     <div className="flex flex-col items-center justify-center min-h-screen bg-ctrl-bg gap-4">
       <img src="/ctrl_logo_bez_pozadi.png" alt="CTRL" className="h-20 w-auto" />
-      <div className="font-mono text-[11px] tracking-[3px] text-ctrl-text2 uppercase animate-pulse-slow">Načítám portál...</div>
+      <div className="text-[11px] text-ctrl-text2 animate-pulse-slow">Načítám portál...</div>
     </div>
   )
 }

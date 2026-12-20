@@ -255,9 +255,9 @@ export function DocumentFieldMapper({
           type="button"
           onClick={() => setTool("select")}
           className={cn(
-            "font-mono text-[9px] tracking-[1px] uppercase py-1 px-2 border transition-colors",
+            "text-[11px] py-1 px-2 border transition-colors rounded-lg",
             tool === "select"
-              ? "border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.08)]"
+              ? "border-ctrl-accent text-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.08)]"
               : "border-ctrl-border text-ctrl-text2 hover:text-ctrl-text",
           )}
         >
@@ -269,9 +269,9 @@ export function DocumentFieldMapper({
             type="button"
             onClick={() => setTool(item.type)}
             className={cn(
-              "font-mono text-[9px] tracking-[1px] uppercase py-1 px-2 border transition-colors",
+              "text-[11px] py-1 px-2 border transition-colors rounded-lg",
               tool === item.type
-                ? "border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.08)]"
+                ? "border-ctrl-accent text-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.08)]"
                 : "border-ctrl-border text-ctrl-text2 hover:text-ctrl-text",
             )}
           >
@@ -285,22 +285,22 @@ export function DocumentFieldMapper({
           type="button"
           disabled={page <= 1}
           onClick={() => goToPage(page - 1)}
-          className="font-mono text-[9px] tracking-[1px] uppercase py-1 px-2 border border-ctrl-border text-ctrl-text2 disabled:opacity-40"
+          className="text-[11px] py-1 px-2 border border-ctrl-border text-ctrl-text2 disabled:opacity-40 rounded-lg"
         >
           ← Předchozí
         </button>
-        <span className="font-mono text-[10px] text-ctrl-text tracking-wide">
+        <span className="text-[11px] text-ctrl-text">
           Stránka {page} / {pages}
         </span>
         <button
           type="button"
           disabled={page >= pages}
           onClick={() => goToPage(page + 1)}
-          className="font-mono text-[9px] tracking-[1px] uppercase py-1 px-2 border border-ctrl-border text-ctrl-text2 disabled:opacity-40"
+          className="text-[11px] py-1 px-2 border border-ctrl-border text-ctrl-text2 disabled:opacity-40 rounded-lg"
         >
           Další →
         </button>
-        <span className="font-mono text-[9px] text-ctrl-text3 tracking-wide">
+        <span className="text-[11px] text-ctrl-text3">
           {tool === "select"
             ? "Režim výběru — přesouvej a měň velikost bez nových polí"
             : `Klikni do prázdna = nové pole (${fieldTypeLabel(tool)})`}
@@ -308,7 +308,7 @@ export function DocumentFieldMapper({
       </div>
 
       {pages > 1 && (
-        <div className="flex flex-wrap gap-1 max-h-[72px] overflow-y-auto border border-ctrl-border bg-ctrl-bg2/20 p-1.5">
+        <div className="flex flex-wrap gap-1 max-h-[72px] overflow-y-auto border border-ctrl-border bg-ctrl-bg2/20 p-1.5 rounded-lg">
           {Array.from({ length: pages }, (_, i) => i + 1).map((n) => {
             const count = fieldsPerPage[n] || 0;
             return (
@@ -317,9 +317,9 @@ export function DocumentFieldMapper({
                 type="button"
                 onClick={() => goToPage(n)}
                 className={cn(
-                  "min-w-[36px] font-mono text-[9px] tracking-wide py-1 px-1.5 border transition-colors",
+                  "min-w-[36px] text-[11px] py-1 px-1.5 border transition-colors rounded-lg",
                   page === n
-                    ? "border-ctrl-accent text-ctrl-accent bg-[rgba(42,107,255,0.1)]"
+                    ? "border-ctrl-accent text-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.1)]"
                     : "border-ctrl-border text-ctrl-text2 hover:text-ctrl-text",
                 )}
                 title={count ? `${count} polí` : "Bez polí"}
@@ -332,14 +332,14 @@ export function DocumentFieldMapper({
         </div>
       )}
 
-      <div className="relative border border-ctrl-border bg-ctrl-bg2/20 overflow-auto">
+      <div className="relative border border-ctrl-border bg-ctrl-bg2/20 overflow-auto rounded-lg">
         {loading && (
-          <p className="absolute inset-0 z-10 flex items-center justify-center font-mono text-[10px] text-ctrl-text2 bg-ctrl-panel/70">
+          <p className="absolute inset-0 z-10 flex items-center justify-center text-[11px] text-ctrl-text2 bg-ctrl-panel/70">
             Načítám stránku {page}…
           </p>
         )}
         {error && (
-          <p className="p-4 font-mono text-[10px] text-ctrl-danger">{error}</p>
+          <p className="p-4 text-[11px] text-ctrl-danger">{error}</p>
         )}
         <div className="relative inline-block min-w-full">
           <canvas ref={canvasRef} className="block max-w-full h-auto" />
@@ -356,12 +356,12 @@ export function DocumentFieldMapper({
                 key={field.id}
                 style={cssBox(field)}
                 className={cn(
-                  "absolute border border-ctrl-accent bg-[rgba(42,107,255,0.18)] text-[9px] font-mono text-ctrl-accent overflow-visible select-none touch-none",
+                  "absolute border border-ctrl-accent bg-[rgb(var(--ctrl-accent)/0.18)] text-[11px] text-ctrl-accent overflow-visible select-none touch-none rounded-lg",
                   selectedId === field.id && "ring-1 ring-ctrl-accent z-10",
                 )}
                 onPointerDown={(e) => startDrag(e, field, "move")}
               >
-                <div className="px-1 py-0.5 truncate bg-[rgba(10,11,20,0.55)] text-white pointer-events-none">
+                <div className="px-1 py-0.5 truncate bg-[rgba(10,11,20,0.55)] text-white pointer-events-none rounded-md">
                   {field.label || fieldTypeLabel(field.type)}
                 </div>
                 <button
@@ -390,7 +390,7 @@ export function DocumentFieldMapper({
         </div>
       </div>
 
-      <p className="font-mono text-[9px] text-ctrl-text3 tracking-wide">
+      <p className="text-[11px] text-ctrl-text3">
         Celkem polí: {(fields || []).length} · na stránce {page}: {pageFields.length}
       </p>
     </div>
