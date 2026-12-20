@@ -311,6 +311,18 @@ export function Chat({ profile, activeBucket }) {
     }
   }, [messages, profile.id])
 
+  const handleInputFocus = () => {
+    const el = listRef.current
+    if (!el) return
+    stickToBottomRef.current = true
+    // Klávesnice se vysouvá animovaně, výška seznamu se mění se zpožděním.
+    ;[0, 150, 350, 600].forEach((ms) =>
+      setTimeout(() => {
+        el.scrollTop = el.scrollHeight
+      }, ms),
+    )
+  }
+
   useEffect(() => {
     autosizeTextarea(inputRef.current)
   }, [input])
@@ -942,6 +954,7 @@ export function Chat({ profile, activeBucket }) {
                   </button>
                   <textarea
                     ref={inputRef}
+                    onFocus={handleInputFocus}
                     rows={1}
                     className="flex-1 min-w-0 bg-transparent border-0 text-ctrl-text py-2 px-1 text-[16px] lg:text-[14px] font-sans outline-none resize-none min-h-[36px] max-h-[40vh] leading-snug placeholder:text-ctrl-text3 max-[900px]:max-h-[30vh]"
                     placeholder={`Napsat do ${bucket}…  (@ pro zmínku)`}
