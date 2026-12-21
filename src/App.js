@@ -19,6 +19,8 @@ import { canAccessAdminPanel } from './lib/permissions'
 import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { PublicDocumentPage } from './pages/PublicDocumentPage'
 import { WorkReportsPage } from './pages/WorkReportsPage'
+import { isDocsHost } from './docs/hosts'
+import { DocsApp } from './docs/DocsApp'
 
 const MAINTENANCE_MODE = false
 
@@ -151,5 +153,6 @@ function PortalGate({ session, authLoading, recovery, onRecoveryDone }) {
 
 export default function App() {
   if (MAINTENANCE_MODE) return <MaintenancePage />
+  if (isDocsHost()) return <DocsApp />
   return <PortalApp />
 }
