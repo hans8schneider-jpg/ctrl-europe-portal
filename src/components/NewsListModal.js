@@ -31,21 +31,21 @@ export function NewsListModal({ news, canEditNews, onDelete, onClose }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4 sm:p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:bottom-[var(--mobile-nav-h,70px)]"
+      className="fixed inset-0 z-[350] flex items-center justify-center p-4 sm:p-6 bg-[rgba(0,0,0,0.75)] backdrop-blur-sm max-[900px]:p-0 max-[900px]:bg-ctrl-panel"
       onClick={onClose}
     >
       <div
-        className="bg-ctrl-panel border border-ctrl-border rounded-lg w-full max-w-[640px] max-h-[85vh] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.6)] flex flex-col"
+        className="bg-ctrl-panel border border-ctrl-border rounded-lg w-full max-w-[640px] max-h-[85vh] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.6)] flex flex-col max-[900px]:h-full max-[900px]:max-h-none max-[900px]:max-w-none max-[900px]:rounded-none max-[900px]:border-0 max-[900px]:shadow-none"
         onClick={event => event.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="news-list-title"
       >
-        <div className="relative px-6 pt-6 pb-4 border-b border-ctrl-border">
+        <div className="relative px-6 pt-6 pb-4 border-b border-ctrl-border max-[900px]:px-4 max-[900px]:pt-[max(1rem,env(safe-area-inset-top))]">
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded bg-transparent border border-ctrl-border text-ctrl-text2 text-lg leading-none cursor-pointer transition-colors hover:border-ctrl-text2 hover:text-ctrl-text"
+            className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded bg-transparent border border-ctrl-border text-ctrl-text2 text-lg leading-none cursor-pointer transition-colors hover:border-ctrl-text2 hover:text-ctrl-text max-[900px]:top-[max(0.75rem,env(safe-area-inset-top))] max-[900px]:right-3 max-[900px]:w-9 max-[900px]:h-9"
             aria-label="Zavřít"
           >
             ×
@@ -65,7 +65,7 @@ export function NewsListModal({ news, canEditNews, onDelete, onClose }) {
           />
         </div>
 
-        <div className="flex-1 overflow-y-auto min-h-0 px-4 py-4">
+        <div className="flex-1 overflow-y-auto min-h-0 px-4 py-4 max-[900px]:pb-[max(1rem,env(safe-area-inset-bottom))]">
           {filtered.length === 0 && (
             <p className="text-ctrl-text2 text-xs px-2 py-3">
               {query.trim() ? 'Žádné oznámení s tímto názvem.' : 'Žádná oznámení.'}
