@@ -3,7 +3,7 @@ export const NOTIFICATION_PREF_DEFAULTS = {
   notify_push_news: true,
   notify_push_events: true,
   notify_push_mentions: true,
-  notify_push_chat: false,
+  notify_push_chat: true,
   notify_inapp_tasks: true,
   notify_inapp_news: true,
   notify_inapp_events: true,
@@ -70,9 +70,6 @@ export function pushAllowedForProfile(notification, profile) {
   if (!profile || !notification) return false
   const prefKey = PUSH_PREF_BY_TYPE[notification.type]
   if (!prefKey) return true
-  if (prefKey === 'notify_push_chat') {
-    return profile.notify_push_chat === true
-  }
   return profile[prefKey] !== false
 }
 

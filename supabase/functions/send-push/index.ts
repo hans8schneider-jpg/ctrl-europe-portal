@@ -82,7 +82,7 @@ function pushAllowedForProfile(notification: NotificationRow, profile: ProfileRo
     case "mention":
       return profile.notify_push_mentions !== false;
     case "chat":
-      return profile.notify_push_chat === true;
+      return profile.notify_push_chat !== false;
     default:
       return true;
   }
