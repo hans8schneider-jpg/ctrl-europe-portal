@@ -19,6 +19,7 @@ import { MyTasksNav } from "../MyTasksNav";
 import { NotificationsDropdown } from "../NotificationsDropdown";
 import { ReportModal } from "../ReportModal";
 import { WorkReportReminderModal } from "../WorkReportReminderModal";
+import { docsOrigin } from "../../docs/hosts";
 import {
   IconAdmin,
   IconArrowLeft,
@@ -36,6 +37,26 @@ import {
 import { StatusBadge } from "../StatusBadge";
 import { useTheme } from "../../lib/theme";
 import { shouldShowReportReminder } from "../../lib/workReports";
+
+function IconDocs({ className = "w-[18px] h-[18px] shrink-0" }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <path d="M14 2v6h6" />
+      <path d="M8 13h8M8 17h5" />
+    </svg>
+  );
+}
 
 function IconNewsletter({ className = "w-[18px] h-[18px] shrink-0" }) {
   return (
@@ -420,6 +441,10 @@ export function AppLayout() {
               </NavLink>
             ))}
             <MyTasksNav variant="sidebar" navLinkCls={navLinkCls} />
+            <a href={docsOrigin()} className={navLinkCls({ isActive: false })}>
+              <IconDocs className="w-4 h-4 shrink-0" />
+              <span>Dokumenty</span>
+            </a>
           </div>
 
           {adminNav.length > 0 && (
@@ -585,6 +610,12 @@ export function AppLayout() {
           )}
           <h1 className="text-[15px] font-semibold text-ctrl-text truncate min-w-0">{headerTitle}</h1>
           <div className="ml-auto flex items-center gap-2 shrink-0 pl-3">
+            <a
+              href={docsOrigin()}
+              className="inline-flex items-center min-[901px]:hidden text-[12px] font-medium text-ctrl-text2 hover:text-ctrl-accent"
+            >
+              Dokumenty
+            </a>
             {admin && (
               <span className="text-[11px] font-medium py-0.5 px-2 rounded-md border border-ctrl-border text-ctrl-text2">
                 Admin

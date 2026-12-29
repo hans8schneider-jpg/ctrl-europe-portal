@@ -1,0 +1,953 @@
+body.docs-plain::before {
+  display: none;
+}
+
+.gdocs-app {
+  min-height: 100vh;
+  background: #f9fbfd;
+  color: #202124;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.gdocs-topbar {
+  height: 64px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 16px;
+}
+
+.gdocs-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #444746;
+  text-decoration: none;
+  font-family: inherit;
+  font-size: 22px;
+  letter-spacing: -0.2px;
+  flex-shrink: 0;
+}
+
+.ctrl-docs-brandmark,
+.ctrl-docs-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.ctrl-docs-brandmark { width: 28px; height: 35px; }
+.ctrl-docs-icon { width: 36px; height: 45px; }
+.ctrl-docs-icon.is-compact { width: 20px; height: 25px; }
+
+.ctrl-docs-brandmark img,
+.ctrl-docs-icon img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gdocs-search {
+  flex: 1;
+  max-width: 720px;
+  height: 46px;
+  margin: 0 auto;
+  background: #f1f3f4;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 16px;
+  font-size: 16px;
+  color: #202124;
+  outline: none;
+}
+
+.gdocs-search:focus {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 1px 3px 1px rgba(60, 64, 67, 0.15);
+}
+
+.gdocs-user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  background: transparent;
+  padding: 4px 6px;
+  border-radius: 20px;
+  color: #444746;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.gdocs-user:hover {
+  background: #f1f3f4;
+}
+
+.gdocs-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #1a73e8;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.gdocs-quiet {
+  border: 0;
+  background: transparent;
+  color: #5f6368;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.gdocs-quiet:hover {
+  color: #202124;
+}
+
+.gdocs-home {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 32px 64px;
+}
+
+.gdocs-section-label {
+  font-size: 16px;
+  color: #202124;
+  margin: 0 0 16px;
+  font-weight: 400;
+}
+
+.gdocs-create {
+  width: 148px;
+  height: 188px;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gdocs-create:hover {
+  border-color: #1a73e8;
+}
+
+.gdocs-create:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.gdocs-plus {
+  width: 56px;
+  height: 56px;
+  position: relative;
+}
+
+.gdocs-plus span {
+  position: absolute;
+  background: #5f6368;
+}
+
+.gdocs-plus span:first-child {
+  left: 24px;
+  top: 0;
+  width: 8px;
+  height: 56px;
+  background: linear-gradient(#4285f4 0 18px, #ea4335 18px 28px, #fbbc04 28px 38px, #34a853 38px);
+}
+
+.gdocs-plus span:last-child {
+  top: 24px;
+  left: 0;
+  height: 8px;
+  width: 56px;
+  background: linear-gradient(90deg, #4285f4 0 18px, #ea4335 18px 28px, #fbbc04 28px 38px, #34a853 38px);
+}
+
+.gdocs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 20px 16px;
+}
+
+.gdocs-card {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  min-width: 0;
+}
+
+.gdocs-card-open {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gdocs-card-more {
+  position: absolute;
+  right: 0;
+  bottom: 2px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #444746;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gdocs-card-more:hover,
+.gdocs-card-more[aria-expanded='true'] {
+  background: #e8eaed;
+}
+
+.gdocs-card-menu {
+  position: absolute;
+  right: 0;
+  bottom: 36px;
+  z-index: 20;
+  top: auto;
+}
+
+.gdocs-card-sheet {
+  height: 220px;
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  overflow: hidden;
+  padding: 14px 12px;
+  color: #80868b;
+  font-size: 8px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+.gdocs-card:hover .gdocs-card-sheet {
+  border-color: #1a73e8;
+}
+
+.gdocs-card-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding-right: 32px;
+}
+
+.gdocs-card-title {
+  font-size: 14px;
+  color: #202124;
+  line-height: 1.3;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.gdocs-card-when {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #80868b;
+}
+
+.gdocs-doc-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.gdocs-editor-bar {
+  min-height: 64px;
+  background: #f9fbfd;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 16px 4px 14px;
+}
+
+.gdocs-editor-logo {
+  align-self: center;
+}
+
+.gdocs-editor-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.gdocs-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gdocs-menubar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-left: 2px;
+}
+
+.gdocs-menubar-btn {
+  border: 0;
+  background: transparent;
+  padding: 2px 7px;
+  height: 22px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 13px;
+  color: #202124;
+  cursor: pointer;
+}
+
+.gdocs-menubar-btn:hover,
+.gdocs-menubar-btn[aria-expanded='true'] {
+  background: #e8eaed;
+}
+
+.gdocs-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+}
+
+.gdocs-menu-panel.gdocs-menu-left {
+  right: auto;
+  left: 0;
+  top: 26px;
+}
+
+.gdocs-title-input {
+  max-width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 18px;
+  color: #202124;
+  outline: none;
+  padding: 6px 8px;
+  border-radius: 4px;
+}
+
+.gdocs-title-input:hover,
+.gdocs-title-input:focus {
+  background: #f1f3f4;
+}
+
+.gdocs-status {
+  color: #5f6368;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.gdocs-share {
+  border: 0;
+  background: #c2e7ff;
+  color: #001d35;
+  border-radius: 18px;
+  padding: 8px 22px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.gdocs-share:hover {
+  background: #a8d8ff;
+}
+
+.gdocs-share:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.gdocs-menu {
+  position: relative;
+}
+
+.gdocs-menu-panel {
+  position: absolute;
+  right: 0;
+  top: 36px;
+  z-index: 30;
+  min-width: 180px;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.3), 0 2px 6px 2px rgba(60, 64, 67, 0.15);
+  padding: 6px 0;
+}
+
+.gdocs-menu-panel button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 8px 16px;
+  font-size: 14px;
+  color: #202124;
+  cursor: pointer;
+}
+
+.gdocs-menu-panel button:hover {
+  background: #f1f3f4;
+}
+
+.gdocs-menu-panel button:disabled {
+  color: #80868b;
+  cursor: default;
+}
+
+.gdocs-menu-panel button:disabled:hover {
+  background: transparent;
+}
+
+.gdocs-menu-panel.gdocs-card-menu {
+  top: auto;
+  bottom: 36px;
+}
+
+.gdocs-toolbar {
+  height: 42px;
+  background: #edf2fa;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 10px;
+  margin: 2px 16px 0;
+  border-radius: 24px;
+  position: sticky;
+  top: 6px;
+  z-index: 15;
+  overflow-x: auto;
+}
+
+.gdocs-style-select {
+  height: 30px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #202124;
+  font-family: inherit;
+  font-size: 13px;
+  padding: 0 6px;
+  cursor: pointer;
+  outline: none;
+}
+
+.gdocs-style-select:hover {
+  background: rgba(68, 71, 70, 0.08);
+}
+
+.gdocs-tool {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #444746;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 15px;
+}
+
+.gdocs-tool:hover {
+  background: rgba(68, 71, 70, 0.08);
+}
+
+.gdocs-tool[aria-pressed='true'] {
+  background: #d3e3fd;
+  color: #041e49;
+}
+
+.gdocs-tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.gdocs-tool-sep {
+  width: 1px;
+  height: 20px;
+  background: #c4c7c5;
+  margin: 0 6px;
+  flex-shrink: 0;
+}
+
+.gdocs-stage {
+  display: flex;
+  align-items: flex-start;
+  min-height: calc(100vh - 110px);
+}
+
+.gdocs-tabs {
+  width: 256px;
+  flex-shrink: 0;
+  padding: 20px 8px 24px 16px;
+}
+
+.gdocs-tabs h2 {
+  font-size: 14px;
+  font-weight: 500;
+  margin: 8px 8px 12px;
+}
+
+.gdocs-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #d3e3fd;
+  color: #041e49;
+  border-radius: 16px;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+.gdocs-outline {
+  margin: 8px 12px 0 36px;
+  color: #444746;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.gdocs-outline p {
+  margin: 0 0 8px;
+  color: #80868b;
+}
+
+.gdocs-outline button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: #444746;
+  font-size: 13px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+
+.gdocs-paper-wrap {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  padding: 20px 16px 48px;
+  min-width: 0;
+}
+
+.gdocs-paper {
+  width: min(816px, 100%);
+  min-height: 1056px;
+  background: #fff;
+  border: 1px solid #d3e3fd;
+  box-shadow: none;
+}
+
+.docs-editor.ProseMirror,
+.docs-editor .ProseMirror {
+  outline: none;
+  min-height: 900px;
+  color: #202124;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11pt;
+  line-height: 1.5;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  padding: 72px 96px 96px;
+}
+
+.docs-editor.ProseMirror p,
+.docs-editor .ProseMirror p {
+  margin: 0 0 0.65em;
+}
+
+.docs-editor.ProseMirror h1,
+.docs-editor .ProseMirror h1 {
+  font-size: 20pt;
+  line-height: 1.25;
+  font-weight: 400;
+  margin: 0.6em 0 0.3em;
+}
+
+.docs-editor.ProseMirror h2,
+.docs-editor .ProseMirror h2 {
+  font-size: 16pt;
+  line-height: 1.3;
+  font-weight: 400;
+  margin: 0.6em 0 0.25em;
+}
+
+.docs-editor.ProseMirror h3,
+.docs-editor .ProseMirror h3 {
+  font-size: 14pt;
+  line-height: 1.35;
+  font-weight: 400;
+  margin: 0.55em 0 0.2em;
+}
+
+.docs-editor.ProseMirror ul,
+.docs-editor.ProseMirror ol,
+.docs-editor .ProseMirror ul,
+.docs-editor .ProseMirror ol {
+  margin: 0.2em 0 0.6em;
+  padding-left: 1.4em;
+}
+
+.docs-editor.ProseMirror ul,
+.docs-editor .ProseMirror ul {
+  list-style: disc;
+}
+
+.docs-editor.ProseMirror ol,
+.docs-editor .ProseMirror ol {
+  list-style: decimal;
+}
+
+.docs-editor.ProseMirror li,
+.docs-editor .ProseMirror li {
+  margin: 0.15em 0;
+}
+
+.docs-editor.ProseMirror li p,
+.docs-editor .ProseMirror li p {
+  margin: 0;
+}
+
+.docs-editor.ProseMirror a,
+.docs-editor .ProseMirror a {
+  color: #1155cc;
+  text-decoration: underline;
+}
+
+.docs-editor.ProseMirror blockquote,
+.docs-editor .ProseMirror blockquote {
+  margin: 0.6em 0;
+  padding-left: 0.8em;
+  border-left: 3px solid #dadce0;
+  color: #444746;
+}
+
+.docs-editor.ProseMirror code,
+.docs-editor .ProseMirror code {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.92em;
+  background: #f1f3f4;
+  padding: 0.05em 0.25em;
+}
+
+.docs-editor.ProseMirror pre,
+.docs-editor .ProseMirror pre {
+  margin: 0.6em 0;
+  padding: 0.7em 0.9em;
+  background: #f8f9fa;
+  border: 1px solid #dadce0;
+  overflow-x: auto;
+}
+
+.docs-editor.ProseMirror pre code,
+.docs-editor .ProseMirror pre code {
+  background: transparent;
+  padding: 0;
+}
+
+.docs-editor.ProseMirror hr,
+.docs-editor .ProseMirror hr {
+  border: 0;
+  border-top: 1px solid #dadce0;
+  margin: 1em 0;
+}
+
+.docs-editor p.is-editor-empty:first-child::before,
+.docs-editor.ProseMirror p.is-editor-empty:first-child::before {
+  color: #80868b;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.gdocs-banner {
+  margin: 12px 16px 0;
+  background: #fef7e0;
+  color: #202124;
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+
+.gdocs-banner button {
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+  color: #1a73e8;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.gdocs-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(32, 33, 36, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.gdocs-dialog {
+  width: 100%;
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #fff;
+  color: #202124;
+  border-radius: 28px;
+  padding: 24px;
+  box-shadow: 0 1px 3px rgba(60, 64, 67, 0.3), 0 4px 8px 3px rgba(60, 64, 67, 0.15);
+}
+
+.gdocs-dialog h2 {
+  font-size: 22px;
+  font-weight: 400;
+  margin: 0;
+}
+
+.gdocs-dialog input,
+.gdocs-dialog select {
+  background: #fff;
+  border: 1px solid #dadce0;
+  color: #202124;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.gdocs-dialog input:focus,
+.gdocs-dialog select:focus {
+  outline: none;
+  border-color: #1a73e8;
+}
+
+.docs-print-title {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .gdocs-home {
+    padding: 20px 16px 48px;
+  }
+
+  .gdocs-tabs {
+    display: none;
+  }
+
+  .docs-editor.ProseMirror,
+  .docs-editor .ProseMirror {
+    padding: 28px 20px 48px;
+    min-height: 70vh;
+  }
+
+  .gdocs-paper {
+    min-height: 70vh;
+  }
+
+  .gdocs-user span {
+    display: none;
+  }
+}
+
+@media print {
+  body::before {
+    display: none !important;
+  }
+
+  html,
+  body,
+  #root,
+  .docs-print-root,
+  .gdocs-app {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .docs-no-print,
+  .gdocs-tabs,
+  .gdocs-toolbar,
+  .gdocs-editor-bar,
+  .gdocs-topbar {
+    display: none !important;
+  }
+
+  .gdocs-stage,
+  .gdocs-paper-wrap,
+  .gdocs-paper {
+    display: block;
+    width: auto;
+    min-height: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .docs-print-title {
+    display: block !important;
+    color: #000 !important;
+    font-size: 22pt;
+    line-height: 1.25;
+    font-weight: 700;
+    margin: 0 0 16px;
+  }
+
+  .docs-editor.ProseMirror,
+  .docs-editor .ProseMirror {
+    padding: 0 !important;
+    min-height: 0 !important;
+    color: #000 !important;
+  }
+}
+
+
+/* Stránkování A4: stránky jsou nakreslené na pozadí editoru, zalomení řeší pagination.js */
+.gdocs-toolbar {
+  max-width: none;
+  margin: 2px 16px 0;
+  justify-content: flex-start;
+  scrollbar-width: none;
+}
+
+.gdocs-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.gdocs-color-tool {
+  position: relative;
+}
+
+.gdocs-color-tool input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+
+.gdocs-color-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 1px;
+}
+
+.gdocs-script {
+  font-size: 13px;
+}
+
+.docs-editor .ProseMirror mark {
+  padding: 0;
+}
+
+.gdocs-menubar-btn {
+  font-size: 14px;
+  height: 24px;
+  padding: 2px 8px;
+}
+
+.docs-page-break {
+  display: block;
+  width: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (min-width: 801px) {
+  .gdocs-paper {
+    width: 794px;
+    max-width: 100%;
+    min-height: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .docs-editor.ProseMirror,
+  .docs-editor .ProseMirror {
+    box-sizing: border-box;
+    min-height: 1123px;
+    padding: 96px;
+    background-color: transparent;
+    background-image:
+      linear-gradient(#fff 0 1123px, transparent 1123px),
+      linear-gradient(#d3e3fd 0 1px, transparent 1px 1122px, #d3e3fd 1122px 1123px, transparent 1123px);
+    background-size: 100% 1147px;
+    background-repeat: repeat-y;
+  }
+
+  .docs-editor .ProseMirror h1,
+  .docs-editor .ProseMirror h2,
+  .docs-editor .ProseMirror h3,
+  .docs-editor.ProseMirror h1,
+  .docs-editor.ProseMirror h2,
+  .docs-editor.ProseMirror h3 {
+    margin-top: 0;
+    padding-top: 0.6em;
+  }
+
+  .docs-editor .ProseMirror ul,
+  .docs-editor .ProseMirror ol,
+  .docs-editor.ProseMirror ul,
+  .docs-editor.ProseMirror ol {
+    margin: 0 0 0.6em;
+  }
+
+  .docs-editor .ProseMirror li,
+  .docs-editor.ProseMirror li {
+    margin: 0 0 0.3em;
+  }
+
+  .docs-editor .ProseMirror li > p,
+  .docs-editor.ProseMirror li > p {
+    margin: 0;
+  }
+
+  .docs-editor .ProseMirror blockquote,
+  .docs-editor .ProseMirror pre,
+  .docs-editor.ProseMirror blockquote,
+  .docs-editor.ProseMirror pre {
+    margin: 0 0 0.6em;
+  }
+}
+
+@media print {
+  .docs-page-break {
+    display: none !important;
+  }
+
+  .docs-editor.ProseMirror,
+  .docs-editor .ProseMirror {
+    background: none !important;
+  }
+}

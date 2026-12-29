@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { createAuthStorage } from './lib/authStorage'
 
 const RECOVERY_KEY = 'ctrl-password-recovery'
 
@@ -13,7 +14,14 @@ if (recoveryInUrl()) sessionStorage.setItem(RECOVERY_KEY, '1')
 
 const supabaseUrl = process.env.REACT_APP_SUPABASE_URL
 const supabaseKey = process.env.REACT_APP_SUPABASE_ANON_KEY
-export const supabase = createClient(supabaseUrl, supabaseKey)
+export const supabase = createClient(supabaseUrl, supabaseKey, {
+  auth: {
+    storage: createAuthStorage(),
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+})
 
 supabase.auth.onAuthStateChange((event) => {
   if (event === 'PASSWORD_RECOVERY') sessionStorage.setItem(RECOVERY_KEY, '1')
