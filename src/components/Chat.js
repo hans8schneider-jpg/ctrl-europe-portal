@@ -444,7 +444,6 @@ export function Chat({ profile, activeBucket }) {
         author_name: profile.name,
         author_initials: getInitials(profile.name),
         bucket,
-        pinned: false,
         ...replyFields,
       }])
       if (error) throw error

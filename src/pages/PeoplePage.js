@@ -206,6 +206,7 @@ function GroupInfoSheet({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  const canManage = sameId(chat.created_by, meId)
   const memberSet = new Set((chat.member_ids || []).map(id => String(id).toLowerCase()))
   const current = (chat.member_ids || [])
     .map(id => members.find(member => sameId(member.id, id)))
@@ -289,7 +290,7 @@ function GroupInfoSheet({
                       </span>
                     </span>
                   </button>
-                  {!mine && (
+                  {canManage && !mine && (
                     <button
                       type="button"
                       className="shrink-0 border border-ctrl-border bg-transparent text-ctrl-text2 text-[11px] px-2.5 py-1.5 cursor-pointer hover:border-ctrl-danger hover:text-ctrl-danger disabled:opacity-50 rounded-lg"
@@ -304,7 +305,7 @@ function GroupInfoSheet({
             })}
           </div>
 
-          <div className="mt-4 pt-3 border-t border-ctrl-border">
+          {canManage && <div className="mt-4 pt-3 border-t border-ctrl-border">
             <div className="text-[10px] text-ctrl-text3 mb-2">Přidat</div>
             <input
               className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2.5 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent rounded-lg"
@@ -338,7 +339,7 @@ function GroupInfoSheet({
                 </button>
               </div>
             ))}
-          </div>
+          </div>}
           {error && <div className="mt-3 text-ctrl-danger text-[11px]">{error}</div>}
         </div>
       </div>

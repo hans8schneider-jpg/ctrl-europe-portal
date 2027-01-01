@@ -49,7 +49,7 @@ function statusBadge(event, kind) {
 function visibleForMember(template, profile) {
   if (!template?.active) return false;
   if (template.doc_kind === "external") return false;
-  const audience = template.audience_type || "all";
+  const audience = template.audience_type;
   if (audience === "all" || audience === "new_members") return true;
   if (audience === "bucket") {
     const buckets = template.audience_buckets || [];
@@ -61,7 +61,7 @@ function visibleForMember(template, profile) {
     const ids = (template.audience_member_ids || []).map(String);
     return ids.includes(String(profile?.id));
   }
-  return true;
+  return false;
 }
 
 export function AssociationDocuments({ className, profile }) {
@@ -86,7 +86,7 @@ export function AssociationDocuments({ className, profile }) {
           .order("sort_order", { ascending: true }),
         supabase
           .from("document_signatures")
-          .select("*")
+          .select("id,template_id,template_version,profile_id,status,agreed_at,signed_at,pdf_sha256")
           .eq("profile_id", profile.id),
       ]);
     if (tplErr || sigErr) {

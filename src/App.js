@@ -143,7 +143,7 @@ function PortalGate({ session, authLoading, recovery, onRecoveryDone }) {
   if (authLoading) return <LoadingScreen />
   if (!session) return <LoginPage />
   return (
-    <AppDataProvider session={session}>
+    <AppDataProvider key={session.user.id} session={session}>
       <AuthenticatedApp />
     </AppDataProvider>
   )

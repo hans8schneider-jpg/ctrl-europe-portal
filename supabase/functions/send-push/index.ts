@@ -190,9 +190,10 @@ Deno.serve(async (req) => {
     (profiles ?? []).map((profile) => [String(profile.id), profile as ProfileRow]),
   );
 
+  const privateUpdate = ["direct", "group", "chat", "mention", "reaction", "document"].includes(notification.type);
   const pushPayload = JSON.stringify({
-    title: notification.title,
-    body: notification.body ?? "",
+    title: privateUpdate ? "CTRL Europe" : notification.title,
+    body: privateUpdate ? "V portálu máš nové oznámení." : notification.body ?? "",
     url: notificationUrl(notification, portalUrl),
     tag: `notification-${notification.id}`,
   });

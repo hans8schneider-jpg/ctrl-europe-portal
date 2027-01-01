@@ -1,4 +1,5 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import { guardianRequired, memberAction, needsCosigner, SIGNATURE_SUMMARY } from "../_shared/documentAccess.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3000",
@@ -69,7 +70,7 @@ function clientIp(req: Request) {
   );
 }
 
-async function sha256Hex(bytes: Uint8Array) {
+async function sha256Hex(bytes: Uint8Array<ArrayBuffer>) {
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
@@ -97,7 +98,7 @@ async function sendResend(resendKey: string, payload: Record<string, unknown>) {
 }
 
 async function resolveAccountEmail(
-  admin: ReturnType<typeof createClient>,
+  admin: SupabaseClient,
   userId: string,
 ) {
   const { data: account } = await admin
@@ -115,7 +116,7 @@ async function resolveAccountEmail(
 }
 
 async function notifyAdmins(
-  admin: ReturnType<typeof createClient>,
+  admin: SupabaseClient,
   {
     title,
     body,
@@ -180,12 +181,16 @@ Deno.serve(async (req: Request) => {
   const templateId = String(body.templateId || "");
   if (!templateId) return json(400, { ok: false, message: "Chybí šablona." }, origin);
 
-  const { data: template, error: tplErr } = await admin
-    .from("document_templates")
-    .select("*")
-    .eq("id", templateId)
-    .maybeSingle();
+  // Revocation remains available to the original signer after reassignment.
+  const { data: template, error: tplErr } = action === "revoke"
+    ? await admin.from("document_templates").select("*").eq("id", templateId).maybeSingle()
+    : await admin.rpc("portal_assigned_template", {
+      p_template_id: templateId, p_member_id: userId,
+    }).maybeSingle();
   if (tplErr || !template) return json(404, { ok: false, message: "Šablona nenalezena." }, origin);
+  if (action !== "revoke" && action !== memberAction(template)) {
+    return json(403, { ok: false, message: "Tato akce není pro dokument povolena." }, origin);
+  }
 
   const { data: profile } = await admin.from("profiles").select("id, name").eq("id", userId).maybeSingle();
   if (!profile) return json(403, { ok: false, message: "Profil neexistuje." }, origin);
@@ -217,15 +222,15 @@ Deno.serve(async (req: Request) => {
     const { data: saved, error: saveErr } = await admin
       .from("document_signatures")
       .upsert(row, { onConflict: "template_id,profile_id,template_version" })
-      .select("*")
+      .select(SIGNATURE_SUMMARY)
       .maybeSingle();
     if (saveErr) {
       const { data: inserted, error: insErr } = await admin
         .from("document_signatures")
         .insert([row])
-        .select("*")
+        .select(SIGNATURE_SUMMARY)
         .single();
-      if (insErr) return json(500, { ok: false, message: insErr.message }, origin);
+      if (insErr) return json(500, { ok: false, message: "Potvrzení se nepodařilo uložit." }, origin);
       return json(200, { ok: true, event: inserted }, origin);
     }
     return json(200, { ok: true, event: saved }, origin);
@@ -237,7 +242,7 @@ Deno.serve(async (req: Request) => {
     }
     const { data: latest } = await admin
       .from("document_signatures")
-      .select("*")
+      .select("id")
       .eq("template_id", templateId)
       .eq("profile_id", userId)
       .in("status", ["signed", "approved", "acknowledged"])
@@ -251,9 +256,11 @@ Deno.serve(async (req: Request) => {
       .from("document_signatures")
       .update({ status: "revoked", revoked_at: nowIso })
       .eq("id", latest.id)
-      .select("*")
+      .eq("profile_id", userId)
+      .in("status", ["signed", "approved", "acknowledged"])
+      .select(SIGNATURE_SUMMARY)
       .single();
-    if (revErr) return json(500, { ok: false, message: revErr.message }, origin);
+    if (revErr) return json(409, { ok: false, message: "Odvolání se nepodařilo uložit." }, origin);
 
     await sendResend(resendKey, {
       from,
@@ -279,7 +286,13 @@ Deno.serve(async (req: Request) => {
     return json(400, { ok: false, message: "Chybí PDF nebo jméno." }, origin);
   }
 
-  const pdfBytes = base64ToBytes(pdfBase64);
+  if (pdfBase64.length > 24 * 1024 * 1024) return json(413, { ok: false, message: "PDF je příliš velké." }, origin);
+  let pdfBytes: Uint8Array<ArrayBuffer>;
+  try {
+    pdfBytes = base64ToBytes(pdfBase64);
+  } catch {
+    return json(400, { ok: false, message: "Neplatné PDF." }, origin);
+  }
   if (pdfBytes.byteLength < 100 || pdfBytes.byteLength > 18 * 1024 * 1024) {
     return json(400, { ok: false, message: "Neplatná velikost PDF." }, origin);
   }
@@ -327,11 +340,11 @@ Deno.serve(async (req: Request) => {
     const { data: event, error: insErr } = await admin
       .from("document_signatures")
       .insert([row])
-      .select("*")
+      .select(SIGNATURE_SUMMARY)
       .single();
     if (insErr) {
       await admin.storage.from(BUCKET).remove([tempPath]);
-      return json(500, { ok: false, message: insErr.message }, origin);
+      return json(500, { ok: false, message: "Pozvánku se nepodařilo uložit." }, origin);
     }
 
     const link = `${portalUrl()}/dokument/${token}`;
@@ -355,8 +368,11 @@ Deno.serve(async (req: Request) => {
   // sign
   const guardianEmail = String(body.guardianEmail || "").trim().toLowerCase();
   const guardianName = String(body.guardianName || "").trim();
-  const needsGuardian = Boolean(body.needsGuardian) && Boolean(guardianEmail);
-  const needsCosign = Boolean(body.needsCosign);
+  const needsGuardian = guardianRequired(template, body.birthDate);
+  if (needsGuardian === null || (needsGuardian && !guardianEmail.includes("@"))) {
+    return json(400, { ok: false, message: "Zkontroluj datum narození a údaje zákonného zástupce." }, origin);
+  }
+  const needsCosign = needsCosigner(template);
   let cosignerEmail = String(body.cosignerEmail || "").trim().toLowerCase();
   let cosignerName = String(body.cosignerName || "").trim();
   const cosignerProfileId = String(body.cosignerProfileId || "").trim() || null;
@@ -367,9 +383,12 @@ Deno.serve(async (req: Request) => {
       .select("id, name")
       .eq("id", cosignerProfileId)
       .maybeSingle();
-    if (cosignerProfile?.name && !cosignerName) cosignerName = cosignerProfile.name;
     const resolved = await resolveAccountEmail(admin, cosignerProfileId);
-    if (resolved.usable) cosignerEmail = resolved.email;
+    if (!cosignerProfile || cosignerProfileId === userId || !resolved.usable) {
+      return json(400, { ok: false, message: "Vybranému členovi nelze poslat pozvánku." }, origin);
+    }
+    cosignerName = cosignerProfile.name;
+    cosignerEmail = resolved.email;
   }
 
   if (needsGuardian) {
@@ -408,11 +427,11 @@ Deno.serve(async (req: Request) => {
     const { data: event, error: insErr } = await admin
       .from("document_signatures")
       .insert([row])
-      .select("*")
+      .select(SIGNATURE_SUMMARY)
       .single();
     if (insErr) {
       await admin.storage.from(BUCKET).remove([tempPath]);
-      return json(500, { ok: false, message: insErr.message }, origin);
+      return json(500, { ok: false, message: "Pozvánku se nepodařilo uložit." }, origin);
     }
 
     const link = `${portalUrl()}/dokument/${token}`;
@@ -433,7 +452,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (needsCosign) {
-    if (!cosignerEmail || !cosignerEmail.includes("@")) {
+    if (!cosignerEmail || !cosignerEmail.includes("@") || cosignerEmail === memberEmail) {
       return json(400, { ok: false, message: "Chybí e-mail spolupodepisujícího." }, origin);
     }
     const token = newToken();
@@ -468,11 +487,11 @@ Deno.serve(async (req: Request) => {
     const { data: event, error: insErr } = await admin
       .from("document_signatures")
       .insert([row])
-      .select("*")
+      .select(SIGNATURE_SUMMARY)
       .single();
     if (insErr) {
       await admin.storage.from(BUCKET).remove([tempPath]);
-      return json(500, { ok: false, message: insErr.message }, origin);
+      return json(500, { ok: false, message: "Pozvánku se nepodařilo uložit." }, origin);
     }
 
     const link = `${portalUrl()}/dokument/${token}`;
@@ -527,8 +546,7 @@ Deno.serve(async (req: Request) => {
     ],
   });
   if (!mail.ok) {
-    const errText = await mail.text();
-    console.error("sign_mail_failed", mail.status, errText);
+    console.error("sign_mail_failed", mail.status);
     return json(502, { ok: false, message: "E-mail s PDF se nepodařilo odeslat." }, origin);
   }
 
@@ -551,9 +569,9 @@ Deno.serve(async (req: Request) => {
   const { data: event, error: insErr } = await admin
     .from("document_signatures")
     .insert([row])
-    .select("*")
+    .select(SIGNATURE_SUMMARY)
     .single();
-  if (insErr) return json(500, { ok: false, message: insErr.message }, origin);
+  if (insErr) return json(500, { ok: false, message: "Podpis se nepodařilo uložit." }, origin);
 
   return json(200, { ok: true, event, status: "signed", pdfSha256: provisionalSha }, origin);
 });

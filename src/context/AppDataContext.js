@@ -15,6 +15,7 @@ import { listDirectChatPartners } from '../lib/directChat'
 
 const AppDataContext = createContext(null)
 const LAST_SEEN_INTERVAL_MS = 5 * 60 * 1000
+const DIRECTORY_FIELDS = 'id,name,role,layer,bucket,secondary_bucket,can_see_all_buckets,status,created_at,last_seen,profile_memberships(bucket,layer,is_primary)'
 
 function readLastSeenTouchTs(storageKey) {
   try {
@@ -143,11 +144,11 @@ export function AppDataProvider({ session, children }) {
         { data: bucketData },
         accountEmailResult,
       ] = await Promise.all([
-        supabase.from('profiles').select('*, profile_memberships(*)').eq('id', session.user.id).single(),
+        supabase.rpc('my_portal_profile'),
         supabase.from('tasks').select('*').order('created_at', { ascending: false }),
         supabase.from('news').select('*').order('created_at', { ascending: false }).limit(20),
         supabase.from('events').select('*').order('date', { ascending: false }),
-        supabase.from('profiles').select('*, profile_memberships(*)').order('name'),
+        supabase.from('profiles').select(DIRECTORY_FIELDS).order('name'),
         supabase.from('buckets').select('*').eq('is_active', true).order('sort_order', { ascending: true }),
         supabase.from('account_emails').select('email, email_verified_at').eq('user_id', session.user.id).maybeSingle(),
       ])
@@ -155,14 +156,14 @@ export function AppDataProvider({ session, children }) {
         applyBucketRows(bucketData)
         setBucketCatalogVersion(v => v + 1)
       }
-      if (prof) {
+      if (prof?.id === session.user.id) {
         const accountEmail = accountEmailResult.error ? null : accountEmailResult.data
         setProfile({
           ...enrichProfile(prof),
           contact_email: accountEmail?.email ?? null,
           email_verified_at: accountEmail?.email_verified_at ?? null,
         })
-      }
+      } else setProfile(null)
       if (taskData) setTasks(taskData)
       if (newsData) setNews(newsData)
       if (eventData) setEvents(eventData)
@@ -202,11 +203,8 @@ export function AppDataProvider({ session, children }) {
      * protože postgres_changes vrací jen sloupce profiles tabulky.
      */
     const refreshProfileWithMemberships = async (profileId) => {
-      const { data } = await supabase
-        .from('profiles')
-        .select('*, profile_memberships(*)')
-        .eq('id', profileId)
-        .single()
+      const { data } = await supabase.from('profiles').select(DIRECTORY_FIELDS)
+        .eq('id', profileId).single()
       if (!data) return null
       return enrichProfile(data)
     }
@@ -225,15 +223,12 @@ export function AppDataProvider({ session, children }) {
         next[idx] = enriched
         return next
       })
-      setProfile(prev => (
-        prev && String(prev.id) === id
-          ? {
-              ...enriched,
-              contact_email: prev.contact_email ?? null,
-              email_verified_at: prev.email_verified_at ?? null,
-            }
-          : prev
-      ))
+      if (id === session.user.id) {
+        const { data: own } = await supabase.rpc('my_portal_profile')
+        if (own?.id === id) {
+          setProfile(prev => prev?.id === id ? { ...prev, ...enrichProfile(own) } : prev)
+        }
+      }
     }
 
     /** Při změně členství znovu načteme dotčený profil. */

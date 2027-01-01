@@ -1,0 +1,181 @@
+-- Only for a fresh, disposable PostgreSQL 17 instance, never a Supabase project.
+-- Emulates the portal relations, user identity and permissive base policies;
+-- loads the actual incremental migration and checks its additional limits.
+\set ON_ERROR_STOP on
+do $$
+begin
+  if not exists (select from pg_roles where rolname='anon') then create role anon; end if;
+  if not exists (select from pg_roles where rolname='authenticated') then create role authenticated; end if;
+  if not exists (select from pg_roles where rolname='service_role') then create role service_role bypassrls; end if;
+end $$;
+create schema auth;
+create schema storage;
+create function auth.uid() returns uuid language sql stable as
+  $$ select nullif(current_setting('test.member',true),'')::uuid $$;
+create table profiles (
+  id uuid primary key, name text, username text, layer text, role text, bucket text,
+  secondary_bucket text, can_see_all_buckets boolean, status text, created_at timestamp,
+  last_seen timestamp, onboarding_completed_at timestamptz, notify_push_tasks boolean,
+  notify_push_news boolean, notify_push_events boolean, notify_push_mentions boolean,
+  notify_push_chat boolean, notify_inapp_tasks boolean, notify_inapp_news boolean,
+  notify_inapp_events boolean, notify_inapp_mentions boolean
+);
+create function is_portal_admin() returns boolean stable language sql as
+  $$ select exists(select from public.profiles where id=auth.uid() and layer in ('admin','developer')) $$;
+create table profile_memberships(profile_id uuid, bucket text, layer text, is_primary boolean);
+create table buckets(name text, is_active boolean, kind text);
+create table account_emails(user_id uuid,email text,email_verified_at timestamptz);
+create table email_verifications(user_id uuid);
+create table password_reset_sends(target_user_id uuid);
+create table push_subscriptions(user_id uuid);
+create table notifications(created_by uuid,user_target uuid,type text,bucket_target text,ref_id text);
+create table notification_reads(user_id uuid);
+create table direct_conversations(id uuid default gen_random_uuid(),user_a uuid,user_b uuid);
+create function direct_chat_inbox() returns setof uuid language sql as
+  $$ select id from direct_conversations $$;
+create table group_conversations(id uuid,created_by uuid,name text,member_ids uuid[]);
+create table direct_messages(
+  id uuid default gen_random_uuid(),conversation_id uuid,author_id uuid,text text,
+  created_at timestamptz default now(), updated_at timestamptz,reply_to_id uuid,
+  reply_to_author_name text,reply_to_snippet text,pinned boolean default false
+);
+create table group_messages(like direct_messages including defaults);
+create table direct_conversation_reads(user_id uuid,conversation_id uuid,last_read_at timestamptz);
+create table chat_message_reactions(scope text,message_id uuid,conversation_id uuid,user_id uuid,emoji text);
+create table messages(
+  id int,author_id uuid,author_name text,author_initials text,bucket text,text text,
+  attachments jsonb,reply_to_id int,reply_to_author_name text,reply_to_snippet text,
+  updated_at timestamptz,pinned boolean default false,pinned_by uuid
+);
+create table document_templates(id uuid,active boolean,doc_kind text,audience_type text,
+  audience_buckets text[],audience_member_ids uuid[],storage_path text);
+create table document_signatures(id uuid,template_id uuid,template_version int,profile_id uuid,
+  status text,agreed_at timestamptz,signed_at timestamptz,pdf_sha256 text,external_name text,
+  signed_pdf_path text,access_token text,ip_address text);
+create table storage.objects(bucket_id text,name text);
+create table storage.buckets(id text,public boolean);
+grant usage on schema auth,storage to anon,authenticated,service_role;
+grant all on all tables in schema public,storage to anon,authenticated,service_role;
+do $$
+declare rel regclass;
+begin
+  for rel in select oid from pg_class where relnamespace in ('public'::regnamespace,'storage'::regnamespace)
+    and relkind='r' loop
+    execute format('create policy base on %s for all to authenticated using (true) with check (true)',rel);
+  end loop;
+end $$;
+alter table storage.objects enable row level security;
+insert into storage.buckets values ('chat-attachments',true),('association-documents',true);
+\ir ../migrations/20270101163425_portal_privacy.sql
+do $$
+begin
+  assert has_table_privilege('authenticated','profiles','select');
+  assert has_table_privilege('authenticated','document_signatures','select');
+  assert has_column_privilege('authenticated','messages','pinned','insert');
+  assert has_function_privilege('authenticated','my_portal_profile()','execute');
+end $$;
+\ir ../migrations/20270101170902_portal_private_columns.sql
+
+-- Use separate actors: member, other participant, administrator and nonmember.
+begin;
+do $$
+declare
+  alice uuid := gen_random_uuid();
+  bob uuid := gen_random_uuid();
+  admin_id uuid := gen_random_uuid();
+  thread uuid := gen_random_uuid();
+  group_id uuid := gen_random_uuid();
+  msg uuid := gen_random_uuid();
+  template uuid := gen_random_uuid();
+  attachment text := 'team/'||alice||'/test.pdf';
+begin
+  insert into profiles(id,name,username,layer) values
+    (alice,'Alice','alice.member',null),(bob,'Bob','bob.member',null),(admin_id,'Admin','admin.user','admin');
+  insert into account_emails(user_id,email) values (alice,'a@example.test'),(bob,'b@example.test');
+  insert into direct_conversations values (thread,alice,bob);
+  insert into direct_messages(id,conversation_id,author_id,text) values(msg,thread,alice,'Hello');
+  insert into direct_conversation_reads values(alice,thread,now());
+  insert into chat_message_reactions values ('direct',msg,thread,bob,'a');
+  insert into group_conversations values(group_id,alice,'Test',array[alice,bob]);
+  insert into group_messages(conversation_id,author_id,text) values(group_id,bob,'Hello');
+  insert into buckets values ('Team',true,'team'),('Other',true,'team');
+  insert into profile_memberships values(alice,'Team','clen',true),(bob,'Team','clen',true);
+  insert into messages(id,bucket,author_id,attachments) values
+    (1,'Team',alice,jsonb_build_array(jsonb_build_object('path',attachment))),(2,'Other',admin_id,null);
+  insert into notifications values (alice,bob,'direct',null,alice::text),
+    (alice,bob,'direct',null,'group:'||group_id);
+  insert into document_templates values
+    (template,true,'sign','members',null,array[alice],'templates/test.pdf'),
+    (gen_random_uuid(),false,'sign','all',null,null,'templates/hidden.pdf');
+  insert into document_signatures(profile_id,status,signed_pdf_path) values(alice,'signed','signed/test.pdf');
+  insert into storage.objects values ('association-documents','templates/test.pdf'),
+    ('association-documents','temp/test.pdf'),('association-documents','signed/test.pdf'),
+    ('chat-attachments',attachment);
+  assert not exists(select from storage.buckets where public);
+  assert not has_table_privilege('anon','direct_messages','select');
+  assert not has_column_privilege('authenticated','profiles','username','select');
+  assert not has_column_privilege('authenticated','messages','pinned','insert');
+  assert not has_column_privilege('authenticated','document_signatures','access_token','select');
+  assert not has_column_privilege('authenticated','document_signatures','ip_address','select');
+  assert not has_table_privilege('authenticated','document_signatures','insert');
+  assert not has_column_privilege('authenticated','direct_messages','conversation_id','update');
+  assert not has_function_privilege('authenticated','portal_assigned_template(uuid,uuid)','execute');
+
+  set local role service_role;
+  assert (select count(*) from portal_assigned_template(template,alice))=1;
+  assert (select count(*) from portal_assigned_template(template,bob))=0;
+  reset role;
+  set local role authenticated;
+  perform set_config('test.member',alice::text,true);
+  assert my_portal_profile()->>'username'='alice.member';
+  assert (select count(id) from profiles)=3;
+  assert (select count(user_id) from account_emails)=1;
+  assert (select count(*) from direct_chat_inbox())=1;
+  assert (select count(*) from group_messages)=1;
+  assert (select count(*) from document_templates)=1;
+  assert (select count(profile_id) from document_signatures)=1;
+  assert (select count(*) from storage.objects)=3;
+  assert (select count(*) from messages)=1;
+  update profiles set status='active',notify_push_chat=true where id=alice;
+  assert found;
+  begin
+    update profiles set layer='admin' where id=alice;
+    raise exception 'Unexpected self-assignment';
+  exception when insufficient_privilege then null; end;
+  update direct_messages set text='Hi',updated_at=now() where id=msg;
+  assert found;
+  perform pin_bucket_message(1);
+  assert (select pinned from messages where id=1);
+
+  perform set_config('test.member',bob::text,true);
+  assert (select count(*) from direct_messages)=1;
+  assert (select count(*) from chat_message_reactions)=1;
+  assert (select count(*) from notifications)=2;
+  update direct_messages set text='Not mine' where id=msg;
+  assert not found;
+  delete from direct_messages where id=msg;
+  assert not found;
+  assert (select count(*) from document_templates)=0;
+  assert (select count(profile_id) from document_signatures)=0;
+  assert (select count(*) from storage.objects)=1;
+  update group_conversations set member_ids=array[alice,bob,admin_id] where id=group_id;
+  assert not found;
+  perform set_config('test.member',alice::text,true);
+  update group_conversations set member_ids=array[alice,admin_id] where id=group_id;
+  assert found;
+  perform set_config('test.member',bob::text,true);
+  assert not exists(select from group_messages);
+  assert (select count(*) from notifications)=1;
+  perform set_config('test.member',admin_id::text,true);
+  assert not exists(select from direct_messages);
+  assert not exists(select from direct_conversation_reads);
+  assert not exists(select from chat_message_reactions);
+  assert not exists(select from notifications);
+  assert (select count(profile_id) from document_signatures)=1;
+  assert not exists(select from storage.objects where name like 'temp/%' or name like 'signed/%');
+  perform set_config('test.member',gen_random_uuid()::text,true);
+  assert not exists(select id from profiles);
+  assert my_portal_profile() is null;
+end $$;
+rollback;
+\echo Portal privacy assertions passed

@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
 
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3000",
@@ -57,7 +57,7 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[char] || char));
 }
 
-async function isAdmin(admin: ReturnType<typeof createClient>, userId: string) {
+async function isAdmin(admin: SupabaseClient, userId: string) {
   const { data } = await admin.from("profiles").select("layer").eq("id", userId).maybeSingle();
   return data?.layer === "admin" || data?.layer === "developer";
 }
@@ -115,7 +115,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", templateId)
       .select("*")
       .single();
-    if (updErr) return json(500, { ok: false, message: updErr.message }, origin);
+    if (updErr) return json(500, { ok: false, message: "Změna verze se nepodařila." }, origin);
     return json(200, { ok: true, template: updated }, origin);
   }
 
@@ -213,7 +213,9 @@ Deno.serve(async (req: Request) => {
       return json(400, { ok: false, message: "Vyplň šablonu a e-mail." }, origin);
     }
     const { data: tpl } = await admin.from("document_templates").select("*").eq("id", templateId).maybeSingle();
-    if (!tpl) return json(404, { ok: false, message: "Šablona nenalezena." }, origin);
+    if (!tpl?.active || tpl.doc_kind !== "external") {
+      return json(404, { ok: false, message: "Aktivní externí šablona nenalezena." }, origin);
+    }
 
     const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
     const expires = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString();
@@ -230,12 +232,10 @@ Deno.serve(async (req: Request) => {
       agreed_at: null,
       signed_at: null,
     };
-    const { data: event, error: insErr } = await admin
+    const { error: insErr } = await admin
       .from("document_signatures")
-      .insert([row])
-      .select("*")
-      .single();
-    if (insErr) return json(500, { ok: false, message: insErr.message }, origin);
+      .insert([row]);
+    if (insErr) return json(500, { ok: false, message: "Pozvánku se nepodařilo uložit." }, origin);
 
     const link = `${portalUrl()}/dokument/${token}`;
     const response = await fetch("https://api.resend.com/emails", {
@@ -255,7 +255,7 @@ Deno.serve(async (req: Request) => {
       }),
     });
     if (!response.ok) return json(502, { ok: false, message: "Pozvánka se neodeslala." }, origin);
-    return json(200, { ok: true, event, link }, origin);
+    return json(200, { ok: true }, origin);
   }
 
   return json(400, { ok: false, message: "Neznámá akce." }, origin);

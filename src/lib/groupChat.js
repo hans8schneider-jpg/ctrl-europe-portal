@@ -45,7 +45,7 @@ export async function updateGroupMembers(supabase, conversationId, memberIds) {
     .maybeSingle()
   if (error) throw error
   if (!data) {
-    const denied = new Error('Úpravu členů zablokovalo oprávnění v databázi — spusť supabase/group-members-rls.sql.')
+    const denied = new Error('Členství může upravovat jen zakladatel skupiny.')
     denied.code = '42501'
     throw denied
   }

@@ -68,7 +68,7 @@ export function AdminDocumentsPanel({ profile }) {
         supabase.from("document_templates").select("*").order("sort_order"),
         supabase
           .from("document_signatures")
-          .select("*, profiles!profile_id(name)")
+          .select("id,template_id,template_version,profile_id,status,agreed_at,signed_at,pdf_sha256,external_name,profiles!profile_id(name)")
           .order("signed_at", { ascending: false }),
       ]);
     if (tplErr || sigErr) {
@@ -284,7 +284,7 @@ export function AdminDocumentsPanel({ profile }) {
       if (ev.profile_id && seenProfiles.has(String(ev.profile_id))) continue;
       overviewRows.push({
         key: `e-${ev.id}`,
-        name: ev.profiles?.name || ev.typed_full_name || ev.external_name || ev.external_email || "—",
+        name: ev.profiles?.name || ev.external_name || "Externí účastník",
         status: ev.status,
         event: ev,
         profileId: ev.profile_id || null,

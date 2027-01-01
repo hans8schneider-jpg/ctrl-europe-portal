@@ -127,41 +127,35 @@ export function buildEventNotification(event) {
   }
 }
 
-export function buildMentionNotification({ authorName, bucket, messageText, targetUserId }) {
+export function buildMentionNotification({ authorName, bucket, targetUserId }) {
   const isAll = !targetUserId
   return {
     type: 'mention',
     title: isAll
       ? `${authorName}: @všichni v chatu ${bucket}`
       : `${authorName} tě zmínil/a v chatu`,
-    body: messageText || null,
+    body: null,
     bucket_target: bucket,
     user_target: targetUserId || null,
   }
 }
 
-function previewMessage(messageText, fallback) {
-  if (messageText) {
-    return messageText.length > 120 ? `${messageText.slice(0, 117)}…` : messageText
-  }
-  return fallback
-}
-
-export function buildChatNotification({ authorName, bucket, messageText, hasAttachments }) {
+// Keep message content inside the conversation, not in a second inbox.
+export function buildChatNotification({ authorName, bucket, hasAttachments }) {
   return {
     type: 'chat',
     title: `${authorName} · ${bucket}`,
-    body: previewMessage(messageText, hasAttachments ? 'Nová zpráva s přílohou' : 'Nová zpráva v chatu'),
+    body: hasAttachments ? 'Nová zpráva s přílohou' : 'Nová zpráva v chatu',
     bucket_target: bucket,
     push_only: true,
   }
 }
 
-export function buildDirectMessageNotification({ authorName, messageText, recipientId, senderId }) {
+export function buildDirectMessageNotification({ authorName, recipientId, senderId }) {
   return {
     type: 'direct',
     title: authorName,
-    body: previewMessage(messageText, 'Nová zpráva'),
+    body: 'Nová zpráva',
     user_target: recipientId,
     ref_id: senderId,
     bucket_target: null,
@@ -191,11 +185,11 @@ export function groupIdFromNotification(notification) {
   return null
 }
 
-export function buildGroupMessageNotification({ authorName, groupName, messageText, recipientId, groupId }) {
+export function buildGroupMessageNotification({ authorName, groupName, recipientId, groupId }) {
   return {
     type: 'direct',
     title: groupName ? `${authorName} · ${groupName}` : authorName,
-    body: previewMessage(messageText, 'Nová zpráva'),
+    body: 'Nová zpráva',
     user_target: recipientId,
     ref_id: groupNotificationRef(groupId),
     bucket_target: null,
@@ -205,7 +199,6 @@ export function buildGroupMessageNotification({ authorName, groupName, messageTe
 export function buildReactionNotification({
   authorName,
   emoji,
-  messageText,
   recipientId,
   reactorId,
   groupId,
@@ -215,7 +208,7 @@ export function buildReactionNotification({
   return {
     type: 'reaction',
     title: `${authorName} reagoval/a ${emoji}${where}`,
-    body: previewMessage(messageText, 'Tvá zpráva'),
+    body: 'Reakce na tvou zprávu',
     user_target: recipientId,
     ref_id: groupId ? groupNotificationRef(groupId) : String(reactorId),
     bucket_target: null,

@@ -215,17 +215,15 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
         throw new Error("E-mail zákonného zástupce nesmí být stejný jako e-mail člena.");
       }
 
-      let cosignerEmailResolved = String(cosignerEmail || "").trim().toLowerCase();
+      const cosignerEmailResolved = String(cosignerEmail || "").trim().toLowerCase();
       let cosignerNameResolved = String(fieldValues.authorized_name || "").trim();
       if (cosignerProfileId) {
         const m = memberOptions.find((x) => String(x.id) === String(cosignerProfileId));
         if (m) {
           cosignerNameResolved = m.name || cosignerNameResolved;
-          cosignerEmailResolved =
-            String(m.contact_email || "").trim().toLowerCase() || cosignerEmailResolved;
         }
       }
-      if (requiresCosign && !cosignerEmailResolved) {
+      if (requiresCosign && !cosignerProfileId && !cosignerEmailResolved) {
         throw new Error("Vyber spolupodepisujícího nebo vyplň jeho e-mail.");
       }
 
@@ -249,14 +247,13 @@ export function DocumentSignPanel({ template, profile, existingEvent, onClose, o
         templateId: template.id,
         typedFullName: typedFullName.trim(),
         pdfBase64: bytesToBase64(signedBytes),
-        needsGuardian,
+        birthDate: schema?.needsGuardianUnder18 ? fieldValues.birth_date : undefined,
         guardianEmail: needsGuardian ? guardianEmail : undefined,
         guardianName: needsGuardian
           ? String(fieldValues.guardian_name || "").trim()
           : undefined,
-        needsCosign: requiresCosign,
         cosignerProfileId: requiresCosign && cosignerProfileId ? cosignerProfileId : undefined,
-        cosignerEmail: requiresCosign ? cosignerEmailResolved : undefined,
+        cosignerEmail: requiresCosign && !cosignerProfileId ? cosignerEmailResolved : undefined,
         cosignerName: requiresCosign ? cosignerNameResolved || undefined : undefined,
       });
       setDoneEvent(data.event);

@@ -159,6 +159,7 @@ export function AppLayout() {
           await supabase.from("notifications").insert([
             {
               user_target: profile.id,
+              created_by: profile.id,
               type: "work_report_reminder",
               title: "Připomínka: pracovní report",
               body: "Je čas poslat pracovní report za aktuální cyklus.",
