@@ -10,6 +10,7 @@ import {
 import { ROLE_LABELS, roleBadgeCls } from "../constants/roles";
 import { lastSeenCls } from "../constants/styles";
 import { Sec } from "../components/ui/Sec";
+import { AdminAuditPanel } from "../components/AdminAuditPanel";
 import { AdminBucketsPanel } from "../components/AdminBucketsPanel";
 import { AdminDocumentsPanel } from "../components/AdminDocumentsPanel";
 import { AdminMembersPanel } from "../components/AdminMembersPanel";
@@ -145,6 +146,7 @@ function MemberStatsCard({ member: m, onSelect, pills, footer }) {
 export function AdminPage() {
   const { members, profile, tasks, bucketCatalogVersion } = useAppData();
   const fullAdmin = isAdmin(profile.layer);
+  const canSeeAudit = fullAdmin || isDeveloper(profile.layer);
   const showDeveloperBadge =
     !fullAdmin &&
     (isDeveloper(getEffectiveLayer(profile)) || canSeeAllBuckets(profile));
@@ -157,7 +159,10 @@ export function AdminPage() {
     if (!fullAdmin && activeTab === "buckets") {
       setActiveTab("members");
     }
-  }, [fullAdmin, activeTab]);
+    if (!canSeeAudit && activeTab === "audit") {
+      setActiveTab("members");
+    }
+  }, [fullAdmin, canSeeAudit, activeTab]);
 
   useEffect(() => {
     if (activeTab !== "reports") return;
@@ -294,6 +299,17 @@ export function AdminPage() {
         >
           Chyby
         </div>
+        {canSeeAudit && (
+          <div
+            className={cn(
+              "py-2.5 px-5 text-[13px] font-medium cursor-pointer text-ctrl-text2 border-b-2 border-transparent -mb-px transition-all duration-200 hover:text-ctrl-text shrink-0 max-[900px]:py-2 max-[900px]:px-3 max-[900px]:text-[11px] whitespace-nowrap",
+              activeTab === "audit" && "text-ctrl-accent border-b-ctrl-accent",
+            )}
+            onClick={() => setActiveTab("audit")}
+          >
+            Evidence
+          </div>
+        )}
       </div>
 
       {activeTab === "members" && <AdminMembersPanel />}
@@ -728,6 +744,8 @@ export function AdminPage() {
       )}
 
       {fullAdmin && activeTab === "buckets" && <AdminBucketsPanel />}
+
+      {canSeeAudit && activeTab === "audit" && <AdminAuditPanel />}
 
       {selectedMember && (
         <MemberModal

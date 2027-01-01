@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import { writeAdminAudit } from "../_shared/adminAudit.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3000",
@@ -116,6 +117,15 @@ Deno.serve(async (req: Request) => {
       .select("*")
       .single();
     if (updErr) return json(500, { ok: false, message: "Změna verze se nepodařila." }, origin);
+    await writeAdminAudit(admin, {
+      actorId: userData.user.id,
+      action: "update",
+      entityType: "document",
+      entityId: templateId,
+      entityLabel: tpl.title,
+      summary: `Zvýšil verzi dokumentu ${tpl.title} na v${next}`,
+      changes: { version: { from: tpl.version || 1, to: next } },
+    });
     return json(200, { ok: true, template: updated }, origin);
   }
 
@@ -202,6 +212,18 @@ Deno.serve(async (req: Request) => {
       ]);
     }
 
+    await writeAdminAudit(admin, {
+      actorId: userData.user.id,
+      action: "remind",
+      entityType: "document",
+      entityId: notifyUserId,
+      entityLabel: title,
+      summary: `Poslal připomínku k dokumentu ${title}`,
+      changes: {
+        title: { from: null, to: title },
+      },
+    });
+
     return json(200, { ok: true }, origin);
   }
 
@@ -255,6 +277,18 @@ Deno.serve(async (req: Request) => {
       }),
     });
     if (!response.ok) return json(502, { ok: false, message: "Pozvánka se neodeslala." }, origin);
+    await writeAdminAudit(admin, {
+      actorId: userData.user.id,
+      action: "invite",
+      entityType: "document",
+      entityId: templateId,
+      entityLabel: tpl.title,
+      summary: `Poslal externí pozvánku k dokumentu ${tpl.title}`,
+      changes: {
+        external_email: { from: null, to: externalEmail },
+        external_name: { from: null, to: externalName || null },
+      },
+    });
     return json(200, { ok: true }, origin);
   }
 

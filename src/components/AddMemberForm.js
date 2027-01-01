@@ -5,7 +5,8 @@ import { isValidUsername, normalizeUsername } from "../lib/authLogin";
 import { createMember } from "../lib/createMember";
 import { useAppData } from "../context/AppDataContext";
 
-const PASSWORD_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+const PASSWORD_ALPHABET =
+  "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
 
 const GLOBAL_LAYERS = [
   { value: "", label: "Běžný člen (vrstva z buňky)" },
@@ -27,8 +28,7 @@ const inputCls =
 const selectCls =
   "w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text2 py-[9px] px-3 text-xs font-sans outline-none cursor-pointer transition-colors duration-200 focus:border-ctrl-accent rounded-lg";
 
-const labelCls =
-  "text-[11px] text-ctrl-text2 mb-1.5 block";
+const labelCls = "text-[11px] text-ctrl-text2 mb-1.5 block";
 
 let membershipKeyCounter = 0;
 function newMembershipRow() {
@@ -47,7 +47,10 @@ const INITIAL_FORM = {
 function generatePassword() {
   const bytes = new Uint8Array(12);
   crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => PASSWORD_ALPHABET[byte % PASSWORD_ALPHABET.length]).join("");
+  return Array.from(
+    bytes,
+    (byte) => PASSWORD_ALPHABET[byte % PASSWORD_ALPHABET.length],
+  ).join("");
 }
 
 function layerOptionsForBucket(bucket) {
@@ -138,7 +141,10 @@ export function AddMemberForm() {
       setError("Vyplň buňku u každého řádku, nebo ho odeber.");
       return;
     }
-    if (new Set(filledMemberships.map((m) => m.bucket)).size !== filledMemberships.length) {
+    if (
+      new Set(filledMemberships.map((m) => m.bucket)).size !==
+      filledMemberships.length
+    ) {
       setError("Každá buňka může být vybrána jen jednou.");
       return;
     }
@@ -194,247 +200,248 @@ export function AddMemberForm() {
   };
 
   return (
-      <form
-        onSubmit={handleSubmit}
-        className="px-5 pb-5 max-[900px]:px-4 max-[900px]:pb-4"
-      >
-        <p className="text-[11px] text-ctrl-text3 mb-4 leading-relaxed">
-          Účet, profil i členství se založí z tohohle formuláře. Člověk se přihlásí
-          jménem a heslem níže a po prvním přihlášení si heslo změní. Vlastní e-mail
-          si ověří sám.
-        </p>
+    <form
+      onSubmit={handleSubmit}
+      className="px-5 pb-5 max-[900px]:px-4 max-[900px]:pb-4"
+    >
+      <p className="text-[11px] text-ctrl-text3 mb-4 leading-relaxed">
+        Účet, profil i členství se založí z tohohle formuláře. Člověk se
+        přihlásí jménem a heslem níže a po prvním přihlášení si heslo změní.
+        Vlastní e-mail si ověří sám.
+      </p>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className={labelCls} htmlFor="add-member-username">
-              Přihlašovací jméno *
-            </label>
-            <input
-              id="add-member-username"
-              className={inputCls}
-              value={form.username}
-              onChange={(e) => setField("username", e.target.value)}
-              placeholder="jmeno.prijmeni"
-              autoComplete="off"
-              spellCheck={false}
-            />
-          </div>
-
-          <div>
-            <label className={labelCls} htmlFor="add-member-password">
-              Počáteční heslo *
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="add-member-password"
-                className={inputCls}
-                type={passwordVisible ? "text" : "password"}
-                value={form.password}
-                onChange={(e) => setField("password", e.target.value)}
-                placeholder="alespoň 6 znaků"
-                autoComplete="new-password"
-              />
-              <button
-                type="button"
-                className="shrink-0 border border-ctrl-border px-3 text-[11px] text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
-                onClick={() => setPasswordVisible((visible) => !visible)}
-              >
-                {passwordVisible ? "Skrýt" : "Ukázat"}
-              </button>
-            </div>
-            <button
-              type="button"
-              className="mt-2 text-[11px] py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
-              onClick={() => {
-                setField("password", generatePassword());
-                setPasswordVisible(true);
-              }}
-            >
-              Náhodné heslo
-            </button>
-          </div>
-
-          <div>
-            <label className={labelCls} htmlFor="add-member-name">
-              Jméno *
-            </label>
-            <input
-              id="add-member-name"
-              className={inputCls}
-              value={form.name}
-              onChange={(e) => setField("name", e.target.value)}
-              placeholder="Jméno Příjmení"
-            />
-          </div>
-
-          <div>
-            <label className={labelCls} htmlFor="add-member-role">
-              Role v týmu *
-            </label>
-            <input
-              id="add-member-role"
-              className={inputCls}
-              value={form.role}
-              onChange={(e) => setField("role", e.target.value)}
-              placeholder="Vedoucí Podcast"
-            />
-          </div>
-
-          <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
-            <label className={labelCls} htmlFor="add-member-global-layer">
-              Globální vrstva
-            </label>
-            <select
-              id="add-member-global-layer"
-              className={selectCls}
-              value={form.globalLayer}
-              onChange={(e) => setField("globalLayer", e.target.value)}
-            >
-              {GLOBAL_LAYERS.map((opt) => (
-                <option key={opt.value || "member"} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className={labelCls} htmlFor="add-member-username">
+            Přihlašovací jméno *
+          </label>
+          <input
+            id="add-member-username"
+            className={inputCls}
+            value={form.username}
+            onChange={(e) => setField("username", e.target.value)}
+            placeholder="jmeno.prijmeni"
+            autoComplete="off"
+            spellCheck={false}
+          />
         </div>
 
-        {needsMembership ? (
-          <div className="mt-5 pt-5 border-t border-ctrl-border">
-            <div className={labelCls}>Členství v buňkách *</div>
-            <p className="text-[11px] text-ctrl-text3 mb-3 leading-relaxed">
-              První buňka je primární. U týmových buněk lze zvolit vrstvu člen nebo vedoucí.
-            </p>
+        <div>
+          <label className={labelCls} htmlFor="add-member-password">
+            Počáteční heslo *
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="add-member-password"
+              className={inputCls}
+              type={passwordVisible ? "text" : "password"}
+              value={form.password}
+              onChange={(e) => setField("password", e.target.value)}
+              placeholder="alespoň 6 znaků"
+              autoComplete="new-password"
+            />
+            <button
+              type="button"
+              className="shrink-0 border border-ctrl-border px-3 text-[11px] text-ctrl-text2 transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
+              onClick={() => setPasswordVisible((visible) => !visible)}
+            >
+              {passwordVisible ? "Skrýt" : "Ukázat"}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="mt-2 text-[11px] py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
+            onClick={() => {
+              setField("password", generatePassword());
+              setPasswordVisible(true);
+            }}
+          >
+            Náhodné heslo
+          </button>
+        </div>
 
-            <div className="flex flex-col gap-2.5">
-              {memberships.map((row, index) => (
-                <div
-                  key={row.key}
-                  className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_28px] gap-2 items-end"
-                >
-                  <div>
-                    {index === 0 && (
-                      <span className="text-[10px] text-ctrl-accent mb-1 block">
-                        Primární
-                      </span>
-                    )}
-                    <select
-                      className={selectCls}
-                      value={row.bucket}
-                      onChange={(e) =>
-                        updateMembership(row.key, { bucket: e.target.value })
-                      }
-                    >
-                      <option value="">— vyber buňku —</option>
-                      {bucketNames.filter(
+        <div>
+          <label className={labelCls} htmlFor="add-member-name">
+            Jméno *
+          </label>
+          <input
+            id="add-member-name"
+            className={inputCls}
+            value={form.name}
+            onChange={(e) => setField("name", e.target.value)}
+            placeholder="Jméno Příjmení"
+          />
+        </div>
+
+        <div>
+          <label className={labelCls} htmlFor="add-member-role">
+            Role v týmu *
+          </label>
+          <input
+            id="add-member-role"
+            className={inputCls}
+            value={form.role}
+            onChange={(e) => setField("role", e.target.value)}
+            placeholder="Vedoucí Podcast"
+          />
+        </div>
+
+        <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
+          <label className={labelCls} htmlFor="add-member-global-layer">
+            Globální vrstva
+          </label>
+          <select
+            id="add-member-global-layer"
+            className={selectCls}
+            value={form.globalLayer}
+            onChange={(e) => setField("globalLayer", e.target.value)}
+          >
+            {GLOBAL_LAYERS.map((opt) => (
+              <option key={opt.value || "member"} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {needsMembership ? (
+        <div className="mt-5 pt-5 border-t border-ctrl-border">
+          <div className={labelCls}>Členství v buňkách *</div>
+          <p className="text-[11px] text-ctrl-text3 mb-3 leading-relaxed">
+            První buňka je primární. U týmových buněk lze zvolit vrstvu člen
+            nebo vedoucí.
+          </p>
+
+          <div className="flex flex-col gap-2.5">
+            {memberships.map((row, index) => (
+              <div
+                key={row.key}
+                className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_28px] gap-2 items-end"
+              >
+                <div>
+                  {index === 0 && (
+                    <span className="text-[10px] text-ctrl-accent mb-1 block">
+                      Primární
+                    </span>
+                  )}
+                  <select
+                    className={selectCls}
+                    value={row.bucket}
+                    onChange={(e) =>
+                      updateMembership(row.key, { bucket: e.target.value })
+                    }
+                  >
+                    <option value="">— vyber buňku —</option>
+                    {bucketNames
+                      .filter(
                         (b) => b === row.bucket || !usedBuckets.includes(b),
-                      ).map((b) => (
+                      )
+                      .map((b) => (
                         <option key={b} value={b}>
                           {b}
                         </option>
                       ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    {index === 0 && (
-                      <span className="text-[10px] text-ctrl-text3 mb-1 block sm:invisible">
-                        Vrstva
-                      </span>
-                    )}
-                    <select
-                      className={selectCls}
-                      value={row.layer}
-                      onChange={(e) =>
-                        updateMembership(row.key, { layer: e.target.value })
-                      }
-                    >
-                      {layerOptionsForBucket(row.bucket).map((layer) => (
-                        <option key={layer} value={layer}>
-                          {ROLE_LABELS[layer]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {index > 0 ? (
-                    <button
-                      type="button"
-                      className="w-7 h-[34px] flex items-center justify-center text-ctrl-text3 border border-ctrl-border text-sm leading-none transition-colors hover:border-ctrl-danger hover:text-ctrl-danger"
-                      title="Odebrat buňku"
-                      onClick={() => removeMembership(row.key)}
-                    >
-                      ×
-                    </button>
-                  ) : (
-                    <div className="hidden sm:block" />
-                  )}
+                  </select>
                 </div>
-              ))}
-            </div>
 
-            {memberships.length < bucketNames.length && (
-              <button
-                type="button"
-                className="mt-3 text-[11px] py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
-                onClick={addMembershipRow}
-              >
-                + Přidat další buňku
-              </button>
-            )}
+                <div>
+                  {index === 0 && (
+                    <span className="text-[10px] text-ctrl-text3 mb-1 block sm:invisible">
+                      Vrstva
+                    </span>
+                  )}
+                  <select
+                    className={selectCls}
+                    value={row.layer}
+                    onChange={(e) =>
+                      updateMembership(row.key, { layer: e.target.value })
+                    }
+                  >
+                    {layerOptionsForBucket(row.bucket).map((layer) => (
+                      <option key={layer} value={layer}>
+                        {ROLE_LABELS[layer]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {index > 0 ? (
+                  <button
+                    type="button"
+                    className="w-7 h-[34px] flex items-center justify-center text-ctrl-text3 border border-ctrl-border text-sm leading-none transition-colors hover:border-ctrl-danger hover:text-ctrl-danger"
+                    title="Odebrat buňku"
+                    onClick={() => removeMembership(row.key)}
+                  >
+                    ×
+                  </button>
+                ) : (
+                  <div className="hidden sm:block" />
+                )}
+              </div>
+            ))}
           </div>
-        ) : (
-          <p className="text-[11px] text-ctrl-text3 mt-4 leading-relaxed">
-            Admin účty nemají buňkové členství — bucket se nastaví na „all“.
-          </p>
-        )}
 
-        {error && (
-          <p className="text-[11px] text-ctrl-danger mt-4">
-            {error}
-          </p>
-        )}
-        {success && (
-          <div className="mt-4 border border-ctrl-success/40 bg-ctrl-success/10 p-3 rounded-lg">
-            <p className="text-[11px] text-ctrl-success">
-              {success.name} je v portálu. Pošli mu přihlášení — heslo si po prvním vstupu změní.
-            </p>
-            <p className="text-[12px] text-ctrl-text mt-2">
-              Přihlášení: {success.username}
-              <br />
-              Heslo: {success.password}
-            </p>
+          {memberships.length < bucketNames.length && (
             <button
               type="button"
-              className="mt-2 text-[11px] py-1 px-2 text-ctrl-text2 border border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
-              onClick={copyCredentials}
+              className="mt-3 text-[11px] py-1 px-2 text-ctrl-text3 border border-dashed border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
+              onClick={addMembershipRow}
             >
-              {copied ? "Zkopírováno" : "Zkopírovat přihlášení"}
+              + Přidat další buňku
             </button>
-          </div>
-        )}
+          )}
+        </div>
+      ) : (
+        <p className="text-[11px] text-ctrl-text3 mt-4 leading-relaxed">
+          Admin účty nemají buňkové členství — bucket se nastaví na „all“.
+        </p>
+      )}
 
-        <div className="flex flex-wrap gap-2.5 mt-5">
-          <button
-            type="submit"
-            disabled={submitting}
-            className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
-          >
-            {submitting ? "Přidávám..." : "Přidat člena"}
-          </button>
+      {error && <p className="text-[11px] text-ctrl-danger mt-4">{error}</p>}
+      {success && (
+        <div className="mt-4 border border-ctrl-success/40 bg-ctrl-success/10 p-3 rounded-lg">
+          <p className="text-[11px] text-ctrl-success">
+            {success.name} je v portálu. Pošli mu přihlášení — heslo si po
+            prvním vstupu změní.
+          </p>
+          <p className="text-[12px] text-ctrl-text mt-2">
+            Přihlášení: {success.username}
+            <br />
+            Heslo: {success.password}
+          </p>
           <button
             type="button"
-            disabled={submitting}
-            onClick={resetForm}
-            className="py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
+            className="mt-2 text-[11px] py-1 px-2 text-ctrl-text2 border border-ctrl-border transition-colors hover:border-ctrl-accent hover:text-ctrl-accent rounded-lg"
+            onClick={copyCredentials}
           >
-            Vymazat
+            {copied ? "Zkopírováno" : "Zkopírovat přihlášení"}
           </button>
         </div>
+      )}
 
-        <p className="text-[11px] text-ctrl-text3 mt-4 leading-relaxed">
-          Veřejné profile_id (6 znaků) se přiřadí automaticky. Účet je hned potvrzený a jde se jím přihlásit.
-        </p>
-      </form>
+      <div className="flex flex-wrap gap-2.5 mt-5">
+        <button
+          type="submit"
+          disabled={submitting}
+          className="border-0 py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-ctrl-accent text-white hover:bg-ctrl-accent2 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
+        >
+          {submitting ? "Přidávám..." : "Přidat člena"}
+        </button>
+        <button
+          type="button"
+          disabled={submitting}
+          onClick={resetForm}
+          className="py-2 px-4 text-[13px] font-semibold cursor-pointer font-sans transition-all duration-200 bg-transparent border border-ctrl-border text-ctrl-text2 hover:border-ctrl-text2 hover:text-ctrl-text disabled:opacity-50 disabled:cursor-not-allowed rounded-lg"
+        >
+          Vymazat
+        </button>
+      </div>
+
+      <p className="text-[11px] text-ctrl-text3 mt-4 leading-relaxed">
+        Při prvním přihlášení zadá uživatel svůj email, který potvrdí přes
+        email. Poté je hned potvrzený a může se přihlásit.
+      </p>
+    </form>
   );
 }
