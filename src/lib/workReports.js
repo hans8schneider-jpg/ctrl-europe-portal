@@ -94,6 +94,8 @@ export function nextReportCycleKey(now = new Date()) {
   const start = cycleStartDate(currentReportCycleKey(now));
   const d = new Date(start);
   d.setDate(d.getDate() + 14);
+  // After ISO week 53, week 1 is also odd. The next cycle starts in week 2.
+  if (!isEvenWeekFriday(d)) d.setDate(d.getDate() + 7);
   return currentReportCycleKey(d);
 }
 
