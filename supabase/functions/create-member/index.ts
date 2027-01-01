@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import { writeAdminAudit } from "../_shared/adminAudit.ts";
 
 const ALLOWED_ORIGINS = new Set([
   "http://localhost:3000",
@@ -270,6 +271,25 @@ Deno.serve(async (req) => {
   } catch (autoErr) {
     console.error("document_auto_assign_failed", autoErr);
   }
+
+  await writeAdminAudit(supabase, {
+    actorId: callerId,
+    action: "create",
+    entityType: "member",
+    entityId: userId,
+    entityLabel: name,
+    summary: `Přidal člena ${name}`,
+    changes: {
+      name: { from: null, to: name },
+      username: { from: null, to: username },
+      role: { from: null, to: role },
+      global_layer: { from: null, to: globalLayer },
+      memberships: {
+        from: null,
+        to: isAdminLayer ? [] : memberships.map((row) => `${row.layer} · ${row.bucket}`),
+      },
+    },
+  });
 
   return json(200, { created: true, username, name }, origin);
 });
