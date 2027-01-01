@@ -66,6 +66,45 @@ begin
 end $$;
 alter table storage.objects enable row level security;
 insert into storage.buckets values ('chat-attachments',true),('association-documents',true);
+-- Production still has these legacy policies; they must keep working with the
+-- restrictive member check added by the privacy migrations.
+create policy "Leaders can update member bucket role" on profiles
+  for update to authenticated
+  using (exists (
+    select 1 from profiles viewer
+    where viewer.id = auth.uid() and viewer.id <> profiles.id
+      and viewer.layer <> all (array['clen','pozorovatel'])
+      and (
+        viewer.layer = any (array['admin','developer','predsednictvo','zastupce_predsednictva'])
+        or (viewer.layer = 'vedouci' and (
+          profiles.bucket = viewer.bucket or profiles.secondary_bucket = viewer.bucket
+          or (viewer.secondary_bucket is not null and (
+            profiles.bucket = viewer.secondary_bucket
+            or profiles.secondary_bucket = viewer.secondary_bucket
+          ))
+        ))
+      )
+  ))
+  with check (exists (
+    select 1 from profiles viewer
+    where viewer.id = auth.uid() and viewer.id <> profiles.id
+      and viewer.layer <> all (array['clen','pozorovatel'])
+      and (
+        viewer.layer = any (array['admin','developer','predsednictvo','zastupce_predsednictva'])
+        or (viewer.layer = 'vedouci' and (
+          profiles.bucket = viewer.bucket or profiles.secondary_bucket = viewer.bucket
+          or (viewer.secondary_bucket is not null and (
+            profiles.bucket = viewer.secondary_bucket
+            or profiles.secondary_bucket = viewer.secondary_bucket
+          ))
+        ))
+      )
+  ));
+create policy profiles_insert_admin on profiles for insert to authenticated
+  with check (auth.uid() in (
+    select profiles_1.id from profiles profiles_1
+    where profiles_1.layer = any (array['admin','developer'])
+  ));
 \ir ../migrations/20270101163425_portal_privacy.sql
 do $$
 begin
@@ -75,6 +114,7 @@ begin
   assert has_function_privilege('authenticated','my_portal_profile()','execute');
 end $$;
 \ir ../migrations/20270101170902_portal_private_columns.sql
+\ir ../migrations/20270101172927_fix_profiles_update_recursion.sql
 
 -- Use separate actors: member, other participant, administrator and nonmember.
 begin;
@@ -136,8 +176,9 @@ begin
   assert (select count(profile_id) from document_signatures)=1;
   assert (select count(*) from storage.objects)=3;
   assert (select count(*) from messages)=1;
-  update profiles set status='active',notify_push_chat=true where id=alice;
+  update profiles set status='away', last_seen=now(), notify_push_chat=true where id=alice;
   assert found;
+  assert (select status from profiles where id=alice)='away';
   begin
     update profiles set layer='admin' where id=alice;
     raise exception 'Unexpected self-assignment';
