@@ -128,15 +128,16 @@ function groupedReactions(reactions, messageId, meId) {
   })
 }
 
-function PersonRow({ member, active, picked, creatingGroup, unread = 0, onClick }) {
+function PersonRow({ member, active, picked, creatingGroup, unread = 0, onClick, title, subtitle }) {
   const online = isUserOnline(member.last_seen)
   const showUnread = !creatingGroup && unread > 0
+  const label = title || member.name
   return (
     <button
       type="button"
       aria-current={active ? 'true' : undefined}
       aria-pressed={creatingGroup ? picked : undefined}
-      aria-label={showUnread ? `${member.name}, ${unreadLabel(unread)}` : undefined}
+      aria-label={showUnread ? `${label}, ${unreadLabel(unread)}` : undefined}
       className={cn(
         'relative w-full text-left pl-2.5 pr-8 py-2 flex items-center gap-3 border-0 cursor-pointer rounded-lg transition-colors duration-150',
         active || (creatingGroup && picked)
@@ -161,10 +162,10 @@ function PersonRow({ member, active, picked, creatingGroup, unread = 0, onClick 
           'block text-[13px] font-semibold truncate',
           (active || (creatingGroup && picked)) ? 'text-ctrl-accent' : showUnread && 'text-ctrl-text',
         )}>
-          {member.name}
+          {label}
         </span>
         <span className="block text-[11px] text-ctrl-text2 truncate">
-          {member.role}
+          {subtitle || member.role}
         </span>
       </span>
       {showUnread ? (
@@ -405,7 +406,17 @@ export function PeoplePage() {
     [members, profile.id],
   )
 
-  const selected = groupId ? null : (others.find(m => String(m.id) === String(userId)) ?? null)
+  const me = useMemo(
+    () => members.find(m => sameId(m.id, profile.id)) || profile,
+    [members, profile],
+  )
+
+  const selected = groupId
+    ? null
+    : sameId(userId, profile.id)
+      ? me
+      : (others.find(m => String(m.id) === String(userId)) ?? null)
+  const selfNotes = Boolean(selected && sameId(selected.id, profile.id))
   const activeGroup = groupChats.find(chat => String(chat.id) === String(groupId)) ?? null
   const groupMissing = Boolean(groupId && groupsLoaded && !activeGroup)
   const threadOpen = Boolean(selected || groupId)
@@ -488,6 +499,14 @@ export function PeoplePage() {
     const teams = teamNames(member).join(' ')
     return `${member.name} ${member.role || ''} ${teams}`.toLowerCase().includes(q)
   }, [query])
+
+  const notesMatch = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return true
+    const labels = ['poznámky', 'poznamky', 'pro sebe', 'osobní', 'osobni']
+    return labels.some(label => label.startsWith(q) || q.startsWith(label))
+      || `${me.name || ''} ${me.role || ''}`.toLowerCase().includes(q)
+  }, [query, me.name, me.role])
 
   const inboxPeople = useMemo(() => {
     const rows = others.filter(member => (
@@ -1011,15 +1030,17 @@ export function PeoplePage() {
         markDirectConversationRead(supabase, profile.id, id)
           .then(() => clearChatUnread(selected.id))
           .catch(() => {})
-        await createNotification({
-          ...buildDirectMessageNotification({
-            authorName: profile.name,
-            messageText: text,
-            recipientId: String(selected.id),
-            senderId: String(profile.id),
-          }),
-          created_by: profile.id,
-        })
+        if (!sameId(selected.id, profile.id)) {
+          await createNotification({
+            ...buildDirectMessageNotification({
+              authorName: profile.name,
+              messageText: text,
+              recipientId: String(selected.id),
+              senderId: String(profile.id),
+            }),
+            created_by: profile.id,
+          })
+        }
       }
       setInput('')
       setReplyingTo(null)
@@ -1177,7 +1198,7 @@ export function PeoplePage() {
           </div>
           <input
             className="w-full bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-2 px-3 text-[16px] lg:text-[13px] font-sans outline-none focus:border-ctrl-accent rounded-lg"
-            placeholder={creatingGroup ? 'Hledat jméno do skupiny' : 'Najít člověka a začít chat'}
+            placeholder={creatingGroup ? 'Hledat jméno do skupiny' : 'Najít člověka nebo poznámky'}
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
@@ -1267,11 +1288,21 @@ export function PeoplePage() {
               {searching ? 'Nikdo takový tu není.' : 'Napiš jméno do hledání a vyber aspoň dva lidi.'}
             </div>
           )}
-          {!creatingGroup && !searching && inboxPeople.length > 0 && (
+          {!creatingGroup && !searching && (
             <div>
               <div className="px-4 pt-4 pb-1.5 text-[11px] font-medium text-ctrl-text3">
                 Konverzace
               </div>
+              <PersonRow
+                member={me}
+                title="Poznámky"
+                subtitle="Jen pro tebe"
+                active={!groupId && sameId(me.id, userId)}
+                onClick={() => {
+                  setQuery('')
+                  navigate(`/chat/${me.id}`)
+                }}
+              />
               {inboxPeople.map(member => (
                 <PersonRow
                   key={member.id}
@@ -1286,11 +1317,23 @@ export function PeoplePage() {
               ))}
             </div>
           )}
-          {!creatingGroup && searching && existingSearch.length > 0 && (
+          {!creatingGroup && searching && (notesMatch || existingSearch.length > 0) && (
             <div>
               <div className="px-4 pt-4 pb-1.5 text-[11px] font-medium text-ctrl-text3">
                 Konverzace
               </div>
+              {notesMatch && (
+                <PersonRow
+                  member={me}
+                  title="Poznámky"
+                  subtitle="Jen pro tebe"
+                  active={!groupId && sameId(me.id, userId)}
+                  onClick={() => {
+                    setQuery('')
+                    navigate(`/chat/${me.id}`)
+                  }}
+                />
+              )}
               {existingSearch.map(member => (
                 <PersonRow
                   key={member.id}
@@ -1327,11 +1370,11 @@ export function PeoplePage() {
             <div className="px-3 py-6 text-[12px] text-ctrl-text2">Načítám konverzace...</div>
           )}
           {!creatingGroup && !searching && partnersLoaded && inboxPeople.length === 0 && visibleGroupChats.length === 0 && (
-            <div className="px-3 py-6 text-[12px] text-ctrl-text2 leading-relaxed">
-              Zatím tu nemáš žádný chat. Najdi člověka nahoře a napiš mu.
+            <div className="px-3 py-4 text-[12px] text-ctrl-text2 leading-relaxed">
+              Ostatní lidi najdeš ve vyhledávání nahoře.
             </div>
           )}
-          {!creatingGroup && searching && existingSearch.length === 0 && newSearch.length === 0 && visibleGroupChats.length === 0 && (
+          {!creatingGroup && searching && !notesMatch && existingSearch.length === 0 && newSearch.length === 0 && visibleGroupChats.length === 0 && (
             <div className="px-3 py-6 text-[12px] text-ctrl-text2">Nikdo takový tu není.</div>
           )}
         </div>
@@ -1364,7 +1407,7 @@ export function PeoplePage() {
             <div>
               <div className="text-[15px] font-bold mb-1">Napiš komukoli</div>
               <div className="text-[12px] text-ctrl-text2 max-w-sm">
-                V seznamu jsou jen lidé, se kterými už máš aspoň jednu zprávu. Ostatní najdeš ve vyhledávání. Zprávu vidíte jen vy dva.
+                Nahoře máš Poznámky jen pro sebe. V seznamu jsou jinak jen lidé, se kterými už máš aspoň jednu zprávu. Ostatní najdeš ve vyhledávání.
               </div>
             </div>
           </div>
@@ -1411,11 +1454,12 @@ export function PeoplePage() {
                   />
                   <span className="min-w-0">
                     <span className="block text-[14px] font-bold truncate group-hover/person:text-ctrl-accent max-[900px]:text-[17px] max-[900px]:font-semibold">
-                      {selected.name}
+                      {selfNotes ? 'Poznámky' : selected.name}
                     </span>
                     <span className="block text-[11px] text-ctrl-text2 truncate">
-                      {selected.role}
-                      {teamNames(selected).length > 0 && ` · ${teamNames(selected).join(', ')}`}
+                      {selfNotes
+                        ? 'Jen pro tebe'
+                        : `${selected.role}${teamNames(selected).length > 0 ? ` · ${teamNames(selected).join(', ')}` : ''}`}
                     </span>
                   </span>
                 </button>
@@ -1464,7 +1508,9 @@ export function PeoplePage() {
                 <div className="m-auto text-center text-ctrl-text2 text-[13px] max-w-xs leading-relaxed">
                   {activeGroup
                     ? 'Ještě tu nic není. Zprávu uvidí jen členové skupiny.'
-                    : 'Ještě si nepíšete. Zprávu uvidíte jen vy dva.'}
+                    : selfNotes
+                      ? 'Sem si můžeš napsat poznámky. Vidíš je jen ty.'
+                      : 'Ještě si nepíšete. Zprávu uvidíte jen vy dva.'}
                 </div>
               )}
               {messages.map((message, index) => {
@@ -1726,7 +1772,7 @@ export function PeoplePage() {
                             mine ? 'justify-end text-white/70' : 'text-ctrl-text3',
                           )}>
                             <span>{formatMessageTimeLabel(message)}</span>
-                            {mine && !activeGroup && (
+                            {mine && !activeGroup && !selfNotes && (
                               <ReadMarks seen={messageWasSeen(message, partnerReadAt)} />
                             )}
                           </div>
@@ -1835,7 +1881,7 @@ export function PeoplePage() {
                   onFocus={handleComposerFocus}
                   rows={1}
                   className="flex-1 min-w-0 bg-ctrl-bg2 border border-ctrl-border text-ctrl-text py-3 px-4 text-[16px] lg:text-[14px] font-sans outline-none rounded-xl transition-colors focus:border-ctrl-accent resize-none min-h-[46px] max-h-[40vh] leading-snug max-[900px]:rounded-[24px] max-[900px]:min-h-[48px] max-[900px]:max-h-[30vh] max-[900px]:px-5 max-[900px]:bg-ctrl-panel2 max-[900px]:border-transparent"
-                  placeholder={selected ? `Napsat ${selected.name.split(' ')[0]}…` : `Napsat do ${activeGroup.name}…`}
+                  placeholder={selfNotes ? 'Napsat poznámku…' : selected ? `Napsat ${selected.name.split(' ')[0]}…` : `Napsat do ${activeGroup.name}…`}
                   value={input}
                   disabled={sending}
                   onChange={e => setInput(e.target.value)}
